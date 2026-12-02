@@ -5,10 +5,79 @@
 Occur is pre-1.0: a 0.x minor version may break the API, and every break is
 listed here. Decisions are recorded here instead of in new ADRs.
 
-## 0.1.0 (unreleased)
+## 0.1.1 (unreleased)
 
-The first version prepared for crates.io: `occur`, `occur-icu` and
-`occur-cli` (nothing has been published). This release adds bounded queries,
+A documentation and checks release. `occur` and `occur-cli` are 0.1.1;
+`occur-icu` is unchanged (no file in its package changed) and stays 0.1.0.
+Expansion results are unchanged.
+
+### `occur`
+
+- New `Override::new(recurrence_id, start, range)`. Build an `Override`
+  with it; marking the five public structs `#[non_exhaustive]` is held for
+  0.2.0 because `cargo semver-checks` reports it as a breaking change.
+- README reordered for users of the crate: install, parse, `iter`, `nth`
+  and `between` with an example each, the command line, using Occur with an
+  existing `.ics` parser, DST and calendars, what it doesn't do, then
+  benchmarks. Verification details moved to `docs/testing.md` (How this is
+  tested), linked once.
+- README benchmark section: losses first, no ratio for `nth` or `between`
+  (rrule walks from DTSTART, so the chosen distance sets the ratio), "one
+  run, one machine", the rows whose outputs differ marked, each library's
+  tzdb named, and a "where rrule is ahead" table. Same wording in
+  `docs/benchmark-rrule.md`.
+- The bindings are described as experimental, unpublished and not supported
+  yet, everywhere.
+
+### `occur-cli`
+
+- Built against `occur` 0.1.1. The `--help` text no longer mentions an
+  internal project round.
+
+### Decisions
+
+- ADR-0009: the 221 shipmonk/rrule corpus cases that drop a non-matching
+  DTSTART are documented; the decision stands.
+- ADR-0024: amended with the RFC 8984 section 4.3.3.1 conflict (YEARLY with
+  BYMONTHDAY but no BYMONTH, or BYWEEKNO but no BYDAY; 58 corpus cases).
+  No behaviour change in 0.1.x; an opt-in RFC 8984 mode is planned for
+  0.2.0. `BYWEEKNO=-53` without `BYDAY` is one of these cases and is
+  documented, with tests.
+- ADR-0029: amended. Empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or
+  trailing `;`) are skipped in 0.1.x, pinned by a test, and rejected from
+  0.2.0.
+- ADR-0021 and ADR-0048: corrected; there is no `rust-toolchain.toml`.
+- ADR-0034 and ADR-0042: the `kani` and `fuzz-smoke` CI jobs fail on a
+  failed proof or a crash.
+- ADR-0050: the leak scan's AI tool list is plain text (it was ROT13 and
+  that was not disclosed), the allowlist entries are listed, the banner
+  check is a manual step, and the README's AI disclosure names the tools
+  used, from one constant.
+- ADR-0060: the README has no Known issues section.
+
+### Checks
+
+- `scripts/kani_run.sh` exits 1 when `cargo kani` fails or fewer harnesses
+  verify than `src/kernels.rs` defines (it lost cargo's exit code in a
+  pipe), and is POSIX sh. `scripts/fuzz_run.sh` exits 1 when any target
+  crashes, times out or runs out of memory (it always exited 0). The `kani`
+  and `fuzz-smoke` CI jobs no longer have `continue-on-error`.
+- New frozen-outcome test on the shipmonk/rrule corpus
+  (`crates/occur-icu/tests/corpus_shipmonk.rs`, 1,647 cases): its MIT,
+  BSD-3-Clause and Apache-2.0 case sets are vendored with their NOTICE and
+  licence files in `crates/occur-icu/tests/corpus/shipmonk/`; the MPL-2.0
+  sets are not. Results per source and per reason are in
+  `docs/incompatibilities.md`. The tools are in `tools/shipmonk-corpus/`.
+- New tests: `empty_rule_parts_are_skipped`,
+  `byweekno_minus_53_is_week_one_of_53_week_years` and
+  `byweekno_minus_53_with_byday` (`tests/edge_cases.rs`).
+- Removed the ignored `count_failures` test.
+- Comments that named internal project rounds now cite ADRs.
+
+## 0.1.0 (2026-12-02)
+
+The first version published on crates.io: `occur`, `occur-icu` and
+`occur-cli`. This release adds bounded queries,
 fixes for rule-limit and override handling, and a larger public API.
 
 Licensed under Apache-2.0.

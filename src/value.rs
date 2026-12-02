@@ -366,7 +366,7 @@ pub(crate) fn ensure_name(line: &str, name: &str) -> String {
     }
 }
 
-// ---- S3: primitive getters and jiff conversions (round 7) ------------------
+// ---- S3: primitive getters and jiff conversions ------------------------------
 
 impl Occurrence {
     /// The local calendar year (Gregorian).

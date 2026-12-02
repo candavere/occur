@@ -82,7 +82,7 @@ pub const OCCUR_END_RANGE: c_int = 4;
 /// No later period can produce an instance (proven for Gregorian rules).
 pub const OCCUR_END_EMPTY_SPAN: c_int = 5;
 /// Every RRULE has COUNT and the index is at or past the members COUNT
-/// allows; the reason the set ends was not computed (round 7, ADR-0063).
+/// allows; the reason the set ends was not computed (ADR-0063).
 pub const OCCUR_END_BEYOND_COUNT: c_int = 6;
 
 fn end_code(r: EndReason) -> c_int {
@@ -92,7 +92,7 @@ fn end_code(r: EndReason) -> c_int {
         EndReason::Until => OCCUR_END_UNTIL,
         EndReason::RangeEnd => OCCUR_END_RANGE,
         EndReason::EmptySpan => OCCUR_END_EMPTY_SPAN,
-        // EndReason is #[non_exhaustive] (round 7); a reason added later
+        // EndReason is #[non_exhaustive]; a reason added later
         // reads as exhausted until the ABI names it.
         _ => OCCUR_END_EXHAUSTED,
     }

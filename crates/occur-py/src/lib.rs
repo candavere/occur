@@ -101,7 +101,7 @@ impl PySet {
         Ok(match self.0.nth_or_end(n).map_err(err)? {
             Nth::Instance(o) => (Some(pair(&o)), None),
             Nth::End(why) => (None, Some(why.as_str())),
-            // Nth::Beyond (round 7): every RRULE has COUNT and `n` is past it.
+            // Nth::Beyond: every RRULE has COUNT and `n` is past it.
             _ => (None, Some("beyond-count")),
         })
     }

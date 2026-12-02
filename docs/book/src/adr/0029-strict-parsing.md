@@ -19,6 +19,10 @@ Occur rejects: BYWEEKNO outside YEARLY; BYYEARDAY with DAILY, WEEKLY or MONTHLY;
 
 libical accepts some of these (counted as occur_error in the differential).
 
+## Amendments
+
+- 0.1.1: One exception, found by the shipmonk/rrule corpus (lib-recur's invalid rules): the RRULE parser skips empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or trailing `;`), which RFC 5545's `recur` grammar does not allow. It stays accepted in 0.1.x so input that parses today keeps parsing, and is pinned by `empty_rule_parts_are_skipped` in tests/edge_cases.rs. 0.2.0 rejects empty rule parts.
+
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)

@@ -13,11 +13,15 @@ Some checks need tools beyond stable Rust: nightly with cargo-fuzz for fuzzing, 
 
 ## Decision
 
-The pinned tools are stable Rust 1.100.1 (with clippy and rustfmt), Kani 0.68.0, wasm-bindgen-cli 0.2.130, lychee 0.24.2 and libical 3.0.20; the MSRV check uses toolchain 1.88. Fuzzing uses nightly with cargo-fuzz. A step whose tool is missing is recorded as not run, never filled in. `docs/verification/kani-run.txt` is the most recent Kani run; `src/kernels.rs`, which holds every harness, has not changed since. `docs/verification/msrv-run.txt` is the most recent full MSRV run.
+No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt), and the recorded runs used stable Rust 1.100.1. The pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, lychee 0.24.2 and libical 3.0.20; the MSRV check uses toolchain 1.88. Fuzzing uses nightly with cargo-fuzz. A step whose tool is missing is recorded as not run, never filled in. `docs/verification/kani-run.txt` is the most recent Kani run; `src/kernels.rs`, which holds every harness, has not changed since. `docs/verification/msrv-run.txt` is the most recent full MSRV run.
 
 ## Consequences
 
 See CONFORMANCE.md for what ran.
+
+## Amendments
+
+- 0.1.1: Corrected. The decision named a pinned stable Rust 1.100.1; there is no `rust-toolchain.toml`, and 1.100.1 is the version the recorded runs used.
 
 ## Tests
 

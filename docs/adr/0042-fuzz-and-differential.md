@@ -19,6 +19,10 @@ The brief asks for cargo-fuzz targets and an optional differential against libic
 
 Every case of the differential that is not an exact agreement is persisted in `docs/verification/libical-diff.txt` with its inputs, both outputs or the error message, and an explanation naming the ADR that decides Occur's behaviour (ADR-0009 for DTSTART-first, ADR-0029 for strict-parsing rejections, ADR-0024, ADR-0023, ADR-0027 and ADR-0049 for rule-semantics differences, ADR-0042 for rules libical refuses). Each explanation says whether the stated property was checked on the outputs or only matched on the rule's shape; a case nothing explains is labelled unexplained.
 
+## Amendments
+
+- 0.1.1: The CI `fuzz-smoke` job no longer has `continue-on-error`, and `scripts/fuzz_run.sh` exits 1 when any target crashes, times out or runs out of memory (it used to record each exit code and exit 0).
+
 ## Tests
 
 - [`tests/fuzz_regressions.rs`](../../tests/fuzz_regressions.rs)

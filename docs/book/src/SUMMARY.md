@@ -2,6 +2,7 @@
 
 [Introduction](index.md)
 
+- [How this is tested](testing.md)
 - [Design and RFC quotes](DESIGN.md)
 - [Conformance report](CONFORMANCE.md)
 - [Benchmarks](BENCHMARKS.md)

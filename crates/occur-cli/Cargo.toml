@@ -3,7 +3,7 @@
 [package]
 name = "occur-cli"
 authors = ["Deep Mehta"]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -25,5 +25,5 @@ name = "occur"
 path = "src/main.rs"
 
 [dependencies]
-occur = { path = "../..", version = "0.1.0", features = ["std"] }
+occur = { path = "../..", version = "0.1.1", features = ["std"] }
 occur-icu = { path = "../occur-icu", version = "0.1.0" }

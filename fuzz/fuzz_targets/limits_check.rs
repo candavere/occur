@@ -41,7 +41,7 @@ pub struct Outcome {
     /// the call must have spent the whole budget first.
     pub nth_budget: u32,
     /// Index values past the first LIMIT members checked by walking the
-    /// iterator to them (ADR-0063; round 6 skipped every one of these).
+    /// iterator to them (ADR-0063; the pre-0.1.0 fuzzer skipped every one of these).
     pub nth_walked: u32,
 }
 
@@ -296,7 +296,7 @@ pub fn decode(data: &[u8]) -> Case {
         r.u64(),
         r.below(2_000),
         // ADR-0063: indexes between the first members and past the step
-        // budget, log-uniform, which round 6 skipped for walked sets.
+        // budget, log-uniform, which the pre-0.1.0 fuzzer skipped for walked sets.
         (1u64 << r.below(24)) + r.below(1 << 10),
         (1u64 << r.below(40)) + r.below(1 << 10),
     ];

@@ -19,6 +19,10 @@ BYSECOND, BYMINUTE and BYHOUR missing from a rule coarser than their unit take D
 
 FREQ=YEARLY;BYMONTH=1 from 2025-03-15T09:00 yields 15 January at 09:00. libical instead restricts YEARLY;BYMONTHDAY to DTSTART's month and YEARLY;BYWEEKNO to DTSTART's weekday; those cases show up as differences in the libical differential.
 
+## Amendments
+
+- 0.1.1: RFC 8984 (JSCalendar) §4.3.3.1 step 3 decides two cases this ADR leaves to the expand/limit table: for FREQ=YEARLY without BYYEARDAY, a rule with BYMONTHDAY but no BYMONTH (and no BYWEEKNO) takes DTSTART's month, and a rule with BYWEEKNO but no BYDAY or BYMONTHDAY takes DTSTART's weekday. libical, Ical.Net, sabre/vobject, Mozilla and ical.js agree with RFC 8984; python-dateutil agrees with Occur. In the shipmonk/rrule corpus (round 6) 58 cases differ only for this reason (46 in its JSCalendar reference set, 12 in the library cases), each confirmed by re-running with the RFC 8984 part added. BYWEEKNO=-53 without BYDAY is one of them: Occur picks the right weeks (week -53 exists only in a 53-week year, where it is week 1) and returns every day of them. No behaviour change in 0.1.x; an RFC 8984 inference mode is planned as an opt-in for 0.2.0.
+
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)

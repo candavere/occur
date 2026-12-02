@@ -323,7 +323,7 @@ impl Plan {
         // 146097 days, but the weekday does (146097 = 7 x 20871), and the
         // other day parts can only remove candidates. So for RSCALE rules the
         // joint analysis runs on BYDAY alone: a rule whose reachable times
-        // never fall on a BYDAY weekday is empty in every calendar. Round 6
+        // never fall on a BYDAY weekday is empty in every calendar. The pre-0.1.0 code
         // walked such a rule period by period to the range end.
         let weekday_only = !s.cal.is_native_gregorian();
         if !self.has_day_parts() || (weekday_only && s.by_day.is_empty()) {

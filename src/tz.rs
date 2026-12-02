@@ -97,6 +97,7 @@ pub enum Transition {
     Fold,
 }
 
+/// A local time resolved in a zone, with how it met a transition.
 pub struct Resolved {
     pub zoned: jiff::ZonedDateTime,
     pub transition: Transition,

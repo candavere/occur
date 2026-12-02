@@ -19,6 +19,10 @@ DTSTART is always emitted and counted as instance 0, even when it does not match
 
 FREQ=WEEKLY;BYDAY=MO with a Sunday DTSTART yields the Sunday, then Mondays.
 
+## Amendments
+
+- 0.1.1: The shipmonk/rrule corpus (round 6, docs/incompatibilities.md) has 221 cases whose source drops a DTSTART that does not match the rule and does not count it for COUNT (python-dateutil, ical.js, libical, Ical.Net, pycalendar, rust-rrule). Each matches Occur once that policy is emulated. The decision stands: RFC 5545 §3.8.5.3 leaves such sets undefined, and Occur keeps DTSTART as instance 0. Documented only; no option is added in 0.1.x.
+
 ## Tests
 
 - [`tests/regressions.rs`](https://github.com/candavere/occur/blob/main/tests/regressions.rs)

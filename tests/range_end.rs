@@ -120,11 +120,11 @@ fn other_end_reasons() {
     assert_eq!(why, EndReason::EmptySpan);
     // With overrides, the base set's reason passes through.
     let set = parse("DTSTART:20260101T090000\nRRULE:FREQ=DAILY;COUNT=3")
-        .with_override(Override {
-            recurrence_id: parse_dtstart("20260102T090000").unwrap(),
-            start: parse_dtstart("20260102T100000").unwrap(),
-            range: Range::ThisInstance,
-        })
+        .with_override(Override::new(
+            parse_dtstart("20260102T090000").unwrap(),
+            parse_dtstart("20260102T100000").unwrap(),
+            Range::ThisInstance,
+        ))
         .unwrap();
     let mut it = set.iter().unwrap();
     assert_eq!(it.by_ref().count(), 3);
@@ -137,11 +137,7 @@ fn thisandfuture_shift_past_the_range_ends_the_set() {
     let set = parse(
         "DTSTART;TZID=Pacific/Honolulu:20260102T100000\nRRULE:FREQ=DAILY;COUNT=3\nRDATE:99991231T230000Z",
     )
-    .with_override(Override {
-        recurrence_id: parse_dtstart("20260102T200000Z").unwrap(),
-        start: parse_dtstart("20260102T210000Z").unwrap(),
-        range: Range::ThisAndFuture,
-    })
+    .with_override(Override::new(parse_dtstart("20260102T200000Z").unwrap(), parse_dtstart("20260102T210000Z").unwrap(), Range::ThisAndFuture))
     .unwrap();
     let mut it = set.iter().unwrap();
     assert_eq!(it.by_ref().count(), 3);
@@ -149,11 +145,11 @@ fn thisandfuture_shift_past_the_range_ends_the_set() {
     // An override whose own value has no local time in DTSTART's zone is a
     // typed error where it is built.
     let set = parse("DTSTART;TZID=Pacific/Honolulu:20260102T100000\nRRULE:FREQ=DAILY;COUNT=3")
-        .with_override(Override {
-            recurrence_id: parse_dtstart("20260102T200000Z").unwrap(),
-            start: parse_dtstart("99991231T230000Z").unwrap(),
-            range: Range::ThisAndFuture,
-        })
+        .with_override(Override::new(
+            parse_dtstart("20260102T200000Z").unwrap(),
+            parse_dtstart("99991231T230000Z").unwrap(),
+            Range::ThisAndFuture,
+        ))
         .unwrap();
     assert!(matches!(set.iter().err(), Some(Error::OutOfRange(_))));
 }
@@ -282,7 +278,7 @@ fn both(text: &str) -> (Vec<String>, Vec<String>, EndReason) {
 }
 
 /// B1 (ADR-0061): an INTERVAL too large to step from period 0 still emits
-/// period 0, in both strategies, and then ends at the range. On round 5 the
+/// period 0, in both strategies, and then ends at the range. Before 0.1.0 the
 /// oracle dropped 2026-06-01 at 2^31 - 1, the cursor dropped it at 2^31 and
 /// above, and the oracle walked backwards at 2^32 - 1.
 #[test]
@@ -321,7 +317,7 @@ fn huge_interval_every_frequency_agrees() {
 }
 
 /// B3 (ADR-0061): COUNT is the end reason only when COUNT instances fit in
-/// the range. On round 5 `--nth 10000` said COUNT here while iteration said
+/// the range. Before 0.1.0 `--nth 10000` said COUNT here while iteration said
 /// RangeEnd.
 #[test]
 fn count_past_the_range_end_is_the_range_end() {

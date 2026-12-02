@@ -102,7 +102,7 @@ which the owner adds.
 
 ## Bindings
 
-The bindings are frozen and not yet published: keep them
+The bindings are experimental, unpublished, and not supported yet: keep them
 compiling and their tests green, but add no API. The C ABI is tested through its symbols in `crates/occur-ffi/tests/abi.rs`
 and from C by `scripts/c_smoke.sh`; `scripts/py_test.sh` runs the pytest
 suite of the Python module and `scripts/wasm_test.sh` the `node:test` suite

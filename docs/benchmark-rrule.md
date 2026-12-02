@@ -5,7 +5,10 @@
 A head-to-head run of Occur and [rrule](https://crates.io/crates/rrule)
 (rust-rrule) on the same rules and queries. The raw output, unedited, is in
 [verification/bench-rrule.txt](verification/bench-rrule.txt). One machine,
-one run; your numbers will differ.
+one run, and intervals are within this run only; your numbers will differ.
+The comparison is being redone on two machines for 0.1.2. Each library runs
+on its own time-zone data: rrule on chrono-tz 0.10.4 (IANA 2025b), Occur on
+jiff's bundled IANA 2026f.
 
 ## Setup
 
@@ -80,3 +83,5 @@ What the numbers say, and only that:
   them without walking from DTSTART (a closed form for `nth`, a seek to the
   window for `between`). rrule's iterator walks from DTSTART; that is how
   its documentation queries an unbounded rule.
+  No ratio is given for these rows: rrule's time grows with the distance
+  from DTSTART, so the distance chosen for this run sets the ratio.

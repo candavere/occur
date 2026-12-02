@@ -1,0 +1,78 @@
+{
+ "source": "shipmonk/rrule tests/Differential/LibicalKnownBugsTest.php at 7d02138af277eefe95f8751228997f43efb90184",
+ "license": "MIT",
+ "cases": [
+  {
+   "id": "libical-bug-1",
+   "name": "DAILY with BYSETPOS beyond the period",
+   "dtstart": "20260101T090000",
+   "rule": "FREQ=DAILY;BYHOUR=9;BYSETPOS=2",
+   "rfc": []
+  },
+  {
+   "id": "libical-bug-2",
+   "name": "HOURLY skips the rest of the first day",
+   "dtstart": "20260101T091000",
+   "rule": "FREQ=HOURLY;BYHOUR=23",
+   "rfc": [
+    "20260101T231000",
+    "20260102T231000",
+    "20260103T231000",
+    "20260104T231000",
+    "20260105T231000"
+   ]
+  },
+  {
+   "id": "libical-bug-3",
+   "name": "MINUTELY skips the rest of the first hour",
+   "dtstart": "20260101T000000",
+   "rule": "FREQ=MINUTELY;BYMINUTE=55",
+   "rfc": [
+    "20260101T005500",
+    "20260101T015500",
+    "20260101T025500",
+    "20260101T035500",
+    "20260101T045500"
+   ]
+  },
+  {
+   "id": "libical-bug-4",
+   "name": "SECONDLY skips the rest of the first minute",
+   "dtstart": "20260101T125400",
+   "rule": "FREQ=SECONDLY;BYSECOND=35",
+   "rfc": [
+    "20260101T125435",
+    "20260101T125535",
+    "20260101T125635",
+    "20260101T125735",
+    "20260101T125835"
+   ]
+  },
+  {
+   "id": "libical-bug-5",
+   "name": "BYWEEKNO=-53",
+   "dtstart": "20260101T000000",
+   "rule": "FREQ=YEARLY;BYWEEKNO=-53",
+   "rfc": [
+    "20260101T000000",
+    "20320101T000000",
+    "20370101T000000",
+    "20430101T000000",
+    "20480102T000000"
+   ]
+  },
+  {
+   "id": "libical-bug-6",
+   "name": "SKIP=FORWARD with BYDAY",
+   "dtstart": "20260131T000000",
+   "rule": "RSCALE=GREGORIAN;FREQ=MONTHLY;BYMONTHDAY=31;BYDAY=MO;SKIP=FORWARD",
+   "rfc": [
+    "20260831T000000",
+    "20270301T000000",
+    "20270531T000000",
+    "20280131T000000",
+    "20280501T000000"
+   ]
+  }
+ ]
+}

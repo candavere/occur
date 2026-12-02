@@ -19,6 +19,10 @@ Every step of the closed forms is checked (`i64::try_from`, `checked_mul`, `chec
 
 Tests cover 2^63 - 1, 2^63, u64::MAX and 5,567,833,553,318 for SECONDLY, MINUTELY, HOURLY, DAILY and WEEKLY (with and without BYDAY) in Rust, the CLI, the C ABI and Python, and the WASM bounds in Node. The largest WASM index is 4294967295 on wasm32.
 
+## Amendments
+
+- 0.1.1: The README has no Known issues section (it was removed before 0.1.0). The narrowing of Python indexes on 32-bit hosts is a limit of the Python binding, which is experimental, unpublished and not supported yet.
+
 ## Tests
 
 - [`tests/range_end.rs`](https://github.com/candavere/occur/blob/main/tests/range_end.rs)

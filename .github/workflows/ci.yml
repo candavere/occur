@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# CI (ADR-0020, ADR-0051; round 7). There is no pinned toolchain: every job
+# CI (ADR-0020, ADR-0051, ADR-0062). There is no pinned toolchain: every job
 # installs current stable, except the MSRV job (Rust 1.88, the rust-version
 # of every crate) and the fuzz job (nightly). The Linux jobs that build the
 # workspace (checks, test, access-heavy, msrv, no-std, bindings) first run
@@ -11,12 +11,11 @@
 # dependencies only: CI tools (cargo-fuzz, Kani, wasm-bindgen-cli, mdBook,
 # pytest) are downloaded. test-cross and bindings-cross cover macOS and
 # Windows, and gate-macos runs the whole conformance gate with macOS's
-# /bin/sh and BSD tools. The gate scripts are POSIX sh (round 7, S5); the
-# ADR check, the banner check and the toolchain pin are no longer part of
-# CI. The libical differential stays Linux-only because libical is a Linux
-# system library (ADR-0042, ADR-0051). This file is provided for whoever
-# hosts the repository; nothing was pushed, and no job here has been run
-# on GitHub.
+# /bin/sh and BSD tools. The gate scripts are POSIX sh (ADR-0062); the
+# ADR check, the banner check and the toolchain pin are not part of CI.
+# The kani and fuzz-smoke jobs fail on a failed proof or a crash (ADR-0034,
+# ADR-0042). The libical differential stays Linux-only because libical is a
+# Linux system library (ADR-0042, ADR-0051).
 name: ci
 on:
   push:
@@ -72,7 +71,7 @@ jobs:
           assert skip == expected[4:8], (skip, expected[4:8])
           print("CLI DST-gap example matches README")
           PY
-  bindings-cross:                                  # ADR-0051: bindings on macOS and Windows (frozen, still tested)
+  bindings-cross:                                  # ADR-0051: bindings on macOS and Windows (experimental, unpublished, still tested)
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +106,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/c_smoke_msvc.ps1
-  gate-macos:                                      # round 7 (S6): the whole gate on stock macOS, /bin/sh and BSD tools
+  gate-macos:                                      # ADR-0062: the whole gate on stock macOS, /bin/sh and BSD tools
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -149,7 +148,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy $OFFLINE --workspace --all-targets --all-features -- -D warnings
       - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
-      - run: python3 -m pip install shellcheck-py && shellcheck -s sh -S warning scripts/conformance.sh scripts/range_repros.sh scripts/check_links.sh scripts/build_book.sh scripts/c_smoke.sh scripts/py_test.sh scripts/wasm_test.sh scripts/msrv_run.sh scripts/fuzz_run.sh scripts/vendor.sh
+      - run: python3 -m pip install shellcheck-py && shellcheck -s sh -S warning scripts/conformance.sh scripts/range_repros.sh scripts/check_links.sh scripts/build_book.sh scripts/c_smoke.sh scripts/py_test.sh scripts/wasm_test.sh scripts/msrv_run.sh scripts/fuzz_run.sh scripts/kani_run.sh scripts/vendor.sh
   links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
     runs-on: ubuntu-latest
     steps:
@@ -201,7 +200,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
       - run: sh scripts/vendor.sh
       - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
-  bindings:                                        # ADR-0041: vendored Linux binding build (frozen, still tested)
+  bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -217,14 +216,12 @@ jobs:
       - run: sh scripts/wasm_test.sh
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - run: cargo install --locked kani-verifier && cargo kani setup
-      - run: bash scripts/kani_run.sh
+      - run: sh scripts/kani_run.sh                  # exits 1 on a failed or missing proof
   fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal

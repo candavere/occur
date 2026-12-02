@@ -13,7 +13,7 @@
 # repository and Pages URLs (github.com/candavere/occur,
 # candavere.github.io/occur, docs.rs/occur*) are excluded from the external
 # check until they exist.
-# Round 7 (S5): POSIX sh; the file list is built in the positional
+# ADR-0062: POSIX sh; the file list is built in the positional
 # parameters instead of a Bash array.
 set -eu
 cd "$(dirname "$0")/.."

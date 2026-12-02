@@ -199,11 +199,25 @@ pub enum Range {
 
 /// A rescheduled instance: an overriding component's RECURRENCE-ID and
 /// its new DTSTART (ADR-0037).
+/// Build it with [`Override::new`].
 #[derive(Clone, Debug)]
 pub struct Override {
     pub recurrence_id: Stamp,
     pub start: Stamp,
     pub range: Range,
+}
+
+impl Override {
+    /// An override that moves the instance identified by `recurrence_id`
+    /// to `start`, for that instance alone or, with
+    /// [`Range::ThisAndFuture`], for it and every later instance.
+    pub fn new(recurrence_id: Stamp, start: Stamp, range: Range) -> Override {
+        Override {
+            recurrence_id,
+            start,
+            range,
+        }
+    }
 }
 
 /// One member of the expanded set with the RECURRENCE-ID that identifies

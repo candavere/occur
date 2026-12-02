@@ -99,7 +99,7 @@ pub fn check(data: &[u8]) -> bool {
         _ => decode(data),
     };
     // ADR-0063: no step budget here; the walk's cost is bounded by the
-    // per-input caps below, as in round 6.
+    // per-input caps below.
     let opts = Options::default()
         .with_calendars(Arc::new(IcuCalendars))
         .with_step_budget(u64::MAX);

@@ -58,7 +58,7 @@ options:
 exit status: 0 success (including a set that ends at the supported range,
 noted on stderr); 1 --nth found no such instance; 2 usage or parse error;
 3 step budget exceeded (raise it with --step-budget); 4 internal error
-(3 meant an internal error before 0.1.0, round 7)
+(before 0.1.0, exit 3 meant an internal error)
 ";
 
 /// Set when a library call stopped at the step budget (ADR-0063), so that
@@ -219,7 +219,7 @@ fn run(args: Vec<String>, out: &mut dyn Write, err: &mut dyn Write) -> Result<Ou
                     .parse()
                     .map_err(|_| "--step-budget needs a number")?
             }
-            // A positional argument is a content line (round 7, B1).
+            // A positional argument is a content line.
             line if !line.starts_with('-') => lines.push(line.to_string()),
             other => return Err(format!("unknown argument '{other}'\n\n{USAGE}")),
         }
@@ -263,11 +263,7 @@ fn run(args: Vec<String>, out: &mut dyn Write, err: &mut dyn Write) -> Result<Ou
             Some((_, r)) => return Err(format!("unknown override range '{r}'")),
             None => (rest, Range::ThisInstance),
         };
-        let ov = Override {
-            recurrence_id: stamp(rid, &set)?,
-            start: stamp(start, &set)?,
-            range,
-        };
+        let ov = Override::new(stamp(rid, &set)?, stamp(start, &set)?, range);
         set = set.with_override(ov).map_err(lib)?;
     }
     let lim = if limit == 0 { usize::MAX } else { limit };

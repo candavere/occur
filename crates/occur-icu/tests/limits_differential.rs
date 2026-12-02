@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Deep Mehta
 //! The uncapped differential (ADR-0061) on a fixed seed, so it runs in
 //! `cargo test` on stable. The same check is the `limits` fuzz target.
-//! It failed on round 5 for each of B1 to B4 (see the report).
+//! It failed before 0.1.0 for each of B1 to B4 (see the report).
 
 use occur::civil::{Date, DateTime};
 use occur::range::MAX_CIVIL;
@@ -105,43 +105,4 @@ fn b4_huge_index_on_a_rule_with_no_closed_form() {
         h,
         None,
     );
-}
-
-/// Run the random inputs to the end and count the failures instead of
-/// stopping at the first (for the report's round-5 comparison).
-#[test]
-#[ignore]
-fn count_failures() {
-    std::panic::set_hook(Box::new(|_| {}));
-    let mut x: u64 = 0x0CC0_2026_1201_0006;
-    let mut fails = std::collections::BTreeMap::new();
-    let n = cases();
-    for _ in 0..n {
-        let mut data = [0u8; 48];
-        for b in &mut data {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            *b = x.to_le_bytes()[0];
-        }
-        if let Err(e) = std::panic::catch_unwind(|| limits_check::check(&data)) {
-            let msg = e
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
-                .unwrap_or_default();
-            let kind = if msg.contains("cursor and oracle differ") {
-                "cursor and oracle differ".to_string()
-            } else if msg.contains("nth_or_end(") {
-                "nth_or_end differs from iteration".to_string()
-            } else if msg.contains("step budget") {
-                "step budget exceeded".to_string()
-            } else {
-                msg.chars().take(60).collect()
-            };
-            *fails.entry(kind).or_insert(0u32) += 1;
-        }
-    }
-    let _ = std::panic::take_hook();
-    eprintln!("{n} inputs; failures by kind: {fails:?}");
 }

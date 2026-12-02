@@ -10,7 +10,9 @@
 # the range_end target, ADR-0052). Usage: scripts/fuzz_run.sh [SECS]
 # [RANGE_END_SECS] [LIMITS_SECS]; range_end and limits default to at least
 # 600 s: range_end targets the end of the supported range where a panic once
-# hid, and limits is the uncapped differential (ADR-0061, ADR-0063).
+# hid, and limits is the uncapped differential (ADR-0061, ADR-0063). Exits
+# non-zero when any target crashes, times out or runs out of memory (any
+# non-zero libFuzzer exit), after writing the report.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 SECS=${1:-60}
@@ -24,6 +26,7 @@ UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.
   cargo +nightly --version
 } >"$OUT"
 # ADR-0061: limits is the uncapped cursor/oracle/nth differential.
+FAILED=""
 for t in parse expand codec slow range_end limits; do
   mkdir -p "fuzz/corpus/$t"
   # Committed seeds (every range-end reproduction) start the corpus.
@@ -36,7 +39,7 @@ for t in parse expand codec slow range_end limits; do
   san=address
   [ "$t" = slow ] && san=none
   # limits makes up to 16 calls per input, each allowed the library's
-  # default step budget (2,000,000 periods, ADR-0063). In round 7 a
+  # default step budget (2,000,000 periods, ADR-0063). Before 0.1.0 a
   # never-matching MINUTELY input took 0.8 s in release and over 10 s under
   # the address sanitizer, so this target gets 120 s per input instead of
   # lowering the budget the differential runs with.
@@ -45,6 +48,7 @@ for t in parse expand codec slow range_end limits; do
   (cd fuzz && cargo +nightly fuzz run --sanitizer "$san" "$t" "corpus/$t" -- \
       -max_total_time="$t_secs" -max_len=512 -timeout="$per_input" -rss_limit_mb=2048) >"$log" 2>&1
   rc=$?
+  [ "$rc" -ne 0 ] && FAILED="$FAILED $t"
   {
     echo
     echo "== $t (exit $rc)"
@@ -55,3 +59,7 @@ done
 # ADR-0050: no machine-specific paths in the recorded output.
 python3 scripts/relpaths.py <"$OUT" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"
 cat "$OUT"
+if [ -n "$FAILED" ]; then
+  echo "fuzz_run.sh: FAILED:$FAILED" >&2
+  exit 1
+fi

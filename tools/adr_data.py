@@ -428,8 +428,8 @@ ADRS = [
         slug="msrv",
         title="Minimum supported Rust version",
         context="proptest 1.12 and icu_calendar 2.4 publish rust-version 1.88, which sets the workspace floor.",
-        decision='One MSRV for the workspace: Rust 1.88 (`rust-version = "1.88"`) in every crate, for the library with default features, for `no_std` + `alloc`, for the core test suite (proptest 1.12 publishes rust-version 1.88), for `occur-icu` and `occur-cli` (icu_calendar 2.4 publishes 1.88), and for the bindings. CI enforces it with `cargo +1.88 test --workspace`. Locally `scripts/msrv_run.sh` builds the core with both feature sets and runs the workspace tests on 1.88, and records them in `docs/verification/msrv-run.txt`, which CONFORMANCE.md includes. `rust-toolchain.toml` pins development and CI to Rust 1.100.1 with clippy and rustfmt, so a new stable release cannot break `clippy -D warnings` by itself; the MSRV job overrides it with `+1.88`, fuzzing with `+nightly`. Pinning an older proptest to lower the MSRV was considered and not chosen: the tests would then depend on an unmaintained release.',
-        consequences="Every crate needs Rust 1.88 or newer, including library users. Raising the pinned toolchain is an explicit change to rust-toolchain.toml.",
+        decision='One MSRV for the workspace: Rust 1.88 (`rust-version = "1.88"`) in every crate, for the library with default features, for `no_std` + `alloc`, for the core test suite (proptest 1.12 publishes rust-version 1.88), for `occur-icu` and `occur-cli` (icu_calendar 2.4 publishes 1.88), and for the bindings. CI enforces it with `cargo +1.88 test --workspace`. Locally `scripts/msrv_run.sh` builds the core with both feature sets and runs the workspace tests on 1.88, and records them in `docs/verification/msrv-run.txt`, which CONFORMANCE.md includes. There is no `rust-toolchain.toml`: development and CI use current stable Rust with clippy and rustfmt, the MSRV job uses `+1.88` and fuzzing `+nightly`. Pinning an older proptest to lower the MSRV was considered and not chosen: the tests would then depend on an unmaintained release.',
+        consequences="Every crate needs Rust 1.88 or newer, including library users. A new stable release can make `clippy -D warnings` fail without a change here; that is fixed forward.",
         tests=["tests/repo_policy.rs"],
         sources=[NONE],
     ),
@@ -559,7 +559,7 @@ ADRS = [
         title="Kani proofs on isolated kernels",
         context="The brief asks for Kani proofs on kernels only, not the whole expander.",
         decision="`src/kernels.rs` holds pure functions with `#[kani::proof]` harnesses: Gregorian date validity, month-index round trip (period arithmetic), the RFC 7529 day-skip mapping, the empty-period limits (400 x INTERVAL), and the time-of-day cycle. The expanders call these kernels. Proofs run with `cargo kani -p occur`; the real run is recorded in `docs/verification/kani-run.txt`. Proof substitute: the time-of-day cycle harness proves `time_of_day_cycle_is_bounded` (the cycle is at least 1 and divides 86400) for every residue, but the stronger symbolic property that the period start returns to the same time of day after exactly `time_of_day_cycle` periods and not before (return-to-start and minimality) did not finish within 18 minutes in Kani 0.68.0. It is checked instead by the exhaustive unit test `time_of_day_cycle_is_minimal_for_every_residue`, which enumerates all 86400 residues of the step modulo one day (the cycle depends only on that residue), together with `cycle_facts`. That test is a complete enumeration of the finite input space, not a sample; it is not a Kani proof.",
-        consequences="Kani is not needed to build or test; CI runs it as an optional job. The plan-time emptiness check of ADR-0010 is not a Kani proof either: it is tested against the oracle by `tests/slow_rules.rs`.",
+        consequences="Kani is not needed to build or test. CI runs `scripts/kani_run.sh` in the `kani` job, which fails when `cargo kani` fails or when fewer harnesses verify than `src/kernels.rs` defines. The plan-time emptiness check of ADR-0010 is not a Kani proof either: it is tested against the oracle by `tests/slow_rules.rs`.",
         tests=["tests/termination.rs"],
         sources=[Q7529_ORDER],
     ),
@@ -705,7 +705,7 @@ ADRS = [
         slug="toolchain-and-verification-tools",
         title="Toolchain and verification tools",
         context="Some checks need tools beyond stable Rust: nightly with cargo-fuzz for fuzzing, Kani for the kernel proofs, mdBook for the book, wasm-bindgen-cli for the WASM tests, Node and Python 3 for the binding and script tests, a C compiler for the C smoke test, libical for the differential test and lychee for link checks.",
-        decision="The pinned tools are stable Rust 1.100.1 (with clippy and rustfmt), Kani 0.68.0, wasm-bindgen-cli 0.2.130, lychee 0.24.2 and libical 3.0.20; the MSRV check uses toolchain 1.88. Fuzzing uses nightly with cargo-fuzz. A step whose tool is missing is recorded as not run, never filled in. `docs/verification/kani-run.txt` is the most recent Kani run; `src/kernels.rs`, which holds every harness, has not changed since. `docs/verification/msrv-run.txt` is the most recent full MSRV run.",
+        decision="No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt), and the recorded runs used stable Rust 1.100.1. The pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, lychee 0.24.2 and libical 3.0.20; the MSRV check uses toolchain 1.88. Fuzzing uses nightly with cargo-fuzz. A step whose tool is missing is recorded as not run, never filled in. `docs/verification/kani-run.txt` is the most recent Kani run; `src/kernels.rs`, which holds every harness, has not changed since. `docs/verification/msrv-run.txt` is the most recent full MSRV run.",
         consequences="See CONFORMANCE.md for what ran.",
         tests=["tests/repo_policy.rs"],
         sources=[NONE],
@@ -725,8 +725,8 @@ ADRS = [
         slug="readme-generation-and-repo-checks",
         title="Generated README output, leak scan and link checks",
         context="The README shows command output and verification counts, which go stale or get typed by hand; generated reports once carried absolute paths of the machine that produced them; and links across the README, ADRs and book had no check.",
-        decision="Every command output and every count in README.md sits between `<!-- BEGIN GENERATED: name -->` and `<!-- END GENERATED: name -->` markers and is written by `scripts/gen_readme_examples.py`, which runs the `occur` binary built from the workspace (fixed dates, jiff's bundled tzdb pinned by Cargo.lock) and reads counts from CONFORMANCE.md, docs/verification/ and docs/adr/; `--check` fails when the README differs, in CI and in the conformance run. The Rust example in the README is compiled and run as a doc-test. The banner in docs/assets/ is a single hand-maintained `occur-banner.svg` linked from README.md; `tools/gen_banner.py --check` verifies it. Report generators pipe command output through `scripts/relpaths.py`, which rewrites the repository root, target directory, Cargo and rustup homes, home and temp directories to repo-relative or symbolic forms. `scripts/leak_scan.py` scans every tracked text file for absolute paths, UUIDs, e-mail addresses, private IP addresses, credential patterns, private-key blocks, high-entropy tokens, this machine's hostname and internal tool or model names, prints file:line, the rule and a redacted match (first four characters and length, so a real secret never reaches a log or a report) for each finding and exits 1; its only allowlist entry is spec/ (byte-identical RFC copies). `scripts/conformance.sh` runs it over every tracked file except the report it is about to rewrite (and that report's book copy), then scans the new report at the end and fails if it has a finding. `scripts/check_links.sh` runs lychee offline over every tracked Markdown file and the built book (relative links, images and anchors) on every push and pull request, and with `--external` on a weekly schedule, excluding the placeholder repository and Pages URLs until they exist.",
-        consequences="A README change that is not regenerated, a stale banner, a leaked path or a broken relative link fails CI. The verification block reflects the last recorded conformance run, so it is regenerated after `scripts/conformance.sh`. External link failures are reported by the scheduled job without blocking pull requests.",
+        decision="Every command output and every count in README.md sits between `<!-- BEGIN GENERATED: name -->` and `<!-- END GENERATED: name -->` markers and is written by `scripts/gen_readme_examples.py`, which runs the `occur` binary built from the workspace (fixed dates, jiff's bundled tzdb pinned by Cargo.lock) and reads counts from CONFORMANCE.md, docs/verification/ and docs/adr/; `--check` fails when the README differs, in CI and in the conformance run. The Rust example in the README is compiled and run as a doc-test. The banner in docs/assets/ is a single hand-maintained `occur-banner.svg` linked from README.md; `tools/gen_banner.py --check` verifies it when run by hand (it is not a CI step). The AI tools named in the README's AI-assisted development section are generated into its `ai-tools` block from the one constant `AI_TOOLS` in `scripts/gen_readme_examples.py`; the verification counts are generated into `docs/testing.md`. Report generators pipe command output through `scripts/relpaths.py`, which rewrites the repository root, target directory, Cargo and rustup homes, home and temp directories to repo-relative or symbolic forms. `scripts/leak_scan.py` scans every tracked text file for absolute paths, UUIDs, e-mail addresses, private IP addresses, credential patterns, private-key blocks, high-entropy tokens, this machine's hostname and AI tool or model names (a plain-text list in the scanner), prints file:line, the rule and a redacted match (first four characters and length, so a real secret never reaches a log or a report) for each finding and exits 1; its allowlist is spec/ (byte-identical RFC copies), the scanner and its unit test for the process-wording and tool-name rules, for the tool-name rule only, the generated `Tools used:` line in README.md and its book copy and the `AI_TOOLS` line it is generated from, and two entries for upstream text in the vendored shipmonk/rrule corpus (e-mail addresses in its NOTICE files, pinned source URLs in its data files). `scripts/conformance.sh` runs it over every tracked file except the report it is about to rewrite (and that report's book copy), then scans the new report at the end and fails if it has a finding. `scripts/check_links.sh` runs lychee offline over every tracked Markdown file and the built book (relative links, images and anchors) on every push and pull request, and with `--external` on a weekly schedule, excluding the placeholder repository and Pages URLs until they exist.",
+        consequences="A README change that is not regenerated, a leaked path or a broken relative link fails CI. The verification block reflects the last recorded conformance run, so it is regenerated after `scripts/conformance.sh`. External link failures are reported by the scheduled job without blocking pull requests.",
         tests=["tests/repo_policy.rs", "scripts/test_leak_scan.py"],
         sources=[NONE],
     ),
@@ -882,3 +882,39 @@ ADRS = [
         sources=[NONE],
     ),
 ]
+
+# Amendments after the ADRs were frozen at ADR-0063 (CONTRIBUTING.md): each is
+# also a "Decisions" line in the CHANGELOG entry of the release that made it.
+# Rendered as an "Amendments" section of the ADR and after its decision in
+# docs/DESIGN.md.
+AMENDMENTS = {
+    9: [
+        "0.1.1: The shipmonk/rrule corpus (round 6, docs/incompatibilities.md) has 221 cases whose source drops a DTSTART that does not match the rule and does not count it for COUNT (python-dateutil, ical.js, libical, Ical.Net, pycalendar, rust-rrule). Each matches Occur once that policy is emulated. The decision stands: RFC 5545 §3.8.5.3 leaves such sets undefined, and Occur keeps DTSTART as instance 0. Documented only; no option is added in 0.1.x.",
+    ],
+    21: [
+        "0.1.1: Corrected. The decision named a `rust-toolchain.toml` pin that is not in the repository; CI has always used current stable.",
+    ],
+    24: [
+        "0.1.1: RFC 8984 (JSCalendar) §4.3.3.1 step 3 decides two cases this ADR leaves to the expand/limit table: for FREQ=YEARLY without BYYEARDAY, a rule with BYMONTHDAY but no BYMONTH (and no BYWEEKNO) takes DTSTART's month, and a rule with BYWEEKNO but no BYDAY or BYMONTHDAY takes DTSTART's weekday. libical, Ical.Net, sabre/vobject, Mozilla and ical.js agree with RFC 8984; python-dateutil agrees with Occur. In the shipmonk/rrule corpus (round 6) 58 cases differ only for this reason (46 in its JSCalendar reference set, 12 in the library cases), each confirmed by re-running with the RFC 8984 part added. BYWEEKNO=-53 without BYDAY is one of them: Occur picks the right weeks (week -53 exists only in a 53-week year, where it is week 1) and returns every day of them. No behaviour change in 0.1.x; an RFC 8984 inference mode is planned as an opt-in for 0.2.0.",
+    ],
+    29: [
+        "0.1.1: One exception, found by the shipmonk/rrule corpus (lib-recur's invalid rules): the RRULE parser skips empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or trailing `;`), which RFC 5545's `recur` grammar does not allow. It stays accepted in 0.1.x so input that parses today keeps parsing, and is pinned by `empty_rule_parts_are_skipped` in tests/edge_cases.rs. 0.2.0 rejects empty rule parts.",
+    ],
+    34: [
+        "0.1.1: The CI `kani` job no longer has `continue-on-error`, and `scripts/kani_run.sh` exits 1 on a failed or missing proof (it used to pipe `cargo kani` into `grep`, losing its exit code).",
+    ],
+    42: [
+        "0.1.1: The CI `fuzz-smoke` job no longer has `continue-on-error`, and `scripts/fuzz_run.sh` exits 1 when any target crashes, times out or runs out of memory (it used to record each exit code and exit 0).",
+    ],
+    48: [
+        "0.1.1: Corrected. The decision named a pinned stable Rust 1.100.1; there is no `rust-toolchain.toml`, and 1.100.1 is the version the recorded runs used.",
+    ],
+    60: [
+        "0.1.1: The README has no Known issues section (it was removed before 0.1.0). The narrowing of Python indexes on 32-bit hosts is a limit of the Python binding, which is experimental, unpublished and not supported yet.",
+    ],
+    50: [
+        "0.1.1: The leak scan's tool names are a plain-text list (they were ROT13-encoded, which was not disclosed), and the allowlist grew from one entry to ten, each by path and rule: the scanner and its test, the README's generated tools line and its source, and two entries for upstream text in the vendored shipmonk/rrule corpus (NOTICE addresses and pinned source URLs). `tools/gen_banner.py --check` is not a CI step (it was removed before 0.1.0); this ADR said it was. The README's AI disclosure names the tools used, from the one constant `AI_TOOLS`, and the verification block moved to docs/testing.md.",
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = AMENDMENTS.get(_a["num"], [])

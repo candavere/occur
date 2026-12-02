@@ -453,11 +453,7 @@ fn access_with_overrides() {
     )
     .unwrap()
     // The Jan 2 instance moves after Jan 3.
-    .with_override(Override {
-        recurrence_id: ny(2, 9),
-        start: ny(3, 15),
-        range: Range::ThisInstance,
-    })
+    .with_override(Override::new(ny(2, 9), ny(3, 15), Range::ThisInstance))
     .unwrap();
     let fwd: Vec<Occurrence> = set.iter().unwrap().collect();
     assert_eq!(fwd.len(), 5);

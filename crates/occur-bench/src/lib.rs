@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 //! The shared rule set and query helpers for the Occur-vs-rrule benchmark
-//! (round 7, Stage 2). Both libraries get the same content lines and are
+//! (ADR-0019). Both libraries get the same content lines and are
 //! compared on Unix seconds, so a disagreement is about the instant, not the
 //! formatting.
 

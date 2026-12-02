@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Round 7 (adoption) regressions, B1 to B7. Each test names the blocker it
+//! Adoption regressions, B1 to B7. Each test names the blocker it
 //! covers. Cost bounds are asserted in steps (periods visited, the
 //! `step-count` feature), never in wall-clock time (S4).
 
@@ -41,7 +41,7 @@ const B1_TEXT: &str = "DTSTART;TZID=America/New_York:20260101T090000\n\
                        RRULE:RSCALE=GREGORIAN;FREQ=SECONDLY;COUNT=4294967295";
 
 /// B1: an index at or past COUNT is answered from COUNT, with zero periods
-/// visited. Round 6 walked toward 2^32 instances here (over 30 s).
+/// visited. The pre-0.1.0 code walked toward 2^32 instances here (over 30 s).
 #[test]
 fn b1_nth_at_or_past_count_visits_no_period() {
     let set = parse(B1_TEXT);
@@ -128,11 +128,11 @@ fn b1_budget_covers_every_query() {
     );
     // THISANDFUTURE overrides walk from DTSTART, within the budget.
     let o = parse_budget("DTSTART:20260101T090000\nRRULE:FREQ=MINUTELY", budget)
-        .with_override(Override {
-            recurrence_id: floating(2026, 1, 1, 10),
-            start: floating(2026, 1, 1, 11),
-            range: Range::ThisAndFuture,
-        })
+        .with_override(Override::new(
+            floating(2026, 1, 1, 10),
+            floating(2026, 1, 1, 11),
+            Range::ThisAndFuture,
+        ))
         .unwrap();
     assert_eq!(
         bounded(budget + 100, || o
@@ -142,7 +142,7 @@ fn b1_budget_covers_every_query() {
 }
 
 /// B2: a rule with INTERVAL=0 (or any value the parser rejects) cannot be
-/// built. Round 6 had public fields, so `rule.interval = 0` reached a
+/// built. The pre-0.1.0 code had public fields, so `rule.interval = 0` reached a
 /// division by zero in the period generator.
 #[test]
 fn b2_invalid_rules_are_unconstructible() {
@@ -193,7 +193,7 @@ fn vtimezone(observances: &str) -> String {
 }
 
 /// B3: a VTIMEZONE observance RRULE finer than DAILY is a typed error.
-/// Round 6 collected its onsets to year 9999 (out of memory for SECONDLY).
+/// The pre-0.1.0 code collected its onsets to year 9999 (out of memory for SECONDLY).
 #[test]
 fn b3_sub_daily_vtimezone_rule_is_rejected() {
     let text = vtimezone(
@@ -224,7 +224,7 @@ fn b3_onsets_are_capped() {
 }
 
 /// B3: more distinct local time types than TZif's one-byte index can hold
-/// is a typed error. Round 6 wrapped the index with `as u8`.
+/// is a typed error. The pre-0.1.0 code wrapped the index with `as u8`.
 #[test]
 fn b3_tzif_type_index_overflow_is_typed() {
     let mut obs = String::new();
@@ -246,15 +246,11 @@ fn b3_tzif_type_index_overflow_is_typed() {
 }
 
 /// B5: two overrides moved to the same start are both kept, in
-/// RECURRENCE-ID order. Round 6 kept one and silently dropped the other.
+/// RECURRENCE-ID order. The pre-0.1.0 code kept one and silently dropped the other.
 #[test]
 fn b5_colliding_overrides_are_kept_in_rid_order() {
     let base = parse("DTSTART:20260105T090000\nRRULE:FREQ=DAILY;COUNT=5");
-    let moved = |rid: Stamp| Override {
-        recurrence_id: rid,
-        start: floating(2026, 1, 8, 12),
-        range: Range::ThisInstance,
-    };
+    let moved = |rid: Stamp| Override::new(rid, floating(2026, 1, 8, 12), Range::ThisInstance);
     // Given in reverse RECURRENCE-ID order on purpose.
     let set = base
         .with_override(moved(floating(2026, 1, 7, 9)))
@@ -294,7 +290,7 @@ fn b5_colliding_overrides_are_kept_in_rid_order() {
 }
 
 /// B6: `between` on a COUNT rule with a closed form starts at the window.
-/// Round 6 walked every member from DTSTART (about 720,000 here).
+/// The pre-0.1.0 code walked every member from DTSTART (about 720,000 here).
 #[test]
 fn b6_between_with_count_seeks_to_the_window() {
     let set = parse("DTSTART:20260101T090000\nRRULE:FREQ=DAILY;COUNT=1000000");
@@ -339,11 +335,11 @@ fn b6_weekly_count_seek_agrees_with_iteration() {
 #[test]
 fn b6_between_with_overrides_seeks_to_the_window() {
     let set = parse("DTSTART:20260101T090000\nRRULE:FREQ=DAILY")
-        .with_override(Override {
-            recurrence_id: floating(2026, 1, 2, 9),
-            start: floating(5000, 6, 1, 7),
-            range: Range::ThisInstance,
-        })
+        .with_override(Override::new(
+            floating(2026, 1, 2, 9),
+            floating(5000, 6, 1, 7),
+            Range::ThisInstance,
+        ))
         .unwrap();
     let w = bounded(100, || {
         set.between(&floating(5000, 6, 1, 0), &floating(5000, 6, 2, 0))
@@ -354,7 +350,7 @@ fn b6_between_with_overrides_seeks_to_the_window() {
 }
 
 /// B6: an RSCALE sub-daily rule whose reachable times never fall on a BYDAY
-/// weekday ends at once. Round 6 walked it period by period toward 9999.
+/// weekday ends at once. The pre-0.1.0 code walked it period by period toward 9999.
 #[test]
 fn b6_rscale_sub_daily_empty_span_ends_at_once() {
     for cal in ["HEBREW", "CHINESE", "ETHIOPIC"] {

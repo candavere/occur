@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Deep Mehta
 """Unit tests for scripts/leak_scan.py and scripts/relpaths.py (ADR-0050).
 The planted values are assembled at run time so this file is not itself a
-finding."""
-import codecs
+finding (the tool-name and process-wording rules allowlist this file by
+exact path instead)."""
 import os
 import sys
 import tempfile
@@ -21,7 +21,7 @@ PLANTED = {
     "private-ip": "host " + ".".join(["192", "168", "1", "20"]),
     "token": "t " + "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2",
     "private-key": "-----BEGIN " + "RSA PRIVATE KEY-----",
-    "tool-name": "made by " + codecs.decode("Unex", "rot13"),
+    "tool-name": "made by Hark",
     "high-entropy": "k " + "".join(["Zx9Qw2", "Lm8Rt4", "Yu6Io1", "Pa3Sd5", "Fg7Hj0Kl"]),
 }
 
@@ -50,10 +50,10 @@ class LeakScanTest(unittest.TestCase):
         self.assertEqual(self.scan_text(text), [])
 
     def test_process_wording_fires_and_clean_case(self):
-        bad = "built in a " + codecs.decode("fnaqobk", "rot13")
+        bad = "built in a sandbox"
         found = self.scan_text("clean line\n" + bad + "\n")
         self.assertTrue(any(f.startswith("x.md:2: [process-wording]") for f in found), found)
-        shared = codecs.decode("funerq fnaqobk IZ", "rot13")
+        shared = "shared sandbox VM"
         found = self.scan_text(shared + "\n")
         self.assertTrue(any(f.startswith("x.md:1: [process-wording]") for f in found), found)
         clean = "Recurrence sets are deterministic and offline.\n"
@@ -78,11 +78,30 @@ class LeakScanTest(unittest.TestCase):
         self.assertEqual(found, ["x.md:1: [uuid] " + uuid[:4] + "...(36 chars)"])
 
     def test_allowlist_entries_are_exact_and_narrow(self):
-        self.assertEqual([g for _, g, _ in leak_scan.ALLOW],
-                         ["spec/*", "scripts/leak_scan.py", "scripts/test_leak_scan.py"])
-        self.assertEqual([r for r, g, _ in leak_scan.ALLOW if g != "spec/*"],
-                         ["process-wording", "process-wording"])
+        self.assertEqual(
+            [(r, g) for r, g, _ in leak_scan.ALLOW],
+            [
+                ("*", "spec/*"),
+                ("process-wording", "scripts/leak_scan.py"),
+                ("process-wording", "scripts/test_leak_scan.py"),
+                ("tool-name", "scripts/leak_scan.py"),
+                ("tool-name", "scripts/test_leak_scan.py"),
+                ("tool-name", "README.md"),
+                ("tool-name", "docs/book/src/index.md"),
+                ("tool-name", "scripts/gen_readme_examples.py"),
+                ("email", "crates/occur-icu/tests/corpus/shipmonk/*/NOTICE"),
+                ("high-entropy", "crates/occur-icu/tests/corpus/shipmonk/*.json"),
+            ],
+        )
         self.assertEqual(self.scan_text(PLANTED["email"] + "\n", "spec.md")[0][:10], "spec.md:1:")
+
+    def test_tool_names_only_on_the_disclosure_line(self):
+        line = "Tools used: Hark and opencode.\n"
+        self.assertEqual(self.scan_text(line, "README.md"), [])
+        found = self.scan_text("Built with Hark.\n", "README.md")
+        self.assertTrue(any(f.startswith("README.md:1: [tool-name]") for f in found), found)
+        found = self.scan_text(line, "CHANGELOG.md")
+        self.assertTrue(any(f.startswith("CHANGELOG.md:1: [tool-name]") for f in found), found)
 
     def test_relpaths_rewrites_root_and_target(self):
         root = str(relpaths.ROOT)

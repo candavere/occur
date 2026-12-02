@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Round 7 (B1): the CLI's exit statuses, run as the real binary.
+//! The CLI's exit statuses, run as the real binary.
 //! 1 no such instance, 2 an input error, 3 the step budget ran out.
 //! Timing is not asserted here (S4); scripts/round7_repros.sh records it.
 

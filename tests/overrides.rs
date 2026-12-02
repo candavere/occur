@@ -26,11 +26,11 @@ const DAILY: &str = "DTSTART;TZID=America/New_York:20250101T090000\nRRULE:FREQ=D
 #[test]
 fn single_override() {
     let set = common::set(DAILY)
-        .with_override(Override {
-            recurrence_id: ny(2025, 1, 3, 9, 0),
-            start: ny(2025, 1, 3, 14, 0),
-            range: Range::ThisInstance,
-        })
+        .with_override(Override::new(
+            ny(2025, 1, 3, 9, 0),
+            ny(2025, 1, 3, 14, 0),
+            Range::ThisInstance,
+        ))
         .unwrap();
     assert_eq!(
         strings(&set),
@@ -55,11 +55,11 @@ fn single_override() {
 #[test]
 fn single_override_moves_earlier() {
     let set = common::set(DAILY)
-        .with_override(Override {
-            recurrence_id: ny(2025, 1, 4, 9, 0),
-            start: ny(2024, 12, 31, 8, 0),
-            range: Range::ThisInstance,
-        })
+        .with_override(Override::new(
+            ny(2025, 1, 4, 9, 0),
+            ny(2024, 12, 31, 8, 0),
+            Range::ThisInstance,
+        ))
         .unwrap();
     let v = strings(&set);
     assert_eq!(v[0], "2024-12-31T08:00:00-05:00");
@@ -75,11 +75,11 @@ fn single_override_moves_earlier() {
 fn this_and_future_wall_clock() {
     let set =
         common::set("DTSTART;TZID=America/New_York:20250307T090000\nRRULE:FREQ=DAILY;COUNT=5")
-            .with_override(Override {
-                recurrence_id: ny(2025, 3, 8, 9, 0),
-                start: ny(2025, 3, 8, 11, 0),
-                range: Range::ThisAndFuture,
-            })
+            .with_override(Override::new(
+                ny(2025, 3, 8, 9, 0),
+                ny(2025, 3, 8, 11, 0),
+                Range::ThisAndFuture,
+            ))
             .unwrap();
     assert_eq!(
         strings(&set),
@@ -101,23 +101,23 @@ fn this_and_future_wall_clock() {
 fn override_precedence() {
     let set =
         common::set("DTSTART;TZID=America/New_York:20250101T090000\nRRULE:FREQ=DAILY;COUNT=6")
-            .with_override(Override {
-                recurrence_id: ny(2025, 1, 2, 9, 0),
-                start: ny(2025, 1, 2, 10, 0),
-                range: Range::ThisAndFuture,
-            })
+            .with_override(Override::new(
+                ny(2025, 1, 2, 9, 0),
+                ny(2025, 1, 2, 10, 0),
+                Range::ThisAndFuture,
+            ))
             .unwrap()
-            .with_override(Override {
-                recurrence_id: ny(2025, 1, 3, 9, 0),
-                start: ny(2025, 1, 3, 16, 0),
-                range: Range::ThisInstance,
-            })
+            .with_override(Override::new(
+                ny(2025, 1, 3, 9, 0),
+                ny(2025, 1, 3, 16, 0),
+                Range::ThisInstance,
+            ))
             .unwrap()
-            .with_override(Override {
-                recurrence_id: ny(2025, 1, 5, 9, 0),
-                start: ny(2025, 1, 5, 7, 0),
-                range: Range::ThisAndFuture,
-            })
+            .with_override(Override::new(
+                ny(2025, 1, 5, 9, 0),
+                ny(2025, 1, 5, 7, 0),
+                Range::ThisAndFuture,
+            ))
             .unwrap();
     assert_eq!(
         strings(&set),
@@ -137,33 +137,33 @@ fn override_errors() {
     // Not an instance.
     assert!(
         common::set(DAILY)
-            .with_override(Override {
-                recurrence_id: ny(2025, 1, 3, 10, 0),
-                start: ny(2025, 1, 3, 11, 0),
-                range: Range::ThisInstance
-            })
+            .with_override(Override::new(
+                ny(2025, 1, 3, 10, 0),
+                ny(2025, 1, 3, 11, 0),
+                Range::ThisInstance
+            ))
             .is_err()
     );
     // Value type differs from DTSTART (§3.8.4.4 "MUST have the same value type").
     let floating = Stamp::Floating(DateTime::new(Date::new(2025, 1, 3).unwrap(), 9, 0, 0).unwrap());
     assert!(
         common::set(DAILY)
-            .with_override(Override {
-                recurrence_id: floating.clone(),
-                start: floating,
-                range: Range::ThisInstance
-            })
+            .with_override(Override::new(
+                floating.clone(),
+                floating,
+                Range::ThisInstance
+            ))
             .is_err()
     );
     // A UTC RECURRENCE-ID matches the zoned instance by instant.
     let utc = Stamp::Utc(DateTime::new(Date::new(2025, 1, 3).unwrap(), 14, 0, 0).unwrap());
     assert!(
         common::set(DAILY)
-            .with_override(Override {
-                recurrence_id: utc,
-                start: ny(2025, 1, 3, 15, 0),
-                range: Range::ThisInstance
-            })
+            .with_override(Override::new(
+                utc,
+                ny(2025, 1, 3, 15, 0),
+                Range::ThisInstance
+            ))
             .is_ok()
     );
 }
@@ -172,17 +172,17 @@ fn override_errors() {
 #[test]
 fn access_with_overrides() {
     let set = common::set(DAILY)
-        .with_override(Override {
-            recurrence_id: ny(2025, 1, 4, 9, 0),
-            start: ny(2024, 12, 31, 8, 0),
-            range: Range::ThisInstance,
-        })
+        .with_override(Override::new(
+            ny(2025, 1, 4, 9, 0),
+            ny(2024, 12, 31, 8, 0),
+            Range::ThisInstance,
+        ))
         .unwrap()
-        .with_override(Override {
-            recurrence_id: ny(2025, 1, 2, 9, 0),
-            start: ny(2025, 1, 2, 12, 0),
-            range: Range::ThisAndFuture,
-        })
+        .with_override(Override::new(
+            ny(2025, 1, 2, 9, 0),
+            ny(2025, 1, 2, 12, 0),
+            Range::ThisAndFuture,
+        ))
         .unwrap();
     let fwd: Vec<String> = set.iter().unwrap().map(|o| o.to_string()).collect();
     let mut rev: Vec<String> = set.iter_rev().unwrap().map(|o| o.to_string()).collect();

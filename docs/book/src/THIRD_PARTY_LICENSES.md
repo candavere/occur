@@ -48,7 +48,7 @@ These are what a user of the library or the CLI builds.
 | zerovec | 0.11.9 | Unicode-3.0 | yes |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | yes |
 
-## Runtime of the frozen bindings only: `occur-ffi`, `occur-py`, `occur-wasm`
+## Runtime of the experimental bindings only: `occur-ffi`, `occur-py`, `occur-wasm`
 
 Added by the bindings (`publish = false`), built only from a checkout.
 

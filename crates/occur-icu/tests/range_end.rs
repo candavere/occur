@@ -312,7 +312,7 @@ fn oracle_keeps_the_last_period_before_a_calendar_range_end() {
 
 /// B2 (ADR-0059, ADR-0061): a SKIP=FORWARD day past ETHIOAA's range that a
 /// plain BYDAY rules out is not a candidate, in the cursor as in the
-/// oracle. On round 5 the cursor stopped after 4507-08-26.
+/// oracle. Before 0.1.0 the cursor stopped after 4507-08-26.
 #[test]
 fn skip_forward_day_ruled_out_by_byday_does_not_end_the_rule() {
     let rule = "RSCALE=ETHIOAA;FREQ=MONTHLY;BYMONTHDAY=1,30;BYDAY=SU;SKIP=FORWARD";
@@ -331,7 +331,7 @@ fn skip_forward_day_ruled_out_by_byday_does_not_end_the_rule() {
 
 /// B4 (ADR-0061): an index past every possible member answers in a bounded
 /// number of steps (periods visited) on sets with no closed form: zoned
-/// sub-daily rules, RSCALE rules, and sets with EXDATE or RDATE. On round 5
+/// sub-daily rules, RSCALE rules, and sets with EXDATE or RDATE. Before 0.1.0
 /// the first one walked one second at a time (still running after 30 s).
 #[test]
 fn huge_nth_without_a_closed_form_takes_bounded_steps() {
@@ -360,7 +360,7 @@ fn huge_nth_without_a_closed_form_takes_bounded_steps() {
     occur::steps::reset(u64::MAX);
 }
 
-/// S6: the range end is found when DTSTART lies past it. On round 5 the
+/// S6: the range end is found when DTSTART lies past it. Before 0.1.0 the
 /// CLI printed 9999-12-31 here.
 #[test]
 fn calendar_range_end_when_dtstart_is_past_it() {

@@ -256,13 +256,27 @@ fn rfc_texts_are_vendored() {
 }
 
 /// The README's AI disclosure, in full (review item 7: no substring check).
+/// The tool list comes from the one constant `AI_TOOLS` in
+/// scripts/gen_readme_examples.py, which also generates the README line.
 const AI_DISCLOSURE: &str = "## AI-assisted development
 
-This repository was written with the help of an AI system. RFC text is
-vendored and quoted mechanically, and expected test outputs were derived by
-hand from the RFCs and verified errata rather than copied from other
-libraries or issue reports. Review it as you would any third-party code.
+<!-- BEGIN GENERATED: ai-tools -->
+{tools}.
+<!-- END GENERATED: ai-tools -->
 ";
+
+/// The value of `AI_TOOLS = "..."` in scripts/gen_readme_examples.py.
+fn ai_tools() -> String {
+    let g = read("scripts/gen_readme_examples.py");
+    let line = g
+        .lines()
+        .find(|l| l.starts_with("AI_TOOLS = \""))
+        .expect("scripts/gen_readme_examples.py lacks AI_TOOLS");
+    let v = &line["AI_TOOLS = \"".len()..];
+    v.strip_suffix('"')
+        .expect("AI_TOOLS is one quoted line")
+        .to_string()
+}
 
 /// The text of one `## ` section of README.md, heading included.
 fn readme_section(readme: &str, heading: &str) -> String {
@@ -281,9 +295,11 @@ fn readme_section(readme: &str, heading: &str) -> String {
 fn readme_disclosure_is_complete() {
     // Text files are LF in every checkout (`.gitattributes`, ADR-0051).
     let r = read("README.md");
+    let tools = ai_tools();
+    assert!(!tools.is_empty());
     assert_eq!(
         readme_section(&r, "## AI-assisted development"),
-        AI_DISCLOSURE
+        AI_DISCLOSURE.replace("{tools}", &tools)
     );
     assert_eq!(r.matches("## AI-assisted development").count(), 1);
 }
@@ -413,13 +429,21 @@ fn no_other_license_is_named() {
 #[test]
 fn readme_blocks_are_generated() {
     let r = read("README.md");
-    for name in ["quick-cli", "dst-gap", "fold", "rscale", "verification"] {
+    let t = read("docs/testing.md");
+    for (file, text, name) in [
+        ("README.md", &r, "quick-cli"),
+        ("README.md", &r, "dst-gap"),
+        ("README.md", &r, "fold"),
+        ("README.md", &r, "rscale"),
+        ("README.md", &r, "ai-tools"),
+        ("docs/testing.md", &t, "verification"),
+    ] {
         let begin = format!("<!-- BEGIN GENERATED: {name} -->");
         let end = format!("<!-- END GENERATED: {name} -->");
-        let (b, e) = (r.find(&begin), r.find(&end));
+        let (b, e) = (text.find(&begin), text.find(&end));
         assert!(
             matches!((b, e), (Some(b), Some(e)) if b < e),
-            "README lacks generated block {name}"
+            "{file} lacks generated block {name}"
         );
     }
     let banner = "docs/assets/occur-banner.svg";
@@ -501,7 +525,7 @@ fn gate_scripts_run_on_stock_macos() {
     );
 }
 
-/// Round 7 (S5): the gate and every script it runs, plus the MSRV, fuzz and
+/// ADR-0062: the gate and every script it runs, plus the MSRV, fuzz and
 /// vendor scripts, are POSIX sh: a `#!/bin/sh` line (lib.sh is sourced and
 /// has none) and none of the Bash-only syntax below. Checked on the text, so
 /// it also holds on hosts whose /bin/sh is Bash.
@@ -562,7 +586,7 @@ fn gate_scripts_are_posix_sh() {
     assert!(bad.is_empty(), "not POSIX sh:\n{}", bad.join("\n"));
 }
 
-/// Round 7 (S2): THIRD_PARTY_LICENSES.md separates runtime dependencies from
+/// ADR-0022: THIRD_PARTY_LICENSES.md separates runtime dependencies from
 /// dev/test-only ones, and r-efi (which also offers a reciprocal license,
 /// reached only through proptest's rand) is listed as dev-only.
 #[test]
@@ -570,7 +594,7 @@ fn third_party_licenses_split_runtime_and_dev() {
     let t = read("THIRD_PARTY_LICENSES.md");
     let runtime = t.find("## Runtime: `occur`").expect("runtime section");
     let bindings = t
-        .find("## Runtime of the frozen bindings only")
+        .find("## Runtime of the experimental bindings only")
         .expect("bindings section");
     let dev = t
         .find("## Development, test, benchmark and fuzzing only")

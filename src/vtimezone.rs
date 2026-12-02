@@ -27,7 +27,8 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use jiff::tz::TimeZone;
 
-/// One STANDARD or DAYLIGHT sub-component.
+/// One STANDARD or DAYLIGHT sub-component, built by
+/// [`VTimeZone::parse_lines`].
 #[derive(Clone, Debug)]
 pub struct Observance {
     pub daylight: bool,
@@ -44,7 +45,7 @@ pub struct Observance {
     pub tzname: Option<String>,
 }
 
-/// A parsed VTIMEZONE.
+/// A parsed VTIMEZONE, built by [`VTimeZone::parse_lines`].
 #[derive(Clone, Debug)]
 pub struct VTimeZone {
     pub tzid: String,

@@ -53,6 +53,13 @@ $ target/libical_expand 20260101T090000 'FREQ=WEEKLY;BYDAY=MO;COUNT=3' 5
 1 January 2026 is a Thursday. python-dateutil gives the same three Mondays as
 libical (last block of the script output in the next section).
 
+This is the largest single source of disagreement in the
+[shipmonk/rrule corpus](#the-shipmonkrrule-corpus): 221 cases from
+python-dateutil, ical.js, libical, Ical.Net, pycalendar and rust-rrule drop a
+non-matching DTSTART, and every one of them matches Occur once that policy
+is emulated. RFC 5545 leaves these sets undefined, so ADR-0009 stands; Occur
+0.1.x documents the difference and adds no option for it.
+
 ## DST gaps: GapPolicy against python-dateutil
 
 Occur's default `GapPolicy::Shift` reads a local time in a spring-forward gap
@@ -203,6 +210,137 @@ The second line of each successful run is 1 Ramadan 1447 (the first is
 DTSTART, ADR-0009). `islamic-tbla` counts from the Thursday epoch, one day
 before the Friday epoch of `islamic-civil`, so its dates come a day earlier.
 
+## Missing month or weekday: RFC 8984 against ADR-0024
+
+RFC 5545 says information not in the rule comes from DTSTART, but not which
+parts count as missing when another day-level part is present. Occur derives
+nothing once a day-level part is present ([ADR-0024](adr/0024-dtstart-derived-defaults.md)),
+so the expand/limit table applies as written. RFC 8984 (JSCalendar) section
+4.3.3.1 step 3 decides two of these cases the other way, for `FREQ=YEARLY`
+without `BYYEARDAY`:
+
+- `BYMONTHDAY` with no `BYMONTH` (and no `BYWEEKNO`): RFC 8984 takes the
+  month from DTSTART. Occur uses every month.
+- `BYWEEKNO` with no `BYDAY` or `BYMONTHDAY`: RFC 8984 takes the weekday
+  from DTSTART. Occur uses every day of the selected weeks.
+
+libical, Ical.Net, sabre/vobject, Mozilla and ical.js follow RFC 8984 here;
+python-dateutil follows Occur. In the
+[shipmonk/rrule corpus](#the-shipmonkrrule-corpus) 58 cases differ for this
+reason alone. Occur 0.1.x keeps ADR-0024; an opt-in RFC 8984 mode is
+planned for 0.2.0. Until then, write the month or weekday in the rule:
+
+```console
+$ occur --dtstart 20140430T080000 --rrule 'FREQ=YEARLY;BYMONTHDAY=-1;COUNT=3'
+2014-04-30T08:00:00
+2014-05-31T08:00:00
+2014-06-30T08:00:00
+$ occur --dtstart 20140430T080000 --rrule 'FREQ=YEARLY;BYMONTHDAY=-1;BYMONTH=4;COUNT=3'
+2014-04-30T08:00:00
+2015-04-30T08:00:00
+2016-04-30T08:00:00
+```
+
+`BYWEEKNO=-53` is one of these cases. Week -53 exists only in an ISO year
+with 53 weeks, where it is week 1, and Occur picks those weeks (libical
+instead takes the last week of every year). Without `BYDAY` it returns every
+day of them; with the weekday written in, it gives the RFC 8984 result:
+
+```console
+$ occur --dtstart 20260101T000000 --rrule 'FREQ=YEARLY;BYWEEKNO=-53;COUNT=5'
+2026-01-01T00:00:00
+2026-01-02T00:00:00
+2026-01-03T00:00:00
+2026-01-04T00:00:00
+2031-12-29T00:00:00
+$ occur --dtstart 20260101T000000 --rrule 'FREQ=YEARLY;BYWEEKNO=-53;BYDAY=TH;COUNT=3'
+2026-01-01T00:00:00
+2032-01-01T00:00:00
+2037-01-01T00:00:00
+```
+
+## Empty rule parts
+
+RFC 5545's `recur` grammar has no empty rule part, but Occur 0.1.x skips
+them, so `FREQ=DAILY;;COUNT=2` and a leading or trailing `;` parse as if the
+empty part were not there ([ADR-0029](adr/0029-strict-parsing.md)). lib-recur
+rejects these rules in its strict mode. Occur 0.2.0 will reject them too.
+
+```console
+$ occur --dtstart 20260101T090000 --rrule 'FREQ=DAILY;;COUNT=2'
+2026-01-01T09:00:00
+2026-01-02T09:00:00
+```
+
+## The shipmonk/rrule corpus
+
+[shipmonk/rrule](https://github.com/shipmonk-rnd/rrule) 1.0.0 (a PHP library,
+MIT) collects about 950 recurrence test cases from eleven other libraries
+and the RFC examples, plus a JSCalendar reference expander and a list of
+libical bugs. Occur was run against all of it on 2 December 2026, at corpus
+commit `7d02138af277eefe95f8751228997f43efb90184` and Occur commit
+`d7aee7918dca23e95b8de1afb5f0c62792c7c3a6` (0.1.0), through the `occur`
+CLI with its default options (`--union` for the three cases with two
+RRULEs). The tools are in
+[tools/shipmonk-corpus/](../tools/shipmonk-corpus/run.py). The MIT, BSD-3-Clause
+and Apache-2.0 sets are vendored, with their NOTICE and licence files, in
+`crates/occur-icu/tests/corpus/shipmonk/`, and
+`crates/occur-icu/tests/corpus_shipmonk.rs` fails if Occur's output on any of
+those 1,647 cases changes. The MPL-2.0 sets (libical, Mozilla, ical.js) are
+run from a checkout and not vendored.
+
+Pass is the source's output (or rejection); fail is a different output;
+unsupported is a rule Occur rejects that the source expands.
+
+| Source | Licence | Cases | Pass | Fail | Unsupported |
+|---|---|---:|---:|---:|---:|
+| RFC 5545 examples | BSD-3-Clause (IETF TLP) | 42 | 42 | 0 | 0 |
+| RFC 7529 examples | BSD-3-Clause (IETF TLP) | 5 | 5 | 0 | 0 |
+| rust-rrule | MIT | 44 | 43 | 1 | 0 |
+| sabre/vobject | BSD-3-Clause | 93 | 87 | 4 | 2 |
+| pycalendar | Apache-2.0 | 15 | 11 | 4 | 0 |
+| Ical.Net | MIT | 83 | 60 | 12 | 11 |
+| libical | MPL-2.0 | 191 | 126 | 30 | 35 |
+| Mozilla | MPL-2.0 | 35 | 23 | 8 | 4 |
+| ical.js | MPL-2.0 | 115 | 48 | 63 | 4 |
+| python-dateutil | Apache-2.0 AND BSD-3-Clause | 245 | 54 | 132 | 59 |
+| python-dateutil, invalid rules | Apache-2.0 AND BSD-3-Clause | 15 | 9 | 6 | 0 |
+| Ical.Net, invalid rules | MIT | 1 | 1 | 0 | 0 |
+| lib-recur, invalid rules | Apache-2.0 | 32 | 29 | 3 | 0 |
+| php-rrule, invalid rules | MIT | 66 | 66 | 0 | 0 |
+| **Corpus** | | **982** | **604** | **263** | **115** |
+| JSCalendar reference | MIT | 1000 | 940 | 60 | 0 |
+| libical known bugs | MIT | 6 | 5 | 1 | 0 |
+
+The three RFC 7529 cases that the corpus marks as an unsupported calendar
+scale (Chinese, Ethiopic, Hebrew) count as passes: Occur matches the RFC's
+own instance lists. The JSCalendar reference writes `SKIP` without `RSCALE`,
+which RFC 7529 forbids, so each of its rules was scored with
+`RSCALE=GREGORIAN` added. Every fail and unsupported case, by reason, each
+confirmed by re-running the case with the difference removed:
+
+| Cases | Reason |
+|---:|---|
+| 221 | DTSTART policy: the source drops a DTSTART that does not match the rule and does not count it ([below](#dtstart-is-always-the-first-instance), ADR-0009) |
+| 58 | Missing month or weekday, RFC 8984 against ADR-0024 ([above](#missing-month-or-weekday-rfc-8984-against-adr-0024)) |
+| 14 | `BYSECOND=60` is read as 59 ([ADR-0025](adr/0025-leap-second.md)); the reference finds no second 60 |
+| 11 | The corpus itself marks the source's expectation as suspicious (Mozilla counts a non-matching DTSTART on top of COUNT; sabre drops a DST-gap instance, misplaces `BYWEEKNO=-20` and `BYYEARDAY=-366`; pycalendar's weekday for `BYWEEKNO`) |
+| 6 | python-dateutil rejects rules that can never match after DTSTART; RFC 5545 allows them, and Occur yields DTSTART only |
+| 4 | libical applies `SKIP` to `BYYEARDAY=366`; RFC 7529 applies it to the day of the month only ([ADR-0031](adr/0031-skip-processing-points.md)) |
+| 3 | Two RRULEs (opt-in union) together with the DTSTART policy |
+| 3 | Empty rule parts accepted ([above](#empty-rule-parts)) |
+| 2 | `INTERVAL` with `BYWEEKNO`: libical and Ical.Net count ISO week-numbering years, Occur calendar years |
+| 1 | A Chinese leap month after 2100 ([below](#chinese-and-dangi-dates-after-2100)) |
+| 1 | `BYWEEKNO=-53` without `BYDAY` (the right weeks, every day of them) |
+| 62 | Unsupported: the source accepts a rule RFC 5545 forbids ([ADR-0029](adr/0029-strict-parsing.md)) |
+| 47 | Unsupported: `UNTIL` of another value type than DTSTART, mostly UTC with a floating DTSTART (ADR-0029) |
+| 4 | Unsupported: `EXDATE;VALUE=DATE` with a DATE-TIME DTSTART ([ADR-0013](adr/0013-exdate-rdate-by-instant.md)) |
+| 2 | Unsupported: `EXRULE`, removed in RFC 5545 (ADR-0029) |
+
+On the libical bug list, Occur gives the RFC result for `DAILY` with
+`BYSETPOS` beyond the period, for the first day, hour or minute of `HOURLY`,
+`MINUTELY` and `SECONDLY` rules, and for `SKIP=FORWARD` with `BYDAY`.
+
 ## FAQ
 
 ### What is Occur?
@@ -241,7 +379,8 @@ robustness evidence. See the [conformance report](CONFORMANCE.md).
 ### Can I use Occur from Python, JavaScript/WASM or C?
 
 The C ABI, Python and WebAssembly bindings are built on the same Rust core and
-live in this repository, but they are frozen and not published. See
+live in this repository, but they are experimental, unpublished, and not
+supported yet. See
 [ADR-0041](adr/0041-bindings.md).
 
 ### Does Occur work in no_std?
@@ -289,7 +428,7 @@ library was observed to do where we ran it; the commands are in the
 | VTIMEZONE parsing | Yes | not documented | not in `rrule`; `dateutil.tz.tzical` parses VTIMEZONE [^d3] | not documented |
 | DST gap: documented | Shift by default (erratum 4271), Skip opt-in | not documented | Instances at nonexistent local times are ignored [^d1] | not documented |
 | DST gap: observed in New York, 2026-03-08 | 02:30 daily is 03:30 EDT (07:30 UTC); hourly gives 07:00 UTC once | rrule 0.14.0: hourly gives 07:00 UTC twice | python-dateutil 4.0.0: 02:30 daily is kept as 02:30-05:00 (07:30 UTC); hourly gives 07:00 UTC twice [^d4] | not run |
-| Bindings | C, Python, WebAssembly | not documented | n/a (native Python library) | n/a (native JavaScript/TypeScript library) |
+| Bindings | C, Python, WebAssembly (experimental, unpublished) | not documented | n/a (native Python library) | n/a (native JavaScript/TypeScript library) |
 
 [^r1]: rust-rrule README, <https://github.com/fmeringdal/rust-rrule>: "licensed under the MIT or Apache 2.0 license".
 [^r2]: rrule on docs.rs, <https://docs.rs/rrule/latest/rrule/>: "a collection of `DTSTART`, `RRULE`s, `EXRULE`s, `RDATE`s and `EXDATE`s".

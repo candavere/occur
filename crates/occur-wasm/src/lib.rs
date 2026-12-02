@@ -95,7 +95,7 @@ impl RecurrenceSet {
         Ok(match self.0.nth_or_end(index64(n)?).map_err(js)? {
             occur::Nth::Instance(_) => None,
             occur::Nth::End(why) => Some(why.as_str().to_string()),
-            // Nth::Beyond (round 7): every RRULE has COUNT and `n` is past it.
+            // Nth::Beyond: every RRULE has COUNT and `n` is past it.
             _ => Some("beyond-count".to_string()),
         })
     }

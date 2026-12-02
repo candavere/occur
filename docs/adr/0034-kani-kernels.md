@@ -17,7 +17,11 @@ The brief asks for Kani proofs on kernels only, not the whole expander.
 
 ## Consequences
 
-Kani is not needed to build or test; CI runs it as an optional job. The plan-time emptiness check of ADR-0010 is not a Kani proof either: it is tested against the oracle by `tests/slow_rules.rs`.
+Kani is not needed to build or test. CI runs `scripts/kani_run.sh` in the `kani` job, which fails when `cargo kani` fails or when fewer harnesses verify than `src/kernels.rs` defines. The plan-time emptiness check of ADR-0010 is not a Kani proof either: it is tested against the oracle by `tests/slow_rules.rs`.
+
+## Amendments
+
+- 0.1.1: The CI `kani` job no longer has `continue-on-error`, and `scripts/kani_run.sh` exits 1 on a failed or missing proof (it used to pipe `cargo kani` into `grep`, losing its exit code).
 
 ## Tests
 

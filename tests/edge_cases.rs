@@ -375,3 +375,84 @@ fn weekly_interval_periods_start_on_wkst() {
         ])
     );
 }
+
+/// ADR-0029 (amended in 0.1.1): empty rule parts are skipped, though RFC
+/// 5545's `recur` grammar has none. Found by the shipmonk/rrule corpus
+/// (lib-recur's invalid rules 005, 006 and 012). This pins today's
+/// behaviour for 0.1.x; 0.2.0 rejects these rules.
+#[test]
+fn empty_rule_parts_are_skipped() {
+    let plain = agree("DTSTART:20260101T090000\nRRULE:FREQ=DAILY;COUNT=3", 5);
+    assert_eq!(
+        plain,
+        strs(&[
+            "2026-01-01T09:00:00",
+            "2026-01-02T09:00:00",
+            "2026-01-03T09:00:00",
+        ])
+    );
+    for rule in [
+        "FREQ=DAILY;;COUNT=3",
+        ";FREQ=DAILY;COUNT=3",
+        "FREQ=DAILY;COUNT=3;",
+    ] {
+        let text = format!("DTSTART:20260101T090000\nRRULE:{rule}");
+        assert_eq!(agree(&text, 5), plain, "{rule}");
+    }
+}
+
+/// ADR-0023, ADR-0024 (amended in 0.1.1): BYWEEKNO=-53 without BYDAY.
+/// Week -53 exists only in an ISO year with 53 weeks, where it is week 1.
+/// 2026 and 2032 have 53 weeks (1 January is a Thursday in both); 2027 to
+/// 2031 have 52. Week 1 of 2026 is Mon 2025-12-29 to Sun 2026-01-04 (the
+/// December days precede DTSTART); week 1 of 2032 is Mon 2031-12-29 to Sun
+/// 2032-01-04. With no BYDAY nothing else is derived (ADR-0024), so every
+/// day of those weeks is an instance. RFC 8984 would take the weekday from
+/// DTSTART instead; that is the next test. libical's known bug (the last
+/// week of every year: 2026-12-31, 2027-12-30, ...) does not occur.
+#[test]
+fn byweekno_minus_53_is_week_one_of_53_week_years() {
+    assert_eq!(
+        agree(
+            "DTSTART:20260101T000000\nRRULE:FREQ=YEARLY;BYWEEKNO=-53",
+            11
+        ),
+        strs(&[
+            "2026-01-01T00:00:00",
+            "2026-01-02T00:00:00",
+            "2026-01-03T00:00:00",
+            "2026-01-04T00:00:00",
+            "2031-12-29T00:00:00",
+            "2031-12-30T00:00:00",
+            "2031-12-31T00:00:00",
+            "2032-01-01T00:00:00",
+            "2032-01-02T00:00:00",
+            "2032-01-03T00:00:00",
+            "2032-01-04T00:00:00",
+        ])
+    );
+}
+
+/// The same weeks with BYDAY=TH (the weekday of DTSTART, as RFC 8984
+/// §4.3.3.1 would infer): the Thursday of week 1 of each 53-week ISO year.
+/// 53-week years from 2026: 2026, 2032, 2037, 2043, 2048 (1 January a
+/// Thursday, or a Wednesday in a leap year: 2032 and 2048 are leap years
+/// starting on Thursday and Wednesday). The Thursday of week 1 is
+/// 2026-01-01, 2032-01-01, 2037-01-01, 2043-01-01 and 2048-01-02. This is
+/// the result shipmonk/rrule records for libical's BYWEEKNO=-53 bug.
+#[test]
+fn byweekno_minus_53_with_byday() {
+    assert_eq!(
+        agree(
+            "DTSTART:20260101T000000\nRRULE:FREQ=YEARLY;BYWEEKNO=-53;BYDAY=TH",
+            5
+        ),
+        strs(&[
+            "2026-01-01T00:00:00",
+            "2032-01-01T00:00:00",
+            "2037-01-01T00:00:00",
+            "2043-01-01T00:00:00",
+            "2048-01-02T00:00:00",
+        ])
+    );
+}

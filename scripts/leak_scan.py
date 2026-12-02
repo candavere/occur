@@ -15,7 +15,6 @@ report it is about to rewrite and scans the new report at the end instead.
 The allowlist is ALLOW below: (rule, path glob, line regex) entries, each
 naming exactly what it permits. Add to it only in review."""
 
-import codecs
 import fnmatch
 import math
 import re
@@ -25,10 +24,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# Internal tool, agent and model names, ROT13-encoded so this file does not
-# itself contain them.
-TOOL_NAMES_ROT13 = (
-    "unex|pynhqr|naguebcvp|bcranv|pungtcg|tcg-?[3-5b]|trzvav|pbcvybg|phefbe nv|pbqrk"
+# AI tool, agent and model names. They may appear only in the README's
+# AI-assisted development section (the generated "Tools used:" line), the
+# one constant it is generated from, and this scanner and its test (see
+# ALLOW). Plain text, so a reader sees exactly what is matched.
+TOOL_NAMES = (
+    "hark|claude|anthropic|openai|chatgpt|gpt-?[3-5o]|gemini|copilot|cursor ai|codex"
+    "|opencode|antigravity|grok"
 )
 RULES = [
     (
@@ -72,7 +74,7 @@ RULES = [
     ("private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     (
         "tool-name",
-        re.compile(r"\b(?:" + codecs.decode(TOOL_NAMES_ROT13, "rot13") + r")\b", re.I),
+        re.compile(r"\b(?:" + TOOL_NAMES + r")\b", re.I),
     ),
     ("process-wording", re.compile(r"\bsandbox\b|\bshared (?:sandbox )?VM\b", re.I)),
 ]
@@ -80,15 +82,30 @@ HIGH_ENTROPY = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 
 # (rule, path glob, line regex): the complete allowlist.
 ALLOW = [
-    # The scanner and its unit test name the process-wording terms on purpose;
-    # they are allowed for that rule only. Nothing else is allowlisted, and
-    # the placeholder repository URL matches no rule. Keep it that way.
+    # The scanner and its unit test name the process-wording terms and the
+    # tool names on purpose; they are allowed for those two rules only. The
+    # README's AI disclosure names the tools that were used (ADR-0050): the
+    # "Tools used:" line in README.md and its book copy, and the AI_TOOLS
+    # constant in scripts/gen_readme_examples.py that the line is generated
+    # from. Nothing else is allowlisted, and the placeholder repository URL
+    # matches no rule. Keep it that way.
     # spec/: RFC and errata texts vendored byte for byte from rfc-editor.org
     # (ADR-0046). Their example addresses, base64 samples, archive links
     # and Windows-path examples are the RFCs' own and are not edited.
     ("*", "spec/*", r".*"),
     ("process-wording", "scripts/leak_scan.py", r".*"),
     ("process-wording", "scripts/test_leak_scan.py", r".*"),
+    ("tool-name", "scripts/leak_scan.py", r".*"),
+    ("tool-name", "scripts/test_leak_scan.py", r".*"),
+    ("tool-name", "README.md", r"^Tools used: "),
+    ("tool-name", "docs/book/src/index.md", r"^Tools used: "),
+    ("tool-name", "scripts/gen_readme_examples.py", r"^AI_TOOLS = "),
+    # The vendored shipmonk/rrule corpus (crates/occur-icu/tests/corpus/
+    # shipmonk/): its NOTICE files keep the upstream copyright holders'
+    # addresses, and each data file names its pinned source URL, whose commit
+    # hash looks like a token. Both are upstream text and are not edited.
+    ("email", "crates/occur-icu/tests/corpus/shipmonk/*/NOTICE", r".*"),
+    ("high-entropy", "crates/occur-icu/tests/corpus/shipmonk/*.json", r'^\s*"sourceUrl": "https://'),
 ]
 
 

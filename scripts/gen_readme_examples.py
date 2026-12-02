@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-"""README generator (ADR-0050). Fills every block of README.md between
-<!-- BEGIN GENERATED: name --> and <!-- END GENERATED: name -->:
+"""README generator (ADR-0050). Fills every block of README.md and
+docs/testing.md between <!-- BEGIN GENERATED: name --> and
+<!-- END GENERATED: name -->:
 
 - command examples: runs the `occur` CLI (built from this workspace with
   `cargo build --release -p occur-cli`) and pastes the command and its real
   output. Dates are fixed and time zones come from jiff's bundled tzdb
   pinned by Cargo.lock (ADR-0002), so the output never depends on "now" or
   on the host's zoneinfo.
-- `verification`: counts read from the generated reports (docs/CONFORMANCE.md,
-  docs/verification/*.txt) and from docs/adr/, never typed by hand.
+- `ai-tools` (README.md): the AI tools named in the AI-assisted development
+  section, from the one constant AI_TOOLS below.
+- `verification` (docs/testing.md): counts read from the generated reports
+  (docs/CONFORMANCE.md, docs/verification/*.txt) and from docs/adr/, never
+  typed by hand.
 
-  python3 scripts/gen_readme_examples.py          # rewrite README.md
-  python3 scripts/gen_readme_examples.py --check  # exit 1 if README.md is stale
+  python3 scripts/gen_readme_examples.py          # rewrite both files
+  python3 scripts/gen_readme_examples.py --check  # exit 1 if either is stale
 """
 
 import json
@@ -26,6 +30,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
+TESTING = ROOT / "docs" / "testing.md"
+# The AI tools used to write this repository, named in the README's
+# AI-assisted development section (D-D). Change the list here only, then
+# regenerate; tests/repo_policy.rs and scripts/leak_scan.py read this line.
+AI_TOOLS = "AI assistance was used in building this project"
 # README.md is the package readme, so links into the repository must work on
 # crates.io too: docs/ is not shipped in the package.
 REPO = "https://github.com/candavere/occur/blob/main/"
@@ -213,7 +222,7 @@ def block_verification(_exe):
         f"From the last recorded runs (conformance run {run_line}):",
         "",
         f"- `scripts/conformance.sh`: {ok} of {len(steps)} steps exited 0 ([CONFORMANCE.md]({REPO}docs/CONFORMANCE.md)).",
-        f"- Rust: {passed} tests passed, {failed} failed, {ignored} ignored (opt-in: the full cross-check in `tests/access.rs` and the failure count in `crates/occur-icu/tests/limits_differential.rs`) across {len(results)} test binaries and doc-test runs, "
+        f"- Rust: {passed} tests passed, {failed} failed, {ignored} ignored (opt-in, run with `--ignored`) across {len(results)} test binaries and doc-test runs, "
         f"including {suite('tests/rfc_examples.rs')} RFC 5545 §3.8.5.3 example tests and {suite('tests/rfc7529_examples.rs')} RFC 7529 §4.3 example tests.",
         f"- Python bindings: {py.group(1) if py else 'not run'} pytest tests passed; WebAssembly bindings: "
         f"{node.group(1) if node else 'not run'} `node:test` tests passed, {node_fail.group(1) if node_fail else '?'} failed.",
@@ -246,57 +255,74 @@ def block_verification(_exe):
     return "\n".join(lines) + "\n"
 
 
+def block_ai_tools(_exe):
+    return f"{AI_TOOLS}.\n"
+
+
 BLOCKS = {
-    "quick-cli": block_quick_cli,
-    "dst-gap": block_dst_gap,
-    "fold": block_fold,
-    "rscale": block_rscale,
-    "verification": block_verification,
+    README: {
+        "quick-cli": block_quick_cli,
+        "dst-gap": block_dst_gap,
+        "fold": block_fold,
+        "rscale": block_rscale,
+        "ai-tools": block_ai_tools,
+    },
+    TESTING: {
+        "verification": block_verification,
+    },
 }
 
 
-def render(text, exe):
+def render(path, text, exe):
+    blocks = BLOCKS[path]
+    rel = path.relative_to(ROOT).as_posix()
     seen = set()
 
     def sub(m):
         name = m.group("name")
-        if name not in BLOCKS:
-            sys.exit(f"README.md: unknown generated block {name!r}")
+        if name not in blocks:
+            sys.exit(f"{rel}: unknown generated block {name!r}")
         seen.add(name)
-        return m.group(1) + BLOCKS[name](exe) + m.group(4)
+        return m.group(1) + blocks[name](exe) + m.group(4)
 
     out = MARK.sub(sub, text)
-    missing = set(BLOCKS) - seen
+    missing = set(blocks) - seen
     if missing:
-        sys.exit(f"README.md lacks generated blocks: {sorted(missing)}")
+        sys.exit(f"{rel} lacks generated blocks: {sorted(missing)}")
     return out
 
 
 def main(argv):
     exe = binary()
-    old = read_text(README)
-    new = render(old, exe)
-    if "--check" in argv:
-        if new != old:
-            import difflib
+    stale = False
+    for path in BLOCKS:
+        rel = path.relative_to(ROOT).as_posix()
+        old = read_text(path)
+        new = render(path, old, exe)
+        if "--check" in argv:
+            if new != old:
+                import difflib
 
-            sys.stdout.writelines(
-                difflib.unified_diff(
-                    old.splitlines(True),
-                    new.splitlines(True),
-                    "README.md",
-                    "README.md (regenerated)",
+                sys.stdout.writelines(
+                    difflib.unified_diff(
+                        old.splitlines(True),
+                        new.splitlines(True),
+                        rel,
+                        rel + " (regenerated)",
+                    )
                 )
-            )
+                stale = True
+            continue
+        write_text(path, new)
+        print(f"wrote {rel}")
+    if "--check" in argv:
+        if stale:
             print(
-                "README.md is stale: run python3 scripts/gen_readme_examples.py",
+                "generated blocks are stale: run python3 scripts/gen_readme_examples.py",
                 file=sys.stderr,
             )
             return 1
-        print("README.md generated blocks are up to date")
-        return 0
-    write_text(README, new)
-    print("wrote README.md")
+        print("README.md and docs/testing.md generated blocks are up to date")
     return 0
 
 

@@ -12,7 +12,7 @@
 # non-zero, after writing the report, so a failing step can never be hidden
 # by a green run.
 #
-# Round 7 (S5): POSIX sh, and only tools and flags that BSD (macOS) and GNU
+# ADR-0062: POSIX sh, and only tools and flags that BSD (macOS) and GNU
 # agree on; tests/repo_policy.rs checks every script the gate runs. The ADR
 # check, the banner check and the toolchain pin are no longer gate steps.
 set -u
@@ -62,7 +62,7 @@ have node && have wasm-bindgen && run wasm_test sh scripts/wasm_test.sh
 run leak_scan    python3 scripts/leak_scan.py --exclude "$OUT" --exclude docs/book/src/CONFORMANCE.md
 run leak_unit    python3 -m unittest scripts/test_leak_scan.py
 run readme       python3 scripts/gen_readme_examples.py --check
-# Round 7 (S5): the scripts the gate runs are POSIX sh (also checked by
+# ADR-0062: the scripts the gate runs are POSIX sh (also checked by
 # tests/repo_policy.rs); shellcheck in sh mode, when installed, checks it.
 have shellcheck && run shellcheck shellcheck -s sh -S warning scripts/conformance.sh \
   scripts/range_repros.sh scripts/check_links.sh scripts/build_book.sh scripts/c_smoke.sh \

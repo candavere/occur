@@ -586,6 +586,8 @@ RFC 5545 §3.3.10 (`spec/rfc5545.txt`):
 
 DTSTART is always emitted and counted as instance 0, even when it does not match the rule. rrule.js #556 expects DTSTART to be dropped; that expectation is not copied.
 
+Amended: 0.1.1: The shipmonk/rrule corpus (round 6, docs/incompatibilities.md) has 221 cases whose source drops a DTSTART that does not match the rule and does not count it for COUNT (python-dateutil, ical.js, libical, Ical.Net, pycalendar, rust-rrule). Each matches Occur once that policy is emulated. The decision stands: RFC 5545 §3.8.5.3 leaves such sets undefined, and Occur keeps DTSTART as instance 0. Documented only; no option is added in 0.1.x.
+
 RFC 5545 §3.8.5.3 (`spec/rfc5545.txt`):
 
 ```text
@@ -884,6 +886,8 @@ RFC 5545 §3.3.10 (`spec/rfc5545.txt`):
 
 BYSECOND, BYMINUTE and BYHOUR missing from a rule coarser than their unit take DTSTART's value. Day and month are derived only when the rule has no day-level part at all (BYDAY, BYMONTHDAY, BYYEARDAY, BYWEEKNO): YEARLY takes DTSTART's month and day-of-month (month only if BYMONTH is absent), MONTHLY its day-of-month, WEEKLY its weekday. When a day-level part is present nothing else is derived, so the expand/limit table applies as written: FREQ=YEARLY;BYMONTHDAY=13 is the 13th of every month, and FREQ=YEARLY;BYWEEKNO=52 is every day of week 52.
 
+Amended: 0.1.1: RFC 8984 (JSCalendar) §4.3.3.1 step 3 decides two cases this ADR leaves to the expand/limit table: for FREQ=YEARLY without BYYEARDAY, a rule with BYMONTHDAY but no BYMONTH (and no BYWEEKNO) takes DTSTART's month, and a rule with BYWEEKNO but no BYDAY or BYMONTHDAY takes DTSTART's weekday. libical, Ical.Net, sabre/vobject, Mozilla and ical.js agree with RFC 8984; python-dateutil agrees with Occur. In the shipmonk/rrule corpus (round 6) 58 cases differ only for this reason (46 in its JSCalendar reference set, 12 in the library cases), each confirmed by re-running with the RFC 8984 part added. BYWEEKNO=-53 without BYDAY is one of them: Occur picks the right weeks (week -53 exists only in a 53-week year, where it is week 1) and returns every day of them. No behaviour change in 0.1.x; an RFC 8984 inference mode is planned as an opt-in for 0.2.0.
+
 RFC 5545 §3.3.10 (`spec/rfc5545.txt`):
 
 ```text
@@ -1032,6 +1036,8 @@ RFC 5545 §3.6.5 (`spec/rfc5545.txt`):
 ### ADR-0029: Strict parsing and the MUST NOTs
 
 Occur rejects: BYWEEKNO outside YEARLY; BYYEARDAY with DAILY, WEEKLY or MONTHLY; BYMONTHDAY with WEEKLY; numbered BYDAY outside MONTHLY/YEARLY or with BYWEEKNO; BYSETPOS without another BY* part; COUNT with UNTIL; duplicate rule parts; out-of-range values; SKIP without RSCALE; EXRULE; unknown properties. The one RFC-mandated leniency is ADR-0026.
+
+Amended: 0.1.1: One exception, found by the shipmonk/rrule corpus (lib-recur's invalid rules): the RRULE parser skips empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or trailing `;`), which RFC 5545's `recur` grammar does not allow. It stays accepted in 0.1.x so input that parses today keeps parsing, and is pinned by `empty_rule_parts_are_skipped` in tests/edge_cases.rs. 0.2.0 rejects empty rule parts.
 
 RFC 5545 §3.3.10 (`spec/rfc5545.txt`):
 
@@ -1254,6 +1260,8 @@ RFC 7529 §4 (`spec/rfc7529.txt`):
 ### ADR-0034: Kani proofs on isolated kernels
 
 `src/kernels.rs` holds pure functions with `#[kani::proof]` harnesses: Gregorian date validity, month-index round trip (period arithmetic), the RFC 7529 day-skip mapping, the empty-period limits (400 x INTERVAL), and the time-of-day cycle. The expanders call these kernels. Proofs run with `cargo kani -p occur`; the real run is recorded in `docs/verification/kani-run.txt`. Proof substitute: the time-of-day cycle harness proves `time_of_day_cycle_is_bounded` (the cycle is at least 1 and divides 86400) for every residue, but the stronger symbolic property that the period start returns to the same time of day after exactly `time_of_day_cycle` periods and not before (return-to-start and minimality) did not finish within 18 minutes in Kani 0.68.0. It is checked instead by the exhaustive unit test `time_of_day_cycle_is_minimal_for_every_residue`, which enumerates all 86400 residues of the step modulo one day (the cycle depends only on that residue), together with `cycle_facts`. That test is a complete enumeration of the finite input space, not a sample; it is not a Kani proof.
+
+Amended: 0.1.1: The CI `kani` job no longer has `continue-on-error`, and `scripts/kani_run.sh` exits 1 on a failed or missing proof (it used to pipe `cargo kani` into `grep`, losing its exit code).
 
 RFC 7529 §4.1 (`spec/rfc7529.txt`):
 

@@ -4,8 +4,8 @@
 """ADR-0022: write THIRD_PARTY_LICENSES.md from `cargo metadata` (every
 package in Cargo.lock and fuzz/Cargo.lock except Occur's own crates),
 split into runtime dependencies of the published crates, runtime
-dependencies only the frozen bindings add, and dev/test/bench/fuzz-only
-dependencies (round 7, S2),
+dependencies only the experimental bindings add, and dev/test/bench/fuzz-only
+dependencies (ADR-0022),
 and fail if a license expression has no option that allows use in an
 Apache-2.0 project: a permissive license, or a file-level reciprocal
 license for code used unmodified (MPL-2.0). Every other license (reciprocal,
@@ -33,7 +33,7 @@ COMPATIBLE = {
     "Unicode-DFS-2016", "Unlicense", "CC0-1.0", "0BSD", "MPL-2.0", "BSL-1.0", "NCSA",
 }
 # Crates that declare `license-file` instead of an SPDX expression, with the
-# license their file was read and found to be (round 7). Keyed by name and
+# license their file was read and found to be. Keyed by name and
 # version, so a new release is reviewed again.
 LICENSE_FILES = {
     # ical 0.11.0 ships LICENSE, the Apache License 2.0 text (identical to
@@ -121,12 +121,12 @@ def compatible(expr):
         return False
 
 
-# Round 7 (S2): Occur's own crates, never listed.
+# Occur's own crates, never listed.
 OWN = {"occur", "occur-icu", "occur-cli", "occur-ffi", "occur-py", "occur-wasm", "occur-fuzz",
        "occur-bench"}
 # The crates a user of the published library or CLI builds.
 PUBLISHED = ["occur", "occur-icu", "occur-cli"]
-# The frozen bindings (publish = false), built only from a checkout.
+# The experimental, unpublished bindings (publish = false), built only from a checkout.
 BINDINGS = ["occur-ffi", "occur-py", "occur-wasm"]
 
 
@@ -155,7 +155,7 @@ def runtime(crates):
 
 def table():
     """Three tables: runtime dependencies of the published crates, runtime
-    dependencies that only the frozen bindings add, and everything else in
+    dependencies that only the experimental bindings add, and everything else in
     either lock file (dev, test, benchmark and fuzzing only)."""
     pkgs = {}
     for manifest in ["Cargo.toml", "fuzz/Cargo.toml"]:
@@ -187,7 +187,7 @@ def table():
         "Normal and build dependencies of the published crates, on every target.\n"
         "These are what a user of the library or the CLI builds.\n\n"
         + head + "\n".join(sections["published"]) + "\n\n"
-        "## Runtime of the frozen bindings only: `occur-ffi`, `occur-py`, `occur-wasm`\n\n"
+        "## Runtime of the experimental bindings only: `occur-ffi`, `occur-py`, `occur-wasm`\n\n"
         "Added by the bindings (`publish = false`), built only from a checkout.\n\n"
         + head + "\n".join(sections["bindings"]) + "\n\n"
         "## Development, test, benchmark and fuzzing only\n\n"
