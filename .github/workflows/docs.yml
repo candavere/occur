@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# ADR-0044, ADR-0050: build the mdBook and publish it to GitHub Pages from the
+# default branch. Needs Pages enabled with "GitHub Actions" as the source.
+# Linux-only: mdBook and the Pages publish actions run on ubuntu (ADR-0051).
+# This file is provided for whoever hosts the repository; nothing was pushed.
+name: docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install --locked mdbook
+      - run: sh scripts/build_book.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/book/book
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[package]
+name = "occur-icu"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "ICU4X calendar systems for Occur's RFC 7529 RSCALE support"
+repository = "https://github.com/candavere/occur"
+documentation = "https://docs.rs/occur-icu"
+readme = "README.md"
+keywords = ["rrule", "rscale", "rfc7529", "calendar", "icalendar"]
+categories = ["date-and-time"]
+include = [
+    "/src/**/*.rs",
+    "/benches/rscale.rs",
+    "/Cargo.toml",
+    "/README.md",
+    "/LICENSE",
+]
+
+[dependencies]
+occur = { path = "../..", version = "0.1.0", features = ["std"] }
+# ADR-0030: non-Gregorian calendars come from ICU4X, never hand-rolled.
+icu_calendar = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+
+[dev-dependencies]
+# ADR-0061: the cost-bound tests count steps instead of timing them.
+occur = { path = "../..", features = ["std", "step-count"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
+[[bench]]
+# ADR-0019, ADR-0055: RSCALE expansion timings, plain Instant harness.
+name = "rscale"
+harness = false

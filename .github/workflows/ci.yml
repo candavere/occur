@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# CI (ADR-0020, ADR-0051; round 7). There is no pinned toolchain: every job
+# installs current stable, except the MSRV job (Rust 1.88, the rust-version
+# of every crate) and the fuzz job (nightly). The Linux jobs that build the
+# workspace (checks, test, access-heavy, msrv, no-std, bindings) first run
+# `cargo vendor` (scripts/vendor.sh) and then build with --offline against
+# vendor/ through the opt-in .cargo/config.vendored.toml, proving the
+# vendored build works. fresh-clone, test-cross, bindings-cross and the tool
+# jobs build from crates.io like a fresh clone. "Offline" covers crate
+# dependencies only: CI tools (cargo-fuzz, Kani, wasm-bindgen-cli, mdBook,
+# pytest) are downloaded. test-cross and bindings-cross cover macOS and
+# Windows, and gate-macos runs the whole conformance gate with macOS's
+# /bin/sh and BSD tools. The gate scripts are POSIX sh (round 7, S5); the
+# ADR check, the banner check and the toolchain pin are no longer part of
+# CI. The libical differential stays Linux-only because libical is a Linux
+# system library (ADR-0042, ADR-0051). This file is provided for whoever
+# hosts the repository; nothing was pushed, and no job here has been run
+# on GitHub.
+name: ci
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+env:
+  OFFLINE: --config .cargo/config.vendored.toml --offline
+jobs:
+  test-cross:                                      # ADR-0051: paths and byte-exact checks on macOS/Windows
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Choose interpreter and executable suffix
+        run: |
+          if command -v python3 >/dev/null 2>&1; then echo "PY=python3" >> "$GITHUB_ENV"; else echo "PY=python" >> "$GITHUB_ENV"; fi
+          case "$(uname -s)" in
+            MINGW*|MSYS*|CYGWIN*) echo "EXE=.exe" >> "$GITHUB_ENV" ;;
+            *) echo "EXE=" >> "$GITHUB_ENV" ;;
+          esac
+      - run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      - run: cargo test --workspace --all-features
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: $PY -m unittest scripts/test_leak_scan.py scripts/test_third_party_licenses.py
+      - run: $PY scripts/gen_readme_examples.py --check
+      - run: $PY scripts/third_party_licenses.py --check THIRD_PARTY_LICENSES.md
+      - run: $PY tools/build_docs.py
+      - run: git diff --exit-code -- docs
+      - run: $PY scripts/check_license.py           # ADR-0022: SHA-256 proves .gitattributes keeps LICENSE-* byte-identical
+      - name: CLI DST-gap example matches README
+        run: |
+          cargo build --release -p occur-cli
+          "$PY" - <<'PY'
+          import pathlib, re, subprocess
+          readme = pathlib.Path("README.md").read_text(encoding="utf-8")
+          block = re.search(r"<!-- BEGIN GENERATED: dst-gap -->\n(.*?)<!-- END GENERATED: dst-gap -->", readme, re.S).group(1)
+          expected = [line for line in block.splitlines() if line.startswith("20")]
+          exe = "target/release/occur" + __import__("os").environ.get("EXE", "")
+          args = ["--dtstart", "TZID=America/New_York:20260307T023000", "--rrule", "FREQ=DAILY;COUNT=4"]
+          shift = subprocess.run([exe, *args], capture_output=True, text=True, check=True).stdout.splitlines()
+          skip = subprocess.run([exe, *args, "--gap", "skip"], capture_output=True, text=True, check=True).stdout.splitlines()
+          assert shift == expected[:4], (shift, expected[:4])
+          assert skip == expected[4:8], (skip, expected[4:8])
+          print("CLI DST-gap example matches README")
+          PY
+  bindings-cross:                                  # ADR-0051: bindings on macOS and Windows (frozen, still tested)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Choose interpreter                    # py_test.sh defaults to python3, which Windows runners may lack
+        run: |
+          if command -v python3 >/dev/null 2>&1; then echo "PYTHON=python3" >> "$GITHUB_ENV"; else echo "PYTHON=python" >> "$GITHUB_ENV"; fi
+      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
+      - run: $PYTHON -m pip install pytest
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: sh scripts/py_test.sh                  # reads $PYTHON
+      - run: sh scripts/wasm_test.sh                # native path for Node via `pwd -W` on Windows
+      - name: C smoke (macOS, clang)
+        if: runner.os == 'macOS'
+        run: sh scripts/c_smoke.sh
+      - name: MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: C smoke (Windows, cl)                 # pwsh directly, so the MSVC environment from the step above applies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/c_smoke_msvc.ps1
+  gate-macos:                                      # round 7 (S6): the whole gate on stock macOS, /bin/sh and BSD tools
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
+      - run: python3 -m pip install pytest shellcheck-py
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: cargo install --locked mdbook
+      - run: brew install lychee
+      - run: ls -l /bin/sh && sed --version 2>&1 | head -n 1 || true   # BSD sed has no --version
+      # /bin/sh runs the gate and every script it calls (they are invoked as
+      # `sh scripts/...`). The report goes to a scratch file; the committed
+      # one is Linux's.
+      - run: /bin/sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-macos
+          path: ${{ runner.temp }}/CONFORMANCE.md
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
+      - run: python3 scripts/check_license.py --fetch  # ADR-0022: LICENSE against the canonical text
+      - run: python3 scripts/check_spdx.py             # ADR-0022
+      - run: python3 tools/gen_rfc7529_fixtures.py --check
+      - run: python3 tools/gen_example_tests.py --check   # one test per RFC example
+      - run: python3 -m unittest scripts/test_third_party_licenses.py
+      - run: python3 -m unittest scripts/test_leak_scan.py   # ADR-0050
+      - run: python3 scripts/leak_scan.py                     # ADR-0050
+      - run: sh scripts/vendor.sh
+      - run: python3 scripts/third_party_licenses.py --check THIRD_PARTY_LICENSES.md
+      - run: cargo fmt --all --check
+      - run: cargo clippy $OFFLINE --workspace --all-targets --all-features -- -D warnings
+      - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
+      - run: python3 -m pip install shellcheck-py && shellcheck -s sh -S warning scripts/conformance.sh scripts/range_repros.sh scripts/check_links.sh scripts/build_book.sh scripts/c_smoke.sh scripts/py_test.sh scripts/wasm_test.sh scripts/msrv_run.sh scripts/fuzz_run.sh scripts/vendor.sh
+  links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install lychee 0.24.2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: cargo install --locked mdbook
+      - run: sh scripts/build_book.sh
+      - run: sh scripts/check_links.sh
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: sh scripts/vendor.sh
+      - run: cargo test $OFFLINE --workspace --all-features
+  access-heavy:                                    # Linux-only: the 128-case oracle sweep is a Linux CI budget (ADR-0036)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: sh scripts/vendor.sh
+      - run: cargo test $OFFLINE --release --test access -- --include-ignored
+        env:
+          PROPTEST_CASES: "128"
+  fresh-clone:                                     # ADR-0020: plain cargo, no vendor/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --workspace
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.88 --profile minimal
+      - run: sh scripts/vendor.sh
+      - run: cargo +1.88 build $OFFLINE -p occur
+      - run: cargo +1.88 build $OFFLINE -p occur --no-default-features --features alloc
+      - run: cargo +1.88 test $OFFLINE --workspace --all-features
+  no-std:                                          # Linux-only: thumbv7em target check uses the Linux runner (ADR-0040)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
+      - run: sh scripts/vendor.sh
+      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
+  bindings:                                        # ADR-0041: vendored Linux binding build (frozen, still tested)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: python3 -m pip install pytest
+      - run: sh scripts/vendor.sh
+      - run: sh scripts/c_smoke.sh
+      - run: sh scripts/py_test.sh
+      - run: sh scripts/wasm_test.sh
+  kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install --locked kani-verifier && cargo kani setup
+      - run: bash scripts/kani_run.sh
+  fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - run: cargo install --locked cargo-fuzz
+      - run: sh scripts/fuzz_run.sh 60 120 120      # the recorded local run uses 600 s or more for range_end and limits
+  release-tarball:                                 # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/release_tarball.sh "${GITHUB_REF_NAME}"
+      - run: gh release upload "${GITHUB_REF_NAME}" dist/*-vendored-src.tar.gz dist/*-vendored-src.tar.gz.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}

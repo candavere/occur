@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[workspace]
+members = [".", "crates/occur-icu", "crates/occur-cli", "crates/occur-ffi", "crates/occur-py", "crates/occur-wasm", "crates/occur-bench"]
+exclude = ["fuzz"]
+resolver = "3"
+
+[package]
+name = "occur"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+# One MSRV for every crate, forced by proptest 1.12 and icu_calendar 2.4
+# (both publish rust-version 1.88).
+rust-version = "1.88"
+# ADR-0022
+license = "Apache-2.0"
+description = "Expand iCalendar recurrence sets (RFC 5545 RRULE, RDATE, EXDATE) with two expansion strategies that must agree"
+readme = "README.md"
+repository = "https://github.com/candavere/occur"
+documentation = "https://docs.rs/occur"
+keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "calendar"]
+categories = ["date-and-time", "parser-implementations", "no-std"]
+# Published to crates.io by the owner; only the files a user of the library
+# needs go into the package.
+include = [
+    "/src/**/*.rs",
+    "/benches/expand.rs",
+    "/spec/cldr-calendar.xml",
+    "/Cargo.toml",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+]
+
+[lib]
+path = "src/lib.rs"
+
+[[bench]]
+# ADR-0019: plain std::time::Instant harness, no external bench framework.
+name = "expand"
+harness = false
+
+[features]
+default = ["std"]
+# ADR-0040: `alloc` alone builds the Gregorian core without std.
+alloc = []
+std = ["alloc", "jiff/std"]
+# ADR-0061: per-thread step counting with a budget, for cost bounds in
+# tests and fuzz targets. Not part of the public API.
+step-count = ["std"]
+
+[dependencies]
+# ADR-0002: bundled tzdb only, never the host's zoneinfo.
+jiff = { version = "1.0.3", default-features = false, features = ["alloc", "tzdb-bundle-always"] }
+# ADR-0053: the bundled tzdb's version string for `occur::tzdb_version()`.
+# Already in Cargo.lock as jiff's own dependency. A caret requirement, so a
+# downstream lock file can take a newer 1.x tzdb.
+jiff-tzdb = "1.0"
+
+[dev-dependencies]
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+# The .ics recipe (examples/ics_expand.rs) only; Occur itself does not parse
+# .ics files.
+ical = { version = "0.11.0", default-features = false, features = ["ical"] }
+
+[profile.test]
+opt-level = 2
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }

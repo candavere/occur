@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# Round 7 (Stage 2): head-to-head benchmark against the rrule crate
+# (rust-rrule). Not published; criterion and rrule are dependencies of this
+# crate only, so they never reach a user of `occur`.
+[package]
+name = "occur-bench"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Benchmarks Occur against the rrule crate (not published)"
+repository = "https://github.com/candavere/occur"
+publish = false
+
+[dependencies]
+occur = { path = "../..", features = ["std"] }
+rrule = "0.14.0"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+criterion = { version = "0.8.2", default-features = false }
+
+[[bench]]
+name = "vs_rrule"
+harness = false
+
+[[bin]]
+name = "compare"
+path = "src/main.rs"

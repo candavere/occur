@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# ADR-0020: opt-in vendored build. Not loaded by default (cargo only reads
+# .cargo/config.toml), so a fresh clone builds with plain `cargo build`.
+# After `bash scripts/vendor.sh` (or unpacking a release's vendored source
+# tarball), build without network with:
+#   cargo --config .cargo/config.vendored.toml build --offline
+# "Offline" covers crate dependencies only; CI tools (cargo-fuzz, Kani,
+# wasm-bindgen-cli, mdBook, pytest) are downloaded separately.
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"

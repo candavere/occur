@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[package]
+name = "occur-ffi"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Stable C ABI for the Occur recurrence engine"
+repository = "https://github.com/candavere/occur"
+keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "ffi"]
+categories = ["api-bindings", "date-and-time"]
+publish = false
+
+[lib]
+name = "occur_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+occur = { path = "../..", features = ["std"] }
+occur-icu = { path = "../occur-icu" }

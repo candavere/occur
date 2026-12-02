@@ -1,0 +1,592 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 Deep Mehta
+//! Repository policy checks that run with `cargo test` (ADR-0019, ADR-0020,
+//! ADR-0021, ADR-0022, ADR-0040, ADR-0043, ADR-0044, ADR-0045, ADR-0048).
+//! The Python scripts in scripts/ check the same things in more detail.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn read(p: impl AsRef<Path>) -> String {
+    let p = root().join(p);
+    fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+}
+
+const MANIFESTS: &[&str] = &[
+    "Cargo.toml",
+    "crates/occur-icu/Cargo.toml",
+    "crates/occur-cli/Cargo.toml",
+    "crates/occur-ffi/Cargo.toml",
+    "crates/occur-py/Cargo.toml",
+    "crates/occur-wasm/Cargo.toml",
+    "fuzz/Cargo.toml",
+];
+
+/// SHA-256 (FIPS 180-4), so the LICENSE check compares bytes without a
+/// dependency.
+fn sha256(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let mut msg = data.to_vec();
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&((data.len() as u64) * 8).to_be_bytes());
+    for chunk in msg.chunks(64) {
+        let mut w = [0u32; 64];
+        for t in 0..16 {
+            w[t] = u32::from_be_bytes(chunk[4 * t..4 * t + 4].try_into().unwrap());
+        }
+        for t in 16..64 {
+            let s0 = w[t - 15].rotate_right(7) ^ w[t - 15].rotate_right(18) ^ (w[t - 15] >> 3);
+            let s1 = w[t - 2].rotate_right(17) ^ w[t - 2].rotate_right(19) ^ (w[t - 2] >> 10);
+            w[t] = w[t - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[t - 7])
+                .wrapping_add(s1);
+        }
+        let mut v = h;
+        for t in 0..64 {
+            let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
+            let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
+            let t1 = v[7]
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(K[t])
+                .wrapping_add(w[t]);
+            let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
+            let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+            let t2 = s0.wrapping_add(maj);
+            v = [
+                t1.wrapping_add(t2),
+                v[0],
+                v[1],
+                v[2],
+                v[3].wrapping_add(t1),
+                v[4],
+                v[5],
+                v[6],
+            ];
+        }
+        for (a, b) in h.iter_mut().zip(v) {
+            *a = a.wrapping_add(b);
+        }
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
+}
+
+/// SHA-256 of the Apache License 2.0 text from
+/// https://www.apache.org/licenses/LICENSE-2.0.txt (ADR-0022), also recorded
+/// in LICENSE.sha256.
+const APACHE_SHA256: &str = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30";
+
+#[test]
+fn sha256_known_answers() {
+    // FIPS 180-4 test vectors.
+    assert_eq!(
+        sha256(b""),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
+    assert_eq!(
+        sha256(b"abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+    assert_eq!(
+        sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+        "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    );
+}
+
+#[test]
+fn license_files_are_the_canonical_texts() {
+    // ADR-0022, ADR-0051: `.gitattributes` marks `LICENSE*` `-text`, so its
+    // bytes are never rewritten; compare the raw file.
+    let license = fs::read(root().join("LICENSE")).unwrap();
+    assert_eq!(license.len(), 11358);
+    assert_eq!(
+        sha256(&license),
+        APACHE_SHA256,
+        "LICENSE differs from the Apache text"
+    );
+    assert_eq!(
+        read("LICENSE.sha256"),
+        format!("{APACHE_SHA256}  LICENSE\n")
+    );
+    // Packaged crates and the Python sdist carry byte-identical copies.
+    for c in [
+        "occur-cli",
+        "occur-ffi",
+        "occur-icu",
+        "occur-py",
+        "occur-wasm",
+    ] {
+        assert_eq!(
+            fs::read(root().join(format!("crates/{c}/LICENSE"))).unwrap(),
+            license,
+            "{c}"
+        );
+    }
+    assert!(!root().join("NOTICE").exists());
+    for m in MANIFESTS {
+        let c = read(m);
+        assert!(c.lines().any(|l| l == "license = \"Apache-2.0\""), "{m}");
+        assert!(c.lines().any(|l| l == "authors = [\"Deep Mehta\"]"), "{m}");
+    }
+}
+
+#[test]
+fn msrv_and_bench_harness() {
+    // One MSRV, 1.88, for every crate; no pinned toolchain.
+    let c = read("Cargo.toml");
+    for m in &MANIFESTS[0..6] {
+        assert!(
+            read(m).lines().any(|l| l == "rust-version = \"1.88\""),
+            "{m}"
+        );
+    }
+    assert!(!root().join("rust-toolchain.toml").exists());
+    assert!(c.contains("harness = false"));
+    assert!(!c.contains("criterion"));
+    assert!(c.contains("tzdb-bundle-always"));
+    assert!(c.contains("default-features = false"));
+    assert!(read("src/lib.rs").contains("#![cfg_attr(not(feature = \"std\"), no_std)]"));
+}
+
+#[test]
+fn vendoring_is_opt_in() {
+    // ADR-0020: a fresh clone builds with plain cargo; the vendored source
+    // replacement only applies through --config.
+    assert!(!root().join(".cargo/config.toml").exists());
+    let cfg = read(".cargo/config.vendored.toml");
+    assert!(
+        cfg.lines()
+            .any(|l| l == "replace-with = \"vendored-sources\"")
+    );
+    assert!(cfg.lines().any(|l| l == "directory = \"vendor\""));
+    let ignore: Vec<String> = read(".gitignore")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(str::to_string)
+        .collect();
+    for p in [
+        "/vendor/",
+        "/fuzz/corpus/",
+        "/fuzz/artifacts/",
+        "/docs/book/book/",
+        "/target",
+    ] {
+        assert!(ignore.iter().any(|l| l == p), ".gitignore lacks {p}");
+    }
+    assert!(
+        root()
+            .join("fuzz/seeds/expand/timeout-a40a7ea969619416cf59b916b493b7761bb9ef90")
+            .is_file(),
+        "the fixed expand timeout must be a committed seed"
+    );
+    assert!(root().join("Cargo.lock").is_file());
+    assert!(root().join("fuzz/Cargo.lock").is_file());
+}
+
+#[test]
+fn every_adr_is_indexed_and_linked() {
+    let index = read("docs/adr/README.md");
+    let mut n = 0;
+    for e in fs::read_dir(root().join("docs/adr")).unwrap() {
+        let name = e.unwrap().file_name().to_string_lossy().into_owned();
+        if name.len() > 5 && name[..4].chars().all(|c| c.is_ascii_digit()) && &name[..4] != "0000" {
+            assert!(
+                index.contains(&name),
+                "{name} missing from docs/adr/README.md"
+            );
+            n += 1;
+        }
+    }
+    assert!(n >= 63, "expected at least 63 ADRs, found {n}");
+    assert!(root().join("docs/adr/0000-template.md").is_file());
+}
+
+#[test]
+fn reports_are_generated_not_typed() {
+    for (f, marker) in [
+        ("docs/CONFORMANCE.md", "scripts/conformance.sh"),
+        ("docs/BENCHMARKS.md", "cargo bench"),
+        ("docs/DESIGN.md", "tools/build_docs.py"),
+    ] {
+        assert!(
+            read(f).contains(marker),
+            "{f} does not say how it was generated"
+        );
+    }
+}
+
+#[test]
+fn rfc_texts_are_vendored() {
+    for f in [
+        "spec/rfc5545.txt",
+        "spec/rfc7529.txt",
+        "spec/rfc7265.txt",
+        "spec/rfc6321.txt",
+        "spec/errata-rfc5545.txt",
+        "spec/errata-rfc7529.txt",
+        "spec/errata-rfc7265.txt",
+        "spec/errata-rfc6321.txt",
+    ] {
+        assert!(root().join(f).is_file(), "{f}");
+    }
+    assert!(read("spec/rfc5545.txt").contains("Request for Comments: 5545"));
+}
+
+/// The README's AI disclosure, in full (review item 7: no substring check).
+const AI_DISCLOSURE: &str = "## AI-assisted development
+
+This repository was written with the help of an AI system. RFC text is
+vendored and quoted mechanically, and expected test outputs were derived by
+hand from the RFCs and verified errata rather than copied from other
+libraries or issue reports. Review it as you would any third-party code.
+";
+
+/// The text of one `## ` section of README.md, heading included.
+fn readme_section(readme: &str, heading: &str) -> String {
+    let start = readme
+        .find(heading)
+        .unwrap_or_else(|| panic!("README lacks {heading}"));
+    let rest = &readme[start..];
+    let end = rest[heading.len()..]
+        .find("\n## ")
+        .map(|i| i + heading.len() + 1)
+        .unwrap_or(rest.len());
+    rest[..end].trim_end().to_string() + "\n"
+}
+
+#[test]
+fn readme_disclosure_is_complete() {
+    // Text files are LF in every checkout (`.gitattributes`, ADR-0051).
+    let r = read("README.md");
+    assert_eq!(
+        readme_section(&r, "## AI-assisted development"),
+        AI_DISCLOSURE
+    );
+    assert_eq!(r.matches("## AI-assisted development").count(), 1);
+}
+
+#[test]
+fn readme_names_copyright_holder() {
+    let r = read("README.md");
+    assert!(r.contains("Copyright (C) 2026 Deep Mehta. Licensed under the"));
+    assert!(
+        !read("crates/occur-py/pyproject.toml")
+            .lines()
+            .any(|l| l.contains("maintainers"))
+    );
+    assert!(
+        !read("crates/occur-wasm/package.json")
+            .lines()
+            .any(|l| l.contains("maintainers"))
+    );
+    assert!(
+        read(".github/CODEOWNERS")
+            .lines()
+            .any(|l| l == "* @candavere")
+    );
+}
+
+#[test]
+fn readme_license_table_header() {
+    let table = read("THIRD_PARTY_LICENSES.md");
+    assert!(
+        table
+            .lines()
+            .any(|l| l == "| Crate | Version | License (as declared) | Permissive-compatible |")
+    );
+    // Every row was judged compatible by scripts/third_party_licenses.py.
+    let rows: Vec<&str> = table
+        .lines()
+        .filter(|l| l.starts_with("| ") && !l.starts_with("| Crate"))
+        .collect();
+    assert!(rows.len() > 20, "{} rows", rows.len());
+    assert!(
+        rows.iter().all(|l| l.ends_with("| yes |")),
+        "a crate needs license review"
+    );
+}
+
+/// ADR-0022, S4: no first-party file names a reciprocal license family:
+/// any of its SPDX ids (the plain, lesser and network variants, any version,
+/// `-only` or `-or-later`), its full names, or the word for the kind,
+/// matched case-insensitively. The only exceptions are `spec/` (IETF texts)
+/// and the dependency rows of THIRD_PARTY_LICENSES.md and its book copy
+/// (one dependency offers such a license as one choice among permissive
+/// ones). The patterns are assembled from pieces so this test does not
+/// match itself.
+#[test]
+fn no_other_license_is_named() {
+    let words = [
+        concat!("g", "pl"),
+        concat!("gnu general ", "public"),
+        concat!("gnu lesser ", "general"),
+        concat!("gnu library ", "general"),
+        concat!("aff", "ero"),
+        concat!("copy", "left"),
+    ];
+    let skip_dirs = [
+        "target",
+        "vendor",
+        ".git",
+        "spec",
+        "corpus",
+        "artifacts",
+        "node_modules",
+        "__pycache__",
+        "pkg",
+        "book",
+        "dist",
+    ];
+    let tables = [
+        "THIRD_PARTY_LICENSES.md",
+        "docs/book/src/THIRD_PARTY_LICENSES.md",
+    ];
+    let mut found = Vec::new();
+    let mut stack = vec![root()];
+    while let Some(dir) = stack.pop() {
+        for e in fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            let rel = p
+                .strip_prefix(root())
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if p.is_dir() {
+                let name = p.file_name().unwrap().to_string_lossy().to_string();
+                // docs/book/src is generated but checked in; only the HTML
+                // output (docs/book/book) is skipped.
+                if !skip_dirs.contains(&name.as_str()) || rel == "docs/book" {
+                    stack.push(p);
+                }
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&p) else {
+                continue;
+            };
+            for (i, line) in text.lines().enumerate() {
+                let l = line.to_lowercase();
+                if !words.iter().any(|w| l.contains(w)) {
+                    continue;
+                }
+                if tables.contains(&rel.as_str())
+                    && line.starts_with("| ")
+                    && line.ends_with("| yes |")
+                {
+                    continue;
+                }
+                found.push(format!("{rel}:{}: {line}", i + 1));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "another license is named:\n{}",
+        found.join("\n")
+    );
+}
+
+/// ADR-0050: README output and counts are generated, the banner exists in
+/// both colour schemes, and the leak and link checks are present.
+#[test]
+fn readme_blocks_are_generated() {
+    let r = read("README.md");
+    for name in ["quick-cli", "dst-gap", "fold", "rscale", "verification"] {
+        let begin = format!("<!-- BEGIN GENERATED: {name} -->");
+        let end = format!("<!-- END GENERATED: {name} -->");
+        let (b, e) = (r.find(&begin), r.find(&end));
+        assert!(
+            matches!((b, e), (Some(b), Some(e)) if b < e),
+            "README lacks generated block {name}"
+        );
+    }
+    let banner = "docs/assets/occur-banner.svg";
+    assert!(r.contains(banner), "README does not use {banner}");
+    let svg = read(banner);
+    assert!(svg.contains("SPDX-License-Identifier: Apache-2.0"));
+    assert!(!svg.contains("http://") || svg.matches("http://").count() == 1); // only the xmlns
+    assert!(!svg.contains("<image") && !svg.contains("@import"));
+    for f in [
+        "scripts/gen_readme_examples.py",
+        "scripts/leak_scan.py",
+        "scripts/check_links.sh",
+        "scripts/relpaths.py",
+        "tools/gen_banner.py",
+        "CONTRIBUTING.md",
+    ] {
+        assert!(root().join(f).is_file(), "{f}");
+    }
+}
+
+/// ADR-0062 (S5): every script the conformance gate runs works with stock
+/// macOS tools: Bash 3.2, BSD date and sed, no GNU coreutils. Comment lines
+/// are skipped.
+#[test]
+fn gate_scripts_run_on_stock_macos() {
+    let gate = read("scripts/conformance.sh");
+    let mut scripts = vec![
+        "scripts/conformance.sh".to_string(),
+        "scripts/lib.sh".to_string(),
+    ];
+    for w in gate.split(|c: char| c.is_whitespace() || c == '"') {
+        if w.starts_with("scripts/") && w.ends_with(".sh") && !scripts.iter().any(|s| s == w) {
+            scripts.push(w.to_string());
+        }
+    }
+    assert!(scripts.len() >= 8, "found only {scripts:?}");
+    // (pattern, why): Bash 4+ builtins and syntax, GNU-only tools and flags.
+    let banned: &[(&str, &str)] = &[
+        ("mapfile", "Bash 4 builtin"),
+        ("readarray", "Bash 4 builtin"),
+        ("declare -A", "Bash 4 associative arrays"),
+        ("local -n", "Bash 4.3 namerefs"),
+        (",,}", "Bash 4 case conversion"),
+        ("^^}", "Bash 4 case conversion"),
+        ("|&", "Bash 4 pipe of stderr"),
+        ("&>>", "Bash 4 append redirection"),
+        ("coproc", "Bash 4 coprocesses"),
+        ("%N", "GNU date nanoseconds"),
+        ("sed -i", "GNU sed in-place syntax"),
+        ("readlink -f", "GNU readlink"),
+        ("sha256sum", "GNU coreutils"),
+        ("nproc", "GNU coreutils"),
+        ("grep -P", "GNU grep"),
+        ("-printf", "GNU find"),
+        ("xargs -r", "GNU xargs"),
+    ];
+    let mut bad = Vec::new();
+    for s in &scripts {
+        for (i, line) in read(s).lines().enumerate() {
+            let code = line.trim_start();
+            if code.starts_with('#') {
+                continue;
+            }
+            for (p, why) in banned {
+                if code.contains(p) {
+                    bad.push(format!("{s}:{}: `{p}` ({why})", i + 1));
+                }
+            }
+            // GNU `timeout` as a command word (not libFuzzer's -timeout=).
+            if code.split_whitespace().any(|w| w == "timeout") {
+                bad.push(format!("{s}:{}: `timeout` (GNU coreutils)", i + 1));
+            }
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "not portable to stock macOS:\n{}",
+        bad.join("\n")
+    );
+}
+
+/// Round 7 (S5): the gate and every script it runs, plus the MSRV, fuzz and
+/// vendor scripts, are POSIX sh: a `#!/bin/sh` line (lib.sh is sourced and
+/// has none) and none of the Bash-only syntax below. Checked on the text, so
+/// it also holds on hosts whose /bin/sh is Bash.
+#[test]
+fn gate_scripts_are_posix_sh() {
+    let gate = read("scripts/conformance.sh");
+    let mut scripts: Vec<String> = [
+        "scripts/conformance.sh",
+        "scripts/msrv_run.sh",
+        "scripts/fuzz_run.sh",
+        "scripts/vendor.sh",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for w in gate.split(|c: char| c.is_whitespace() || c == '"') {
+        if w.starts_with("scripts/") && w.ends_with(".sh") && !scripts.iter().any(|s| s == w) {
+            scripts.push(w.to_string());
+        }
+    }
+    assert!(scripts.len() >= 10, "found only {scripts:?}");
+    let banned: &[(&str, &str)] = &[
+        ("[[", "Bash test syntax"),
+        ("PIPESTATUS", "Bash array"),
+        ("<(", "process substitution"),
+        (">(", "process substitution"),
+        ("$'", "ANSI-C quoting"),
+        ("+=(", "Bash array append"),
+        ("${!", "Bash indirection"),
+        ("declare ", "Bash builtin"),
+        ("function ", "Bash function syntax"),
+        ("$BASH", "Bash variable"),
+        ("pushd", "Bash builtin"),
+        ("source ", "Bash builtin (use .)"),
+        ("&>", "Bash redirection"),
+    ];
+    let mut bad = Vec::new();
+    for s in &scripts {
+        let text = read(s);
+        if s != "scripts/lib.sh" && text.lines().next() != Some("#!/bin/sh") {
+            bad.push(format!("{s}:1: not #!/bin/sh"));
+        }
+        for (i, line) in text.lines().enumerate() {
+            let code = line.trim_start();
+            if code.starts_with('#') {
+                continue;
+            }
+            for (p, why) in banned {
+                if code.contains(p) {
+                    bad.push(format!("{s}:{}: `{p}` ({why})", i + 1));
+                }
+            }
+            if code.starts_with("local ") || code.contains(" local ") {
+                bad.push(format!("{s}:{}: `local` (not POSIX)", i + 1));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "not POSIX sh:\n{}", bad.join("\n"));
+}
+
+/// Round 7 (S2): THIRD_PARTY_LICENSES.md separates runtime dependencies from
+/// dev/test-only ones, and r-efi (which also offers a reciprocal license,
+/// reached only through proptest's rand) is listed as dev-only.
+#[test]
+fn third_party_licenses_split_runtime_and_dev() {
+    let t = read("THIRD_PARTY_LICENSES.md");
+    let runtime = t.find("## Runtime: `occur`").expect("runtime section");
+    let bindings = t
+        .find("## Runtime of the frozen bindings only")
+        .expect("bindings section");
+    let dev = t
+        .find("## Development, test, benchmark and fuzzing only")
+        .expect("dev section");
+    assert!(runtime < bindings && bindings < dev);
+    let r_efi = t.find("| r-efi |").expect("r-efi is listed");
+    assert!(r_efi > dev, "r-efi must be in the dev-only section");
+    for name in ["| jiff |", "| jiff-tzdb |", "| icu_calendar |"] {
+        let at = t.find(name).unwrap_or_else(|| panic!("{name} listed"));
+        assert!(
+            runtime < at && at < bindings,
+            "{name} is a runtime dependency"
+        );
+    }
+    for name in ["| proptest |", "| criterion |", "| rrule |", "| ical |"] {
+        let at = t.find(name).unwrap_or_else(|| panic!("{name} listed"));
+        assert!(at > dev, "{name} is dev-only");
+    }
+}

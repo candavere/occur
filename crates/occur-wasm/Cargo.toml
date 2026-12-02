@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[package]
+name = "occur-wasm"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "WebAssembly bindings (wasm-bindgen) for the Occur recurrence engine"
+repository = "https://github.com/candavere/occur"
+keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "wasm"]
+categories = ["wasm", "api-bindings", "date-and-time"]
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+occur = { path = "../..", features = ["std"] }
+occur-icu = { path = "../occur-icu" }
+wasm-bindgen = "0.2.130"

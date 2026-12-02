@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9db048f28655ccfdaf3688422faf46d341f0539f1e7e479d973fa1aa80c97c8e # shrinks to text = "DTSTART;TZID=America/New_York:19950101T000000\nRRULE:FREQ=MONTHLY;INTERVAL=1"
+cc 341bc77052896158388bbd00ce62ed0f266c12e8751fa270ce4c5be954f98145 # shrinks to text = "DTSTART;TZID=America/New_York:19950101T000000\nRRULE:FREQ=SECONDLY;INTERVAL=1;BYDAY=MO,WE,FR;UNTIL=19950103T000000Z", extra = 1

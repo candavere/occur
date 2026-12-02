@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# ADR-0042: build the libical helper and the Occur CLI, run the differential
+# and record the summary in docs/verification/libical-diff.txt.
+set -eu
+cd "$(dirname "$0")/../.."
+. scripts/lib.sh
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+CASES=${1:-600}
+SEED=${2:-7}
+gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical)
+cargo build $OFFLINE --release -p occur-cli
+UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
+mkdir -p tools/libical-diff
+RES=$(python3 tools/libical-diff/compare.py "$TARGET_DIR/release/occur" "$TARGET_DIR/libical_expand" "$CASES" "$SEED" tools/libical-diff/last-run.json)
+mkdir -p docs/verification
+{
+  echo "libical differential, started $UTC, $(uname -srm), libical $(pkg-config --modversion libical)"
+  echo "$CASES random floating rules, seed $SEED, first 12 instances each; every non-agreeing case, classified by ADR, in docs/verification/libical-diff.txt"
+  echo "$RES"
+} > docs/verification/libical-diff.txt
+python3 scripts/relpaths.py <docs/verification/libical-diff.txt >docs/verification/libical-diff.txt.tmp && mv docs/verification/libical-diff.txt.tmp docs/verification/libical-diff.txt
+cat docs/verification/libical-diff.txt

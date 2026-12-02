@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# Build output
+/target
+/fuzz/target
+/fuzz/coverage
+# Generated HTML book (sources in docs/book/src are kept)
+/docs/book/book/
+# Internal maintainer files: kept locally, not published
+/docs/ROADMAP.md
+/docs/FREEZE.md
+/.github/ABOUT.md
+/tools/libical-diff/last-run.json
+# Fuzz corpora and crash artifacts grow on every run; fixed reproducers are
+# kept in fuzz/seeds/ instead
+/fuzz/corpus/
+/fuzz/artifacts/
+# Vendored crates (ADR-0020): created by scripts/vendor.sh, shipped in the
+# release source tarball, never committed
+/vendor/
+/dist/
+# Bindings
+/crates/occur-wasm/pkg/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+# macOS Finder metadata and AppleDouble files
+.DS_Store
+._*

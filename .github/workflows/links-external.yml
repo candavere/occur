@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# ADR-0050: external URLs are checked on a schedule, not on pull requests, so
+# a flaky site cannot block a change. Relative links and anchors are checked
+# offline on every push and pull request by ci.yml.
+# Linux-only: the pinned lychee 0.24.2 release binary is a Linux build (ADR-0051).
+# This file is provided for whoever hosts the repository; nothing was pushed.
+name: links-external
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+jobs:
+  external-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install lychee 0.24.2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: cargo install --locked mdbook
+      - run: sh scripts/build_book.sh
+      - run: sh scripts/check_links.sh --external

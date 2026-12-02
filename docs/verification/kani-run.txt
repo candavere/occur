@@ -1,0 +1,17 @@
+cargo kani -p occur, started 2026-11-30T12:20:00Z, Linux 6.12.110+ aarch64, Kani Rust Verifier 0.68.0 (cargo plugin)
+Checking harness kernels::proofs::empty_limit_spans_whole_cycles...
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.0535302s
+Checking harness kernels::proofs::time_of_day_cycle_is_bounded...
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.1180693s
+Checking harness kernels::proofs::skip_day_lands_in_month_or_neighbour...
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.32028794s
+Checking harness kernels::proofs::month_index_round_trips...
+VERIFICATION:- SUCCESSFUL
+Verification Time: 1.1686454s
+Checking harness kernels::proofs::valid_dates_have_days_in_range...
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.2646464s
+Complete - 5 successfully verified harnesses, 0 failures, 5 total.

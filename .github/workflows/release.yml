@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# Release (round 7, Stage 2). On a version tag push (v*): the conformance
+# gate, then `cargo publish --dry-run` for occur, occur-icu and occur-cli in
+# dependency order. Nothing is published on a tag.
+#
+# The real publish runs only when the owner starts this workflow by hand
+# (workflow_dispatch) with `publish: true`, and it needs a repository secret
+# CARGO_REGISTRY_TOKEN, which the owner adds; this repository holds no token.
+# The bindings (occur-ffi, occur-py, occur-wasm) have publish = false and are
+# never published from here. Nothing in this file has been run on GitHub.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish occur, occur-icu and occur-cli to crates.io'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
+      - run: python3 -m pip install pytest shellcheck-py
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: cargo install --locked mdbook
+      - name: install lychee 0.24.2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
+  dry-run:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Tag matches the crate versions
+        if: github.event_name == 'push'
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for m in Cargo.toml crates/occur-icu/Cargo.toml crates/occur-cli/Cargo.toml; do
+            grep -q "^version = \"$v\"$" "$m" || { echo "$m is not version $v"; exit 1; }
+          done
+      # One command, so cargo packages occur first and resolves occur-icu
+      # and occur-cli against the just-packaged crates.
+      - run: cargo publish --dry-run --locked -p occur -p occur-icu -p occur-cli
+  publish:
+    needs: dry-run
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    environment: crates-io
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo publish --locked -p occur -p occur-icu -p occur-cli
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

@@ -1,0 +1,119 @@
+
+ RFC Errata 
+ RFC Errata 
+ About 
+ Login 
+ Errata 
+ RFC Number Errata ID Status 
+ All/Any 
+ Verified+Reported 
+ Verified 
+ Reported 
+ Held for Document Update 
+ Rejected 
+ Area Acronym 
+ All/Any 
+ app 
+ art 
+ gen 
+ int 
+ ops 
+ rai 
+ rtg 
+ sec 
+ tsv 
+ wit 
+ Type 
+ All/Any 
+ Editorial 
+ Technical 
+ WG Acronym Submitter Name Stream 
+ All/Any 
+ IAB 
+ INDEPENDENT 
+ IRTF 
+ Legacy 
+ Editorial 
+ Date Submitted Presentation 
+ Table 
+ Full Records 
+ Submit 
+ Reported (3) 
+ RFC 7265 
+ Source of RFC: jcardcal (app) 
+ Updated by: RFC7529 
+ Errata-ID: 6360 
+ Status: 
+ Reported 
+ Type: 
+ Technical 
+ Reported By: 
+ Julian Cowley 
+ Date Reported: 
+ 2020-12-20 
+ Throughout the document, when it says:
+ No original text provided. 
+ Notes: 
+ In RFC 5545, one of the allowable values for the VERSION property is a minimum version and a maximum version, separated by a semicolon (;). The value type is TEXT. When the jCal value is converted back to iCalendar, the text is subject to escape with a backslash. This yields a result which is not valid for the VERSION property.
+Example:
+[ "version", {}, "text", "2.0;2.9" ]
+becomes
+VERSION:2.0\;2.9
+which is invalid because it contains the backslash. 
+ Errata-ID: 9035 
+ Status: 
+ Reported 
+ Type: 
+ Technical 
+ Reported By: 
+ Hugo Hörnquist 
+ Date Reported: 
+ 2026-07-22 
+ Section Appendix A says:
+ param-value = string / param-multi
+param-multi = begin-array
+ [ string *(value-separator string) ]
+ end-array 
+ It should say: 
+ param-value = string / param-multi
+param-multi = begin-array
+ string *(value-separator string)
+ end-array 
+ Notes: 
+ The current syntax allows empty parameter arrays, however, iCalendar
+(RFC 5545) doesn't support empty arrays, instead treating it as a
+single empty string. This breaks the one-to-one mapping between
+iCalendar and jCal.
+Compare with the excerpt from RFC 5545
+ param = param-name "=" param-value *("," param-value)
+ param-value = paramtext / quoted-string
+ paramtext = *SAFE-CHAR 
+ Errata-ID: 4862 
+ Status: 
+ Reported 
+ Type: 
+ Editorial 
+ Reported By: 
+ Sean Bartell 
+ Date Reported: 
+ 2016-11-10 
+ Section 3.6.1 says:
+ Example:
+ ["attach", {}, "binary", "SGVsbG8gV29ybGQh"] 
+ It should say: 
+ Example:
+ ["attach", {"encoding": "BASE64"}, "binary", "SGVsbG8gV29ybGQh"] 
+ Notes: 
+ The ENCODING=BASE64 parameter must be preserved for BINARY values; no part of the RFC allows removing it. 
+ Report New Erratum 
+ rfc-editor.org is maintained by the Internet Engineering Task Force 
+ Useful links 
+ IETF.org 
+ IRTF.org 
+ IAB.org 
+ Datatracker 
+ Author Resources 
+ Contact Us 
+ RFC Editor 
+ rfc-dist Info Page 
+ rfc-interest Info Page 

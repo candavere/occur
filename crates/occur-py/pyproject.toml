@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# Python packaging metadata for the PyO3 module (ADR-0041, ADR-0022).
+# Build a wheel with `maturin build --release` from this directory; the
+# tests run without it through scripts/py_test.sh.
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "occur"
+version = "0.1.0"
+description = "RFC 5545 recurrence-set expansion (Python bindings for the Occur Rust library)"
+requires-python = ">=3.8"
+# ADR-0022. maturin adds LICENSE (a byte-identical copy in this
+# directory, checked by scripts/check_license.py) to the sdist and wheel
+# by default; listing it again in license-files makes maturin reject the
+# duplicate.
+license = "Apache-2.0"
+authors = [{ name = "Deep Mehta" }]
+keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "rfc7529", "calendar"]
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Topic :: Office/Business :: Scheduling",
+    # Not published (version 0.1.0, publish = false in Cargo.toml); PyPI
+    # rejects uploads that carry this classifier.
+    "Private :: Do Not Upload",
+]
+
+[project.urls]
+Repository = "https://github.com/candavere/occur"
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.maturin]
+module-name = "occur"
+features = ["pyo3/extension-module"]

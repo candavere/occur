@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[package]
+name = "occur-py"
+authors = ["Deep Mehta"]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Python bindings (PyO3) for the Occur recurrence engine"
+repository = "https://github.com/candavere/occur"
+keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "python"]
+categories = ["api-bindings", "date-and-time"]
+publish = false
+
+[lib]
+name = "occur"
+crate-type = ["cdylib"]
+
+[dependencies]
+occur-core = { package = "occur", path = "../..", features = ["std"] }
+occur-icu = { path = "../occur-icu" }
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py38"] }

@@ -1,0 +1,31 @@
+{
+  "name": "occur-wasm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RFC 5545 recurrence-set expansion (WebAssembly bindings for the Occur Rust library)",
+  "license": "Apache-2.0",
+  "author": "Deep Mehta (https://github.com/candavere)",
+  "keywords": [
+    "rrule",
+    "icalendar",
+    "recurrence",
+    "rfc5545",
+    "rfc7529",
+    "calendar",
+    "wasm"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/candavere/occur",
+    "directory": "crates/occur-wasm"
+  },
+  "main": "pkg/occur_wasm.js",
+  "types": "pkg/occur_wasm.d.ts",
+  "files": [
+    "pkg/",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "sh ../../scripts/wasm_test.sh"
+  }
+}
