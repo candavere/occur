@@ -13,9 +13,8 @@
 <a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 <a href="https://github.com/candavere/occur/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/MSRV-1.88-orange" alt="MSRV: Rust 1.88"></a>
 <a href="https://candavere.github.io/occur/"><img src="https://img.shields.io/badge/docs-mdBook-informational" alt="Documentation (mdBook)"></a>
-<!-- enable after cargo publish -->
-<!-- <a href="https://crates.io/crates/occur"><img src="https://img.shields.io/crates/v/occur.svg" alt="crates.io"></a> -->
-<!-- <a href="https://docs.rs/occur"><img src="https://docs.rs/occur/badge.svg" alt="docs.rs"></a> -->
+<a href="https://crates.io/crates/occur"><img src="https://img.shields.io/crates/v/occur.svg" alt="crates.io"></a>
+<a href="https://docs.rs/occur"><img src="https://docs.rs/occur/badge.svg" alt="docs.rs"></a>
 </p>
 
 Occur is a Rust library and command-line tool for expanding iCalendar
@@ -34,14 +33,14 @@ The command-line tool is the `occur-cli` crate, which installs a binary called
 `occur`. The MSRV is Rust 1.88.
 
 ```sh
-cargo install --git https://github.com/candavere/occur occur-cli
+cargo install occur-cli
 ```
 
-To use the library, add it as a Git dependency:
+To use the library, add it as a dependency:
 
 ```toml
 [dependencies]
-occur = { git = "https://github.com/candavere/occur" }
+occur = "0.1"
 ```
 
 ### Command line
