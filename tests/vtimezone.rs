@@ -5,8 +5,8 @@
 mod common;
 use common::{agree, strs};
 use jiff::Timestamp;
-use occur::RecurrenceSet;
-use occur::vtimezone::VTimeZone;
+use occur::sets::RecurrenceSet;
+use occur::spec::vtimezone::VTimeZone;
 
 /// RFC 5545 §3.6.5, first example ("all the time zone rules for New York
 /// City since April 30, 1967 at 03:00:00 EDT"), transcribed verbatim

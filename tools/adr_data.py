@@ -230,7 +230,7 @@ ADRS = [
         context="The brief asks for a complete RFC 5545 recurrence engine (items A-M) and names explicit cuts.",
         decision="Occur expands recurrence sets: DTSTART, RRULE, RDATE, EXDATE and RECURRENCE-ID overrides, with RFC 7529 RSCALE/SKIP, VTIMEZONE compilation, an access API, jCal/xCal RECUR codecs, a no_std+alloc Gregorian core, a C ABI, PyO3 and WASM bindings, fuzzing, Kani kernels, benches and an mdBook. Not built: a VCALENDAR/VEVENT toolkit, JSCalendar (RFC 8984), CalDAV, iTIP (RFC 5546, RFC 7529 §7), RFC 10051, EXRULE, hand-rolled non-Gregorian calendars, other language bindings, a marketing site.",
         consequences="Callers supply the property values; Occur does not parse whole calendars. EXRULE input is rejected.",
-        tests=["tests/repo_policy.rs", "tests/set_semantics.rs"],
+        tests=["tests/repo_policy.rs", "tests/set_semantics.rs", "tests/api_end_state.rs"],
         sources=[Q_RRULE_SET],
     ),
     dict(
@@ -330,7 +330,7 @@ ADRS = [
         context="Recurrence code fails in corners that examples do not reach.",
         decision="The cursor walks one FREQ period at a time with the expand/limit table. The oracle generates candidates at the finest unit FREQ and the BY* parts need (inheriting unspecified time fields from DTSTART) and filters them. They share the parsed and normalised plan (`Plan` and `Spec`, with the DTSTART-derived defaults), civil date arithmetic (`civil.rs`), the calendar module (and, under RSCALE, the calendar provider), the SKIP kernel and the output type with its `materialize` step. Only the expansion strategy is independent: the expand/limit table, period boundaries, week numbering, ordinal BYDAY and the SKIP mapping are written twice. A bug in a shared part is invisible to the agreement check; that is what the external cross-checks are for (the brute-force counts in `tests/range_end.rs`, the libical differential, and the Hebrew and Chinese calendar comparisons in ADR-0058). Because `occur-icu` uses ICU4X as its calendar backend, ICU cannot serve as an independent calendar oracle. `assert_agree` runs both on every rule-level test; property windows for SECONDLY/MINUTELY are capped.",
         consequences="The oracle is slow by design and only used in tests and as a CLI option with a horizon.",
-        tests=["tests/properties.rs", "tests/rfc_examples.rs"],
+        tests=["tests/properties.rs", "tests/rfc_examples.rs", "tests/common/mod.rs"],
         sources=[Q_ORDER, Q_TABLE],
     ),
     dict(
@@ -510,7 +510,7 @@ ADRS = [
         context="RFC 5545 lists combinations that MUST NOT be used.",
         decision="Occur rejects: BYWEEKNO outside YEARLY; BYYEARDAY with DAILY, WEEKLY or MONTHLY; BYMONTHDAY with WEEKLY; numbered BYDAY outside MONTHLY/YEARLY or with BYWEEKNO; BYSETPOS without another BY* part; COUNT with UNTIL; duplicate rule parts; out-of-range values; SKIP without RSCALE; EXRULE; unknown properties. The one RFC-mandated leniency is ADR-0026.",
         consequences="libical accepts some of these (counted as occur_error in the differential).",
-        tests=["tests/edge_cases.rs", "tests/fuzz_regressions.rs"],
+        tests=["tests/edge_cases.rs", "tests/fuzz_regressions.rs", "tests/strict_parsing.rs"],
         sources=[Q_BYSETPOS, Q_BYWEEKNO, Q7529_GRAMMAR],
     ),
     dict(
@@ -580,7 +580,7 @@ ADRS = [
         context="The brief asks for iter, iter_rev, nth, between and contains, with O(1) only where proven.",
         decision="`between` and `contains` seek to the period containing the start and walk from there. `nth` is closed-form only for DAILY with no BY* parts and WEEKLY with only BYDAY, in a fixed-offset or floating zone (`nth_is_closed_form`); otherwise it iterates. `iter_rev` reverses a bounded set, or walks backwards from a given instant; like the forward cursor, it jumps over runs of sub-daily periods whose day, hour or minute fails a BY* part (`Gen::rev_jump` in src/cursor.rs) instead of stepping one period at a time. Every method is tested against forward iteration on the same window. No general O(1) claim is made.",
         consequences="nth on complex rules costs a forward walk. `tests/access.rs` runs its two properties with 16 cases by default (`PROPTEST_CASES` overrides it) and cross-checks the cursor against the oracle only where the oracle visits at most 200,000 candidates, so the default run stays short; every case still checks nth, contains, between and iter_rev_from against forward iteration. The `*_full` versions run the oracle on every case; they are `#[ignore]`d and run in CI's `access-heavy` job with PROPTEST_CASES=128. `iter_rev_jumps_over_failing_days` covers the reverse jump.",
-        tests=["tests/access.rs"],
+        tests=["tests/access.rs", "tests/api_end_state.rs"],
         sources=[NONE],
     ),
     dict(
@@ -590,7 +590,7 @@ ADRS = [
         context="An overriding component moves one instance, or with RANGE=THISANDFUTURE all later ones by the same difference.",
         decision="`Override { recurrence_id, start, this_and_future }`. The RECURRENCE-ID must have DTSTART's value type and match an instance. A plain override replaces that instance; THISANDFUTURE shifts it and all later instances by the same time difference, identified by RECURRENCE-ID (original start), not by their moved start.",
         consequences="Overrides that name no instance are errors.",
-        tests=["tests/overrides.rs"],
+        tests=["tests/overrides.rs", "tests/api_end_state.rs"],
         sources=[Q_RANGE],
     ),
     dict(
@@ -697,7 +697,7 @@ ADRS = [
         context="The CLI and bindings need one textual form for instances.",
         decision="Instances print as RFC 3339 with offset and, for zoned values, the zone in brackets (jiff's format); floating values print as civil date-times; DATE values as dates.",
         consequences="Output is stable across platforms.",
-        tests=["crates/occur-ffi/tests/abi.rs"],
+        tests=["crates/occur-ffi/tests/abi.rs", "crates/occur-cli/src/main.rs"],
         sources=[NONE],
     ),
     dict(
@@ -725,7 +725,7 @@ ADRS = [
         slug="readme-generation-and-repo-checks",
         title="Generated README output, leak scan and link checks",
         context="The README shows command output and verification counts, which go stale or get typed by hand; generated reports once carried absolute paths of the machine that produced them; and links across the README, ADRs and book had no check.",
-        decision="Every command output and every count in README.md sits between `<!-- BEGIN GENERATED: name -->` and `<!-- END GENERATED: name -->` markers and is written by `scripts/gen_readme_examples.py`, which runs the `occur` binary built from the workspace (fixed dates, jiff's bundled tzdb pinned by Cargo.lock) and reads counts from CONFORMANCE.md, docs/verification/ and docs/adr/; `--check` fails when the README differs, in CI and in the conformance run. The Rust example in the README is compiled and run as a doc-test. The banner in docs/assets/ is a single hand-maintained `occur-banner.svg` linked from README.md; `tools/gen_banner.py --check` verifies it when run by hand (it is not a CI step). The AI tools named in the README's AI-assisted development section are generated into its `ai-tools` block from the one constant `AI_TOOLS` in `scripts/gen_readme_examples.py`; the verification counts are generated into `docs/testing.md`. Report generators pipe command output through `scripts/relpaths.py`, which rewrites the repository root, target directory, Cargo and rustup homes, home and temp directories to repo-relative or symbolic forms. `scripts/leak_scan.py` scans every tracked text file for absolute paths, UUIDs, e-mail addresses, private IP addresses, credential patterns, private-key blocks, high-entropy tokens, this machine's hostname and AI tool or model names (a plain-text list in the scanner), prints file:line, the rule and a redacted match (first four characters and length, so a real secret never reaches a log or a report) for each finding and exits 1; its allowlist is spec/ (byte-identical RFC copies), the scanner and its unit test for the process-wording and tool-name rules, for the tool-name rule only, the generated `Tools used:` line in README.md and its book copy and the `AI_TOOLS` line it is generated from, and two entries for upstream text in the vendored shipmonk/rrule corpus (e-mail addresses in its NOTICE files, pinned source URLs in its data files). `scripts/conformance.sh` runs it over every tracked file except the report it is about to rewrite (and that report's book copy), then scans the new report at the end and fails if it has a finding. `scripts/check_links.sh` runs lychee offline over every tracked Markdown file and the built book (relative links, images and anchors) on every push and pull request, and with `--external` on a weekly schedule, excluding the placeholder repository and Pages URLs until they exist.",
+        decision="Every command output and every count in README.md sits between `<!-- BEGIN GENERATED: name -->` and `<!-- END GENERATED: name -->` markers and is written by `scripts/gen_readme_examples.py`, which runs the `occur` binary built from the workspace (fixed dates, jiff's bundled tzdb pinned by Cargo.lock) and reads counts from CONFORMANCE.md, docs/verification/ and docs/adr/; `--check` fails when the README differs, in CI and in the conformance run. The Rust example in the README is compiled and run as a doc-test. The banner in docs/assets/ is a single hand-maintained `occur-banner.svg` linked from README.md; `tools/gen_banner.py --check` verifies it when run by hand (it is not a CI step). The README's AI-assisted development section is one sentence, generated into its `ai-disclosure` block from the one constant `AI_DISCLOSURE` in `scripts/gen_readme_examples.py`, and names no tool; the verification counts are generated into `docs/testing.md`. Report generators pipe command output through `scripts/relpaths.py`, which rewrites the repository root, target directory, Cargo and rustup homes, home and temp directories to repo-relative or symbolic forms. `scripts/leak_scan.py` scans every tracked text file for absolute paths, UUIDs, e-mail addresses, private IP addresses, credential patterns, private-key blocks, high-entropy tokens, this machine's hostname and AI tool or model names (a plain-text list in the scanner), prints file:line, the rule and a redacted match (first four characters and length, so a real secret never reaches a log or a report) for each finding and exits 1; its allowlist is spec/ (byte-identical RFC copies), the scanner and its unit test for the process-wording and tool-name rules, and two entries for upstream text in the vendored shipmonk/rrule corpus (e-mail addresses in its NOTICE files, pinned source URLs in its data files). `scripts/conformance.sh` runs it over every tracked file except the report it is about to rewrite (and that report's book copy), then scans the new report at the end and fails if it has a finding. `scripts/check_links.sh` runs lychee offline over every tracked Markdown file and the built book (relative links, images and anchors) on every push and pull request, and with `--external` on a weekly schedule, excluding the placeholder repository and Pages URLs until they exist.",
         consequences="A README change that is not regenerated, a leaked path or a broken relative link fails CI. The verification block reflects the last recorded conformance run, so it is regenerated after `scripts/conformance.sh`. External link failures are reported by the scheduled job without blocking pull requests.",
         tests=["tests/repo_policy.rs", "scripts/test_leak_scan.py"],
         sources=[NONE],
@@ -888,8 +888,12 @@ ADRS = [
 # Rendered as an "Amendments" section of the ADR and after its decision in
 # docs/DESIGN.md.
 AMENDMENTS = {
+    23: [
+        "End state (unreleased, version to be chosen by the maintainer): Build step 2 (clarification, behaviour unchanged): the YEARLY period is the calendar year. A day of that year is selected when its week number, counted in the week-numbering year the day belongs to, is listed; negative values count from the end of that week-numbering year. So in FREQ=YEARLY;BYWEEKNO=1 the last days of December that belong to week 1 of the next year are instances of the December year's period, not of the next year's, which matters with INTERVAL > 1 and with BYSETPOS (python-dateutil reads it the same way). The independent oracle first took the whole week-numbering year as the period and disagreed on `DTSTART;TZID=America/Havana:20071026T230800` with `FREQ=YEARLY;BYWEEKNO=1,52;INTERVAL=25;COUNT=10;BYMONTH=1,3,10,12`; the library's reading was kept and is open to the maintainer's review.",
+    ],
     9: [
         "0.1.1: The shipmonk/rrule corpus (round 6, docs/incompatibilities.md) has 221 cases whose source drops a DTSTART that does not match the rule and does not count it for COUNT (python-dateutil, ical.js, libical, Ical.Net, pycalendar, rust-rrule). Each matches Occur once that policy is emulated. The decision stands: RFC 5545 §3.8.5.3 leaves such sets undefined, and Occur keeps DTSTART as instance 0. Documented only; no option is added in 0.1.x.",
+        "End state (unreleased, version to be chosen by the maintainer): Build step 2 (written down, behaviour unchanged): a candidate whose instant is earlier than DTSTART's is dropped, and COUNT takes the first members by instant (by civil time for floating and DATE values), the same comparisons ADR-0012 and ADR-0013 use for UNTIL, RDATE and EXDATE. They differ from civil-time comparisons only for a time in a DST gap, which resolves to a later instant than its civil order suggests (for example `DTSTART;TZID=Pacific/Chatham:20240929T035723` with `FREQ=HOURLY;INTERVAL=45;BYMINUTE=0,30`: the gap times 03:00:23 and 03:30:23 resolve to 04:00:23 and 04:30:23 +13:45, after DTSTART, and are instances). The independent oracle first compared in civil time and disagreed; this reading was kept.",
     ],
     21: [
         "0.1.1: Corrected. The decision named a `rust-toolchain.toml` pin that is not in the repository; CI has always used current stable.",
@@ -899,12 +903,15 @@ AMENDMENTS = {
     ],
     29: [
         "0.1.1: One exception, found by the shipmonk/rrule corpus (lib-recur's invalid rules): the RRULE parser skips empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or trailing `;`), which RFC 5545's `recur` grammar does not allow. It stays accepted in 0.1.x so input that parses today keeps parsing, and is pinned by `empty_rule_parts_are_skipped` in tests/edge_cases.rs. 0.2.0 rejects empty rule parts.",
+        "End state (unreleased, version to be chosen by the maintainer): The parser and codec leaks are closed in one pass, reversing the 0.1.1 exception: `Rule::parse` and `RecurParts::from_ical` share one splitter that rejects an empty rule part (`;;`, a leading or trailing `;`, or an empty value) and strips a leading `RRULE:` in any letter case; RDATE and EXDATE lists reject empty values (`a,,b`, a trailing comma, an empty value); RRULE lines in `RecurrenceSet::parse_with` are split by the content-line parser, so a ':' inside a quoted parameter value is not the value separator; a VTIMEZONE with an empty or repeated TZID is rejected; an observance RDATE or EXDATE accepts only `VALUE=DATE-TIME` and `X-` parameters (TZID, `VALUE=DATE`, `VALUE=PERIOD` and other parameters are rejected instead of ignored); BYDAY is kept in one canonical order (weekday, then a plain weekday before its ordinals, then ordinals ascending), so `Rule` equality and `Display` do not depend on the order written; a BYSETPOS value out of range is reported as BYSETPOS (it said BYYEARDAY). `Rule` equality and hashing are canonical, with RSCALE compared case-insensitively (RFC 7529 §4). `empty_rule_parts_are_skipped` became `empty_rule_parts_are_rejected` (tests/edge_cases.rs); the other leaks are pinned in tests/strict_parsing.rs. Three frozen shipmonk/rrule corpus outcomes changed, all from accepted to rejected: lib-recur's invalid rules 005, 006 and 012, now passes. Unknown properties are still rejected by default; skipping them is the opt-in `UnknownProperties::Ignore` (ADR-0001, amended).",
     ],
     34: [
         "0.1.1: The CI `kani` job no longer has `continue-on-error`, and `scripts/kani_run.sh` exits 1 on a failed or missing proof (it used to pipe `cargo kani` into `grep`, losing its exit code).",
+        'End state (unreleased, version to be chosen by the maintainer): Build step 2: four more harnesses, each asserting exact equalities rather than bounds: the civil day round trip with the successor day and the 400-year cycle (146,097 days) over the supported range, the civil seconds round trip, the minimality of `time_of_day_cycle_of_residue`, and the WEEKLY closed-form index arithmetic (`weekly_day_after_first_week`, `weekly_instances_before_week`, now used by `access.rs`) with its inverse count. Each harness calls a check function that a unit test also runs over sampled or exhaustive inputs, so the bodies compile and run on stable. `scripts/kani_run.sh` counts every `#[kani::proof]` under `src/`. The arithmetic BYSETPOS harness waits for that code (build step 3).',
     ],
     42: [
         "0.1.1: The CI `fuzz-smoke` job no longer has `continue-on-error`, and `scripts/fuzz_run.sh` exits 1 when any target crashes, times out or runs out of memory (it used to record each exit code and exit 0).",
+        'End state (unreleased, version to be chosen by the maintainer): Build step 2: the `expand` target no longer skips the comparison when the internal oracle returns an error; that is a failure unless the cursor returns the same error kind. New targets `cursor_parity`, `compat` (a placeholder over the existing parse options until the Compat policy exists) and `cartesian_dos` (huge BYxxx products within the step budget, run without a sanitizer); their checks are shared with tests/fuzz_regressions.rs. The scripts set `pipefail` where the shell supports it. The full YEARLY cartesian product does not yet meet the cartesian_dos bound; its replay is ignored until build step 3.',
     ],
     48: [
         "0.1.1: Corrected. The decision named a pinned stable Rust 1.100.1; there is no `rust-toolchain.toml`, and 1.100.1 is the version the recorded runs used.",
@@ -913,8 +920,282 @@ AMENDMENTS = {
         "0.1.1: The README has no Known issues section (it was removed before 0.1.0). The narrowing of Python indexes on 32-bit hosts is a limit of the Python binding, which is experimental, unpublished and not supported yet.",
     ],
     50: [
-        "0.1.1: The leak scan's tool names are a plain-text list (they were ROT13-encoded, which was not disclosed), and the allowlist grew from one entry to ten, each by path and rule: the scanner and its test, the README's generated tools line and its source, and two entries for upstream text in the vendored shipmonk/rrule corpus (NOTICE addresses and pinned source URLs). `tools/gen_banner.py --check` is not a CI step (it was removed before 0.1.0); this ADR said it was. The README's AI disclosure names the tools used, from the one constant `AI_TOOLS`, and the verification block moved to docs/testing.md.",
+        "0.1.1: The leak scan's tool names are a plain-text list (they were ROT13-encoded, which was not disclosed), and the allowlist grew from one entry to seven, each by path and rule: the scanner and its test, and two entries for upstream text in the vendored shipmonk/rrule corpus (NOTICE addresses and pinned source URLs). `tools/gen_banner.py --check` is not a CI step (it was removed before 0.1.0); this ADR said it was. The README's AI disclosure is one sentence from the constant `AI_DISCLOSURE` and names no tool, and the verification block moved to docs/testing.md.",
+    ],
+    1: [
+        "End state (unreleased, version to be chosen by the maintainer): Three boundary helpers are added and the scope is unchanged (no VEVENT or VCALENDAR parsing): `RecurrenceSet::from_parts` builds a set from values a caller's own iCalendar parser already holds, running the same checks as parsing; `Options::with_unknown_properties(UnknownProperties::Ignore)` (default `Reject`) skips content lines other than DTSTART, RRULE, RDATE, EXDATE and VTIMEZONE so a whole component's lines can be passed (EXRULE is still rejected, and so is an unknown property inside a VTIMEZONE); `RecurrenceSet::to_ics_lines` writes DTSTART, RRULE, RDATE and EXDATE lines back, without overrides or VTIMEZONE blocks. `Rule::to_text` describes a rule in English only; its wording is not an interface.",
+    ],
+    11: [
+        'End state (unreleased, version to be chosen by the maintainer): The oracle is verification scaffolding, not API: `Strategy` is reached as `occur::__internal::Strategy` (it is no longer re-exported at the crate root), and `RecurrenceSet::expand`, `complete_below` and `nth_is_closed_form` are `#[doc(hidden)]`. The `kernels` and `steps` modules, `value::ContentLine` and `tz::{key_floor, key_ceiling, civil_floor, civil_ceiling}` are `#[doc(hidden)]` too and are also re-exported under `occur::__internal`, which the tests, fuzz targets, benchmarks and CLI use. Nothing behind `__internal` is covered by semver.',
+        'End state (unreleased, version to be chosen by the maintainer): Build step 2: an independent oracle, `tests/independent_oracle/`, shares no code with the library (own parser, calendar arithmetic and expand/limit logic; jiff only for zone lookups and the local-to-instant step) and is compared with the cursor and every access call on the RFC 5545 examples, the Gregorian RFC 7529 example and 3,000 fixed-seed random zoned, UTC, floating and DATE sets with DST transitions, RDATE, EXDATE, UNTIL, BYSETPOS and overrides. The cursor and the internal oracle described here still share the parser and the calendar arithmetic; the independent oracle is what does not. RSCALE, SKIP, VTIMEZONE, GapPolicy::Skip and multiple RRULEs are outside it (docs/testing.md).',
+    ],
+    36: [
+        "End state (unreleased, version to be chosen by the maintainer): `iter_rev` and `iter_rev_from` return the concrete `RevIter` (they returned `Box<dyn Iterator>`). `Iter`, `Instances`, `SetIter`, `RevIter` and the new `InstancesRev` are `Send + Sync + Debug + FusedIterator`, checked by a compile-time test; the internal rule streams are `Send + Sync + Debug`, and the cursor's month cache moved from `RefCell` to plain fields behind `&mut self` so that the iterators are `Sync`. `between_instances`, `nth_instance`, `instances_rev` and `instances_rev_from` are the access calls with each instance's RECURRENCE-ID, under the same step budget (ADR-0063). `Error::kind()` returns a `#[non_exhaustive]` `ErrorKind`.",
+        "End state (unreleased, version to be chosen by the maintainer): `Stamp`, `value::Kind`, `Occurrence`, `Nth`, `Instance`, `Override` and `Range` implement `Eq` and `Hash`. jiff stays in the public enums (it is not wrapped or put behind a feature). `Occurrence` derives both from jiff's `ZonedDateTime`, which compares and hashes by instant, so two zoned occurrences at the same instant are equal whatever their zones. jiff's `TimeZone` has `Eq` but not `Hash`, and its equality resolves IANA aliases (`US/Eastern` equals `America/New_York`), so the `Hash` of `Stamp` and `Kind` leaves the zone out: equal values hash equally, and values that differ only in their zone collide.",
+        "End state (unreleased, version to be chosen by the maintainer): Build step 2 (fix): the DAILY and WEEKLY closed forms assumed one instant per civil day, which a zone that skips a whole calendar day breaks (a gap of 24 hours or more: Pacific/Apia and Pacific/Fakaofo on 2011-12-30, or a VTIMEZONE defining one), because the shifted instance of the skipped day lands on the next day's. `nth` and the COUNT-aware start of `between` now check the zone's transitions between DTSTART and the answer and use iteration when such a gap lies there. Found by the independent oracle; pinned by `whole_day_gap_closed_forms_match_iteration` in tests/dst.rs.",
+    ],
+    37: [
+        'End state (unreleased, version to be chosen by the maintainer): `Override` and `Instance` are `#[non_exhaustive]` with private fields (held from 0.1.1) and getters (`recurrence_id()`, `start()`, `range()`; `start()`, `recurrence_id()`, `is_moved()`, `into_parts()`). `Override::cancelled(recurrence_id)` removes one instance, as an overriding component with STATUS:CANCELLED does; like a moved instance, its RECURRENCE-ID must identify an instance of the set, so `Override::start()` returns `Option<&Stamp>`. `Observance`, `VTimeZone` and `tz::Resolved` are `#[non_exhaustive]` too; `Observance` and `VTimeZone` have private fields and getters.',
+    ],
+    47: [
+        'End state (unreleased, version to be chosen by the maintainer): The CLI adds `--json` (one JSON object per instance: `start` and `recurrence_id` as the text output prints them, `value_type`, `tzid`, `utc_offset_seconds`, and `key`, which is `Occurrence::key`), `--text` (each RRULE in English), `--ignore-unknown`, and a stderr notice when `--limit` cuts a finite set short (every RRULE with COUNT or UNTIL, or a `--between` window, or `--rev`); an unbounded set cut at the limit gets no notice.',
+    ],
+    2: [
+        "End state (unreleased, version to be chosen by the maintainer): The bundled tzdb is the Cargo feature `bundled-tzdb` (jiff's `tzdb-bundle-always` plus the optional `jiff-tzdb` dependency for `tzdb_version()`). It is in the default features and `std` implies it, so every std build keeps this decision unchanged; only a no_std build with `default-features = false` can leave it out (about 200 KB smaller). Without it `TimeZoneDatabase::bundled()` is empty, an IANA TZID resolves only through a database passed with `Options::with_tzdb` and is otherwise an unknown TZID, `tzdb_version()` does not exist, and UTC, floating and VTIMEZONE zones work unchanged. The host's zoneinfo is still never read.",
+        "End state (unreleased, version to be chosen by the maintainer): jiff stays the zone engine; the optional `chrono` and `time` features only convert at the edge, mirroring the jiff conversions: `civil::Date` and `civil::DateTime` to and from `NaiveDate` / `NaiveDateTime` and `time::Date` / `PrimitiveDateTime` (into Occur infallible with sub-seconds dropped; out of Occur `TryFrom`, failing for a year the other crate cannot hold), `Stamp` from `DateTime<Utc>` / `OffsetDateTime` (a UTC value) and from the naive types (floating, DATE), `TryFrom<&Stamp>` to `DateTime<Utc>` / `OffsetDateTime` (the instant; a zoned value resolved per §3.3.5), and `TryFrom<&Occurrence>` to `DateTime<FixedOffset>` / `OffsetDateTime` with its offset and to the naive local types. Neither crate has IANA zones without another dependency, so no conversion produces a named zone. Both are used with default features off and build for no_std.",
+    ],
+    40: [
+        "End state (unreleased, version to be chosen by the maintainer): occur-icu is `#![no_std]` and needs only `alloc` (`alloc::sync::Arc`, `core::ops::RangeInclusive`); it depends on occur with default features off and the `alloc` feature, and its opt-in `std` feature only turns on `occur/std` (it has no std-only code). ICU4X's `compiled_data` is no_std already. CI builds `occur` (with and without `bundled-tzdb`) and `occur-icu` for thumbv7em-none-eabihf. Fuzzing, the CLI and the bindings still use std.",
+    ],
+    39: [
+        "End state (unreleased, version to be chosen by the maintainer): The optional `serde` feature adds `Serialize` and `Deserialize` for `Rule`, `Freq`, `Weekday`, `ByDay`, `MonthId`, `civil::Date`, `civil::DateTime` and `value::Stamp`, each as one string in the form Occur already prints and parses (a `Rule` is its canonical RRULE value, a `Stamp` its DTSTART value with parameters, such as `TZID=America/New_York:19970902T090000`). This is not the jCal form, which stays in `codec::jcal`. Deserializing runs the parser's checks. A zoned `Stamp` serializes only when its zone is the bundled IANA zone of that name, since deserializing looks the TZID up in the bundled tzdb; a VTIMEZONE zone, a zone from `Options::with_tzdb`, and a year outside 0000..=9999 are refused. Hand-written impls, so serde_derive is not a dependency.",
+    ],
+}
+# Amendment A-PD (progressive disclosure, 2026-12-03). ADRs stay frozen at
+# 0063; the change is recorded as amendments.
+_APD = "End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure)"
+APD_AMENDMENTS = {
+    36: [
+        "%s: the access API is presented in three layers. Layer 1 at the crate root is `occur::parse(rule, dtstart)` (a lazy iterator) and `occur::next(rule, dtstart, n)` (the first n), with DTSTART required through the sealed `occur::IntoDtstart` trait (`&str`, `String`, `Stamp`, `civil::Date`, `civil::DateTime`); both are `RecurrenceSet::from_parts` with default options, so they run the same checks and give the same instances. Layer 2 is the named modules `sets`, `query`, `builder`, `options`, `diagnostics`, `tz` and `civil`; Layer 3 is `occur::spec`. The 0.1 root re-exports and the public modules `value`, `rule`, `range`, `calendar`, `codec` and `vtimezone` are removed so each public item has one path; docs/API_LAYERS.md lists every item with its layer and its 0.1 path, and `every_public_item_is_in_the_layer_table` (tests/repo_policy.rs) checks it by a source scan, because rustdoc JSON is nightly-only. The complexity claims are unchanged." % _APD,
+    ],
+    44: [
+        "%s: the book is ordered Common tasks (docs/common-tasks.md), Guide (docs/guide.md), then a Reference section (docs/reference/README.md) holding the API layer table, the conformance report, how this is tested, DESIGN.md, incompatibilities, benchmarks, the benchmark report, SECURITY.md and the third-party licenses; the ADRs follow. The README is a front door of at most 15 lines before its first link (one sentence, the install line, one Layer 1 example), checked by `readme_front_door_is_short` (tests/repo_policy.rs). Content moved out of the README by depth, none deleted: the access examples, the CLI and `.ics` recipes to Common tasks; DST, folds, RSCALE and the limits to the Guide; the rust-rrule comparison to docs/reference/benchmarks.md, its numbers unchanged, with TODO lines for the Mac strict-compare table and the x86 sentence. The Rust blocks of the README, Common tasks and the Guide run as doc-tests (src/lib.rs)." % _APD,
+    ],
+    47: [
+        "%s: the CLI's common form is `occur next \"<RRULE>\" --start <DTSTART> [--count N]`, the same instances and output as `--dtstart`, `--rrule` and `--limit N`, with a default count of 10 and no note when the count cuts a finite set short. The start is required. `--help` shows only the common options; the full list moved to `--help-all`. Every earlier invocation keeps working. Error messages on standard error are the library's one-line `Display` (ADR-0029, amended)." % _APD,
+    ],
+    29: [
+        "%s: an `Error` prints one plain line: `Display` drops the parenthesised RFC, section and ADR references from the message. `Error::details()` returns the kind, the full technical message, the property, the 1-based rule part position (every error raised while reading one RRULE part records it) and the RFC section (the one the message names, else RFC 5545 §3.3.10 for every RRULE error). The variants hold an `occur::diagnostics::Message`, which dereferences to the full text, instead of a `String`. The empty-part error now reads `invalid RRULE: empty part (two semicolons in a row?)`, or says that the rule starts or ends with a semicolon. Which inputs are rejected is unchanged." % _APD,
+    ],
+    50: [
+        "%s: the generated blocks moved with their sections: `dst-gap`, `fold` and `rscale` to docs/guide.md and `quick-cli` to docs/common-tasks.md; the README gains `next-cli` (`occur next`). scripts/gen_readme_examples.py fills all four files and `--check` covers all four. The `ai-disclosure` block and its one constant are unchanged." % _APD,
+    ],
+    53: [
+        "%s: the function is `occur::tz::tzdb_version()`; the 0.1 paths `occur::tzdb_version` and `occur::range::tzdb_version` are gone (docs/API_LAYERS.md)." % _APD,
     ],
 }
 for _a in ADRS:
-    _a["amendments"] = AMENDMENTS.get(_a["num"], [])
+    _a["amendments"] = AMENDMENTS.get(_a["num"], []) + APD_AMENDMENTS.get(_a["num"], [])
+
+# Build step 3 of the end state (2026-12-03). ADRs stay frozen at 0063.
+_S3 = "End state (unreleased, version to be chosen by the maintainer): Build step 3"
+_BENCH = "End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST"
+STEP3_AMENDMENTS = {
+    27: [
+        "%s: a day-based period is no longer built, sorted and indexed as a whole. Its candidate days are sorted and unique and so are BYHOUR, BYMINUTE and BYSECOND (`Rule::check`), so the day x time product is already in ascending order without duplicates: candidate `i` is day `i / T` and time `i %% T` (`T` times per day, `kernels::product_split`), and BYSETPOS value `p` selects rank `p - 1` or `n + p` (`kernels::set_pos_index`) before any date-time is built. The result is the same set as before, checked period by period against the old construction (`day_candidates_equal_the_materialized_reference`, src/cursor.rs), by the independent oracle and by Kani (`arithmetic_set_pos_is_exact`). Sub-daily periods, at most one BYMINUTE x BYSECOND product, still list their candidates." % _S3,
+    ],
+    36: [
+        "%s: a third uniform shape, U3: FREQ=DAILY with an ordinal-free BYDAY and no other BYxxx part or time list beyond DTSTART's, under the zone conditions of plain DAILY (Shift, no skipped calendar day). DTSTART is instance 0; period k hits when day d0 + k x INTERVAL has a listed weekday, which repeats every 7 periods (every period when INTERVAL is a multiple of 7), so `nth` and the count of instances before a period (for the COUNT-aware start of `between`) are cycle arithmetic (`kernels::daily_byday_day`, `daily_byday_hits_through`). A rule whose periods never hit keeps forward iteration, which reports its end. The WEEKLY closed form's first week is a bitmask instead of a `Vec`. The forward and reverse cursors visit a period of more than 512 candidates 512 at a time, with a key floor (forward) or ceiling (reverse) taken at the next candidate not yet visited, and skip by binary search the candidates whose key cannot reach DTSTART's and, for `between` without COUNT and the reverse cursor, those outside the window. The 400-year super-cycle tier, the further closed forms (constant-count MONTHLY, fixed YEARLY, EXDATE/RDATE rank adjustment) and the explicit tier-3 walk are not built yet." % _S3,
+    ],
+    34: [
+        "%s: two more harnesses with exact equalities: `arithmetic_set_pos_is_exact` (the mixed-radix decomposition of a candidate index recomposes to the index, stays in range and is strictly increasing, and the BYSETPOS index selects the p-th candidate from the start or the end, or nothing exactly when |p| exceeds the count; bounded by the largest lists a rule can have) and `daily_byday_closed_form_is_exact` (instance j is a whole number of periods after DTSTART on a listed weekday, with exactly j instances before it). Their bodies run as unit tests." % _S3,
+    ],
+    42: [
+        "%s: the `cartesian_dos` replay of the full YEARLY product with BYSETPOS runs again (it is no longer `#[ignore]`d) and passes; seeds for the full product without BYSETPOS, with COUNT, and a MONTHLY full product were added." % _S3,
+    ],
+    63: [
+        "%s: a step is one period visited, or one step per candidate when a cursor period materializes more than one, so a period of millions of candidates cannot outrun the budget (SECURITY.md). Rules with at most one candidate per period cost what they did. The timings quoted in this ADR were measured on the Linux aarch64 VM that the maintainer retired on 2026-12-03; they are a record of the bugs and the decision, not performance claims." % _S3,
+    ],
+    19: [
+        "%s: no timing is published until the maintainer's Mac strict run exists. The Linux aarch64 VM run (ARM Neoverse-V2) is dropped from the docs and its raw output deleted; docs/BENCHMARKS.md and the Reference benchmark page say \"pending: Mac strict run\" and how the numbers will be produced; no table carries an Apple Silicon label and no x86 sentence is published until then. The harnesses are unchanged." % _BENCH,
+    ],
+    43: [
+        "%s: docs/CONFORMANCE.md no longer embeds the retired benchmark run (`scripts/conformance.sh` dropped `bench-rrule` from its list of recorded files, and docs/verification/bench-rrule.txt is deleted). docs/BENCHMARKS.md holds a pending notice until `scripts/bench_report.sh` is run on the Mac." % _BENCH,
+    ],
+    55: [
+        "%s: the 0.07 s figure above was measured on the Linux aarch64 VM the maintainer retired; it records the fix, it is not a performance claim. The test bound is the count of calendar operations." % _BENCH,
+    ],
+    44: [
+        "%s: the Reference benchmark page carries no numbers and no TODO table; it says \"pending: Mac strict run\" and how the numbers will be produced." % _BENCH,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP3_AMENDMENTS.get(_a["num"], [])
+
+_S3B = "End state (unreleased, version to be chosen by the maintainer): Build step 3b"
+STEP3B_AMENDMENTS = {
+    10: [
+        "%s: the sub-daily emptiness analysis is charged to the call's step budget, one step per time of day and per day it examines, and stops when the budget is spent (the metered call then returns `StepBudgetExceeded`). It now visits only the reachable times of day (those congruent to DTSTART's unit modulo the gcd it computes), which it used to visit and discard; the verdicts are unchanged (`empty_verdicts_match_the_oracle`, tests/slow_rules.rs)." % _S3B,
+    ],
+    35: [
+        "%s: `VTimeZone::onsets` and `VTimeZone::compile` walk the observance rules under one step budget for the whole VTIMEZONE: `Options::step_budget` when the block is read by `RecurrenceSet::parse_with`, the default budget otherwise. A VTIMEZONE that needs more returns `StepBudgetExceeded` instead of compiling (tests/analysis_budget.rs)." % _S3B,
+    ],
+    36: [
+        "%s: a fourth uniform shape, U4: FREQ=MONTHLY whose BYMONTHDAY values (or DTSTART's day) all lie in 1..=28, with no other BYxxx part or time list beyond DTSTART's, under the zone conditions of plain DAILY. Every month has those days, so the first period yields DTSTART and the listed days after its day, and every later period exactly |BYMONTHDAY| instances in day order; `nth` and the count of instances before a period are that arithmetic. Added `between_limited`, `between_keys_limited` and `between_instances_limited`, which return the first `limit` instances of the matching `between` call and stop the walk there." % _S3B,
+    ],
+    47: [
+        "%s: `--between` collects at most `--limit` + 1 instances (default 20) instead of the whole window; `--limit 0` still collects it all." % _S3B,
+    ],
+    63: [
+        "%s: the two analyses that ran outside the step budget, the sub-daily emptiness analysis and the VTIMEZONE onset walk, are metered (see ADR-0010 and ADR-0035). `occur::options::DEFAULT_COLLECTION_LIMIT` (100,000) is the documented default list size for the language bindings when the caller gives no limit; the library's own calls do not apply it." % _S3B,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP3B_AMENDMENTS.get(_a["num"], [])
+
+_S3C = "End state (unreleased, version to be chosen by the maintainer): Build step 3c"
+STEP3C_AMENDMENTS = {
+    11: [
+        "%s: a set with one RRULE and no RDATE, EXDATE or override is iterated by its cursor directly, with no merge; the merge path is unchanged for every other set. Both are compared with the independent oracle and with each other by the cursor parity checks." % _S3C,
+    ],
+    36: [
+        "%s: four Tier 1 period forms for FREQ=MONTHLY (BYDAY and/or BYMONTHDAY, with or without BYSETPOS) and FREQ=YEARLY (without BYYEARDAY, BYWEEKNO and BYSETPOS, or with BYYEARDAY), taken when every period holds the same number of candidates. That is proved by running the engine's own period builder on one month of each of the 28 month shapes or one year of each of the 14 year shapes (a period's candidates depend only on its shape when there is no BYMONTH for MONTHLY and no BYWEEKNO); `nth` then builds only the period that holds the answer and checks its size. A rank adjustment answers `nth` for one such RRULE plus at most 64 RDATE, EXDATE and THISINSTANCE values by binary search over the rule's closed form, and walks when an added value equals a member. Tier 2: one Gregorian RRULE of DAILY or coarser without a closed form or UNTIL counts one 400-year cycle of periods (the calendar and weekdays repeat every 146,097 days, so `L` periods spanning whole cycles repeat shifted by `D` days) and jumps whole cycles, charged to the step budget like the walk and never visiting more than two cycles of periods. Tier 3 is the step-budgeted walk. The new forms answer an index at or past COUNT with the end reason, as U1 to U4 do. Raw access for bindings: `iter_parts`, `iter_keys`, `between_parts` and `between_keys_fast` return `occur::spec::raw` values (key, local time, offset). Verified by tests/closed_forms_corpus.rs (brute force on the vendored shipmonk corpus and the RFC examples) and the independent oracle." % _S3C,
+    ],
+    37: [
+        "%s: `between` with a THISANDFUTURE override starts the base walk at the window's start minus the largest shift plus 52 hours (more than any two UTC offsets differ) instead of at DTSTART. A base instance before that cannot start inside the window after its shift; which shift governs an instance, and the THISINSTANCE overrides, depend only on keys and the override list; with COUNT the rule starts later only when the instances before are known in closed form (ADR-0063, B6)." % _S3C,
+    ],
+    40: [
+        "%s: steady-state iteration allocates nothing: plans are built once per set, the forward cursor keeps found instances in a fixed ring (a map only near a DST transition where more than 64 wait), day periods are bitmasks and the BYSETPOS buffer is reserved once per cursor. tests/alloc_free.rs asserts it with a counting global allocator." % _S3C,
+    ],
+    63: [
+        "%s: a metered call takes its step counter from a cell the set keeps instead of allocating one (a fresh one only when another call holds it). The Tier 2 cycle count of `nth` charges each period it builds as the walk does (one step, or one per candidate; the period holding the answer only up to the answer), so it never charges more than the walk to the same instance; when a whole cycle holds no candidate it returns to the walk, which pays its own proof of exhaustion again. `between` with a THISANDFUTURE override walks from the window's start minus the largest shift plus 52 hours, metered as before." % _S3C,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP3C_AMENDMENTS.get(_a["num"], [])
+
+# End state, build step 4: compatibility policies and RFC 8984. Frozen at
+# 0063; the policies are recorded as amendments. ADR-0023 is unchanged
+# (a WeekPolicy would touch its open owner decision and is not implemented).
+_S4 = "End state (unreleased, version to be chosen by the maintainer): Build step 4"
+STEP4_AMENDMENTS = {
+    5: [
+        "%s: the gap policy is a field of `Compat` (`Compat::with_gap`); `Options::with_gap` sets that field only, so it composes with `Options::with_compat` in either order. Every preset keeps `GapPolicy::Shift`. Emitting the instant of a nonexistent hourly time twice, as python-dateutil and rust-rrule do (`GapEmission::DuplicatePreGap` in the end-state specification), is not implemented: two instances with one key would break the one-member-per-key invariant that `nth`, `between`, `contains`, EXDATE and overrides rely on (docs/compat.md)." % _S4,
+    ],
+    9: [
+        "%s: opt-in `DtstartPolicy::OnlyIfMatching` (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`): DTSTART is an instance only when the rule produces it, and COUNT counts only produced instances. A set with no RRULE keeps DTSTART (§3.8.5.3: the set is DTSTART and the RDATEs). An EXRULE under `ExrulePolicy::Exclude` always works this way (RFC 8984 §4.3.4). Under this policy `nth`, `contains` and `between` take the step-budgeted walk, not the closed forms (ADR-0036). `Always` stays the default." % _S4,
+    ],
+    12: [
+        "%s: opt-in `UntilPolicy::LocalInStartZone` (preset `rfc8984`; RFC 8984 §4.3.3 `until` is a LocalDateTime in the event's time zone): a floating UNTIL with a TZID DTSTART is that local time in DTSTART's zone, resolved in a gap to the later instant as DTSTART is; with a UTC DTSTART it is UTC; with a DATE DTSTART it bounds each date's midnight. Opt-in `UntilPolicy::Lenient` (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`) also accepts a UTC UNTIL with a floating DTSTART (compared as local time), a DATE UNTIL with a DATE-TIME DTSTART (midnight at the start of that day, in DTSTART's zone when it has one) and a UTC UNTIL with a DATE DTSTART. `Strict` stays the default." % _S4,
+    ],
+    24: [
+        "%s: opt-in `spec::InferencePolicy::Rfc8984` (presets `libical`, `shipmonk`, `rfc8984`) applies RFC 8984 §4.3.3.1 rule 3 for FREQ=YEARLY without BYYEARDAY: DTSTART's month for BYMONTHDAY (or no BYDAY) without BYMONTH or BYWEEKNO, and DTSTART's weekday for BYWEEKNO without BYDAY or BYMONTHDAY. Time parts and the WEEKLY and MONTHLY parts are as above. `Rfc5545` stays the default." % _S4,
+    ],
+    25: [
+        "%s: opt-in `LeapSecondPolicy::NoSecond60` (presets `shipmonk`, `rfc8984`): BYSECOND=60 matches no second, as shipmonk's JSCalendar reference expander finds none; a rule whose only BYSECOND is 60 then has no instance but DTSTART. The parsed rule keeps and prints 60. Second 60 in DTSTART, RDATE, EXDATE and UNTIL values is read as 59 under every policy. `ReadAs59` stays the default." % _S4,
+    ],
+    29: [
+        "%s: three opt-in relaxations, each a `Compat` field: `EmptyPartsPolicy::Ignore` skips empty rule parts (an empty value is still an error; preset `libical`, for the trailing `;` of shipmonk case libical-043); `ExrulePolicy::Exclude` parses EXRULE and subtracts its instances (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`, `rfc8984`); `rscale_skip_without_rscale` reads SKIP without RSCALE as `RSCALE=GREGORIAN` (RFC 8984: rscale defaults to gregorian; presets `shipmonk`, `rfc8984`). `Rule::parse_with` parses a rule under the options' policies. The MUST NOT rule-part combinations stay errors under every preset: a lenient `MustNotPolicy` needs a meaning for every N/A cell of the expand/limit table and is not implemented (docs/compat.md)." % _S4,
+    ],
+    36: [
+        "%s: the closed forms and counted seeks of `nth`, `contains` and `between` are derived for `DtstartPolicy::Always`; under `OnlyIfMatching`, and for a set with an EXRULE, these calls take the step-budgeted walk. The other policies change the rule's plan, which the closed forms read as before. The `compat` fuzz target and its replay compare `nth` and `between` with iteration under every preset and single policy." % _S4,
+    ],
+    38: [
+        "%s: the RRULE policy is a field of `Compat`; `Options::with_multiple_rrules` sets that field only. Presets `libical`, `dateutil`, `rust_rrule`, `rrule_js` and `rfc8984` (RFC 8984 `recurrenceRules` is an array) take `MultipleRrules::Union`; `Reject` stays the default." % _S4,
+    ],
+    39: [
+        "%s: `occur::spec::codec::jscal` (Layer 3) converts one RFC 8984 §4.3.3 RecurrenceRule object to and from an RRULE value, checked by the strict parser both ways; it reads no JSCalendar Event, Task or Group. `until` is a LocalDateTime, so `to_jscal` rejects a UTC UNTIL and writes a DATE UNTIL as midnight; a `skip` without `rscale` becomes `RSCALE=GREGORIAN`; members whose name contains ':' are ignored, other unknown members are errors. CLI: `--to-jscal` and `--from-jscal`." % _S4,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP4_AMENDMENTS.get(_a["num"], [])
+
+# End state, build step 5a: owner decisions of 2026-12-03 19:49 IST. Frozen
+# at 0063; the decisions are recorded as amendments.
+_S5 = "End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 19:49 IST"
+STEP5_AMENDMENTS = {
+    23: [
+        "%s: decided. The reading recorded in build step 2 is kept and is no longer open: the YEARLY period is the calendar year, and the late-December days of the next year's ISO week 1 belong to the December year's period (RFC 5545 §3.3.10 speaks of \"weeks of the year\"; python-dateutil reads it the same way). This is the default under every preset except `libical`, which counts INTERVAL in week-numbering years as an opt-in (see the next amendment)." % _S5,
+        "%s: opt-in `WeekPolicy::WeekNumberingYear` (preset `libical`; `Compat::with_week`): for FREQ=YEARLY with BYWEEKNO the period is the whole week-numbering year (from week 1's WKST day to the day before the next year's week 1), counted with INTERVAL from the week-numbering year holding DTSTART, as libical and Ical.Net do; BYSETPOS selects within it, and BYMONTH, BYMONTHDAY and BYYEARDAY limit each day by its own calendar date. It passes the six shipmonk corpus cases that need it (ical.net-002, -003, -005, libical-149, -150, -152) and fails libical-140 and -141 (libical issue 1223), where libical starts from DTSTART's calendar year instead. Checked by tests/week_policy.rs against a brute force, the crate's oracle strategy and every access path. `CalendarYear` stays the default." % _S5,
+    ],
+    39: [
+        "%s: `to_jscal` writes a UTC UNTIL as the local time of that instant in DTSTART's zone when it is given the DTSTART line (or through `to_jscal_json_for`), since RFC 8984 §4.3.3 reads `until` in the event's timeZone; a UTC DTSTART keeps the digits (`Etc/UTC`). A UTC UNTIL is rejected only when there is no time zone: a floating or DATE DTSTART, or no DTSTART. An UNTIL in the second pass of a repeated hour has the local time both passes share and reads back as the first pass (RFC 5545 §3.3.5)." % _S5,
+    ],
+    36: [
+        "%s: for a YEARLY rule with BYWEEKNO under `WeekPolicy::WeekNumberingYear`, `nth`, `contains` and `between` take the step-budgeted walk: the period forms and the 400-year cycle are derived for calendar-year periods." % _S5,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP5_AMENDMENTS.get(_a["num"], [])
+
+_S6 = "End state (unreleased, version to be chosen by the maintainer): Build step 5"
+STEP6_AMENDMENTS = {
+    34: [
+        "%s: the return-to-start and minimality property that did not finish within 18 minutes is now proved: `time_of_day_cycle_is_minimal` (unwind 8, unchanged) verified in 119.45 s with Kani 0.68.0 and CBMC 6.11.0 on an aarch64 Linux build host, each harness run alone under a 900 s limit. The exhaustive unit test `time_of_day_cycle_is_minimal_for_every_residue` stays as a second check. In the same run 6 of the 11 harnesses verified and 5 (`civil_day_round_trip_and_cycle`, `civil_seconds_round_trip`, `weekly_closed_form_is_exact`, `daily_byday_closed_form_is_exact`, `arithmetic_set_pos_is_exact`) reached no verdict within 900 s: no counterexample, and not verified. Their unwind values were not changed. `scripts/kani_run.sh` requires every harness to verify, so it fails on this tree until they finish; the gate is kept as it is. The record is `docs/verification/kani-run.txt`." % _S6,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP6_AMENDMENTS.get(_a["num"], [])
+
+# ---- STEP6: Python bindings (end state, build step 6) ----
+_S6PY = "End state (unreleased, version to be chosen by the maintainer): Build step 6"
+STEP6_PY_AMENDMENTS = {
+    41: [
+        "%s: the bindings call one shared internal crate, `crates/occur-bindings-core` (`publish = false`, `#![forbid(unsafe_code)]`), which owns the binding options, errors, overrides, the inclusive `after` / `before` / `between`, `nth_or_end`, `iter_rev`, `to_text` and the jCal and xCal codecs, so these mean the same in every host language. Python does not go through `occur-ffi` (nor will the JavaScript package, a later step). `occur-py` is a mixed package (`occur._occur` plus `python/occur/`, typed stubs and `py.typed`) built with maturin for CPython 3.9 and later as one abi3 wheel (`abi3-py39`); a free-threaded CPython 3.13t build is version-specific, since 3.13t has no stable ABI, and the module declares `gil_used = false`. Expansion runs with the GIL released. Its first documented call is `occur.parse(rule, dtstart)` with DTSTART required and options as keyword arguments (A-PD 4); `occur.dateutil` holds drop-in `rrule`, `rruleset` and `rrulestr` read with the `dateutil` preset. `between` raises `LimitExceeded` past the collection limit (default `DEFAULT_COLLECTION_LIMIT`). `extension-module` is a maturin feature in pyproject.toml only, so the crate also builds and links under `cargo test --workspace`. Experimental and unpublished: nothing is registered on PyPI. Tests: `crates/occur-py/tests/` (pytest, including a comparison with python-dateutil on the conformance/v1 cases) and mypy and pyright on the stubs, run by `scripts/py_test.sh`; `crates/occur-bindings-core/src/tests.rs`." % _S6PY,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP6_PY_AMENDMENTS.get(_a["num"], [])
+
+# ---- KANI: ADR-0034 amendment (Kani rework, 2026-12-03) ----
+_SK = "End state (unreleased, version to be chosen by the maintainer): Kani rework"
+KANI_AMENDMENTS = {
+    34: [
+        "%s: the five harnesses that reached no verdict within 900 s were reworked without raising the limit and without removing assertions. "
+        "`civil_day_round_trip_and_cycle` is split into 13 harnesses `civil_day_round_trip_and_cycle_part01` to `_part13` (Kissat solver) over the day ranges `kernels::CIVIL_CHUNKS`, at most four 400-year eras each, which tile the original domain DAY_LO..=DAY_HI exactly (unit test `civil_chunks_tile_the_range`); all 13 verified. "
+        "`civil_seconds_round_trip` is proven for s >= 0 only, compositionally: the seconds code reaches the calendar only through `days_from_civil(civil_from_days(z))`, so `civil_seconds_round_trip_non_negative_weakened` replaces that pair by stubs (`-Z stubbing`) that act as the identity on day numbers and assert that z lies in DAY_LO..=DAY_HI, the domain where the civil day harnesses prove the real pair is the identity; it verified (Kissat). The s < 0 half (DAY_LO x 86400 <= s < 0) reached no verdict within 900 s with Kissat or CaDiCaL, so the full property is not proven. "
+        "The `set_pos_index` assertions of `arithmetic_set_pos_is_exact` are proven over their full domain (`arithmetic_set_pos_is_exact_set_pos_index_part`, every n up to 390 x 24 x 60 x 61, a superset of the original products). "
+        "So 7 of the 11 original properties are proven over their full domains (the 6 unchanged harnesses and `civil_day_round_trip_and_cycle`). Four could not be bounded over their full domains and have no full-domain harness: `civil_seconds_round_trip` (the s < 0 half), the `product_split` assertions of `arithmetic_set_pos_is_exact` (nh <= 24, nm <= 60, ns <= 61, nd <= 390), `weekly_closed_form_is_exact` (interval up to u32::MAX, m < 2^40) and `daily_byday_closed_form_is_exact` (interval up to u32::MAX, j < 2^32). The last three are nonlinear 64-bit identities (products and divisions of symbolic 64-bit values); every domain tried for them that keeps the original ranges ran out the limit. "
+        "Weakened harnesses, which check the same assertions on a smaller domain stated in their doc comments and are not proofs of the original properties, run in the gate instead: `civil_seconds_round_trip_non_negative_weakened` (0 <= s <= DAY_HI x 86400), `arithmetic_set_pos_product_split_small_radices_weakened` (nh, nm, ns in 1..=3 symbolic, nd <= 390), `arithmetic_set_pos_product_split_max_radices_weakened` (nh = 24, nm = 60, ns = 61 fixed, nd <= 390), `weekly_closed_form_is_exact_small_weakened` (interval <= 16, m < 256, every mask) and `weekly_closed_form_is_exact_fixed_rule_weakened` (interval = 1, mask = 0b1010101, m < 2^40). No weakened daily harness verified: interval <= 16 with j < 256, and interval = 1 with a fixed mask and j < 2^32, both reached no verdict within 900 s. "
+        "The unit tests `*_sampled` still check all three over sampled inputs. "
+        "The Kani counterexamples found three real defects, fixed with regression test `closed_form_checks_near_i64_max`: an overflow in `check_weekly_closed_form` (test and proof code only), an overflow of `z + 3` in `weekday_index_of_day` near i64::MAX, and `daily_byday_day` returning None for a representable day when d0 < 0. None changes a result inside the supported civil range. The same None pattern remains in `weekly_day_after_first_week`, which no assertion covers. "
+        "`scripts/kani_run.sh` lists every harness, runs each alone under a 900 s limit (adding `-Z stubbing` for the stubbed pair) and passes only when every listed harness verifies. The recorded run (each harness alone, assembled from individual runs on an aarch64 Linux host with Kani 0.68.0 and CBMC 6.11.0) verified all 25 listed harnesses; that count covers the 7 full-domain properties and the weakened harnesses, not the 4 unbounded properties. The record is `docs/verification/kani-run.txt`." % _SK,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + KANI_AMENDMENTS.get(_a["num"], [])
+
+# Corrections that the Kani rework makes necessary. The decision and
+# consequence texts above stay as written (ADRs are frozen); these amend them.
+KANI_CORRECTIONS = {
+    34: [
+        "%s: Corrected. The consequences say that `scripts/kani_run.sh` fails when `cargo kani` fails or when fewer harnesses verify than `src/kernels.rs` defines. The script now runs each harness it lists alone under a time limit (`KANI_HARNESS_TIMEOUT`, default 900 s), fails when a harness under `src/` is not listed or a listed one does not exist, and fails unless every listed harness verifies. The listed harnesses are the full-domain harnesses and the weakened ones, so a passing run does not mean that all 11 original properties are proven: 4 are not (see the Kani rework amendment above)." % _SK,
+    ],
+    48: [
+        "%s: Corrected. The decision says that `src/kernels.rs`, which holds every harness, has not changed since `docs/verification/kani-run.txt` was recorded. The Kani rework changed `src/kernels.rs` and replaced that record. The new record is assembled from individual per-harness runs, not from one run of `scripts/kani_run.sh` on the final file, and its header says so; some of those runs were made on earlier revisions of `src/kernels.rs` (the civil day parts 01 to 11, before other harnesses changed) or under an earlier harness name with the same body. `docs/verification/kani-run.txt` therefore records the harness verdicts, not a run of the final file in one invocation." % _SK,
+    ],
+    27: [
+        "%s: Corrected. The build step 3 amendment above says the arithmetic BYSETPOS result is checked by Kani (`arithmetic_set_pos_is_exact`). Kani proves only the `set_pos_index` assertions of that property over their full domain (`arithmetic_set_pos_is_exact_set_pos_index_part`). Its `product_split` assertions are not proven over their full domain; they are checked by two weakened harnesses on smaller domains (`arithmetic_set_pos_product_split_small_radices_weakened`, `arithmetic_set_pos_product_split_max_radices_weakened`), by the sampled unit test `arithmetic_set_pos_is_exact_sampled` and by the comparison with the old construction and the independent oracle." % _SK,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + KANI_CORRECTIONS.get(_a["num"], [])
+
+# ---- STEP7: JavaScript package (end state, build step 7) ----
+_S7JS = "End state (unreleased, version to be chosen by the maintainer): Build step 7"
+STEP7_JS_AMENDMENTS = {
+    41: [
+        "%s: `occur-wasm` calls `crates/occur-bindings-core`, as the Python package does, and no longer `occur` or `occur-icu` directly; it does not go through `occur-ffi`. Its Rust half is a raw wasm-bindgen layer: values cross as one tab-separated record each (kind, key, the shared RFC 3339 / RFC 9557 text, offset, zone, civil fields), errors as a thrown `RawError` (kind, one line, details), and keys and indexes as JavaScript numbers that the Rust side refuses when they are `NaN`, infinite, fractional or past 2^53 - 1. The JavaScript API is a hand-written ESM facade (`js/occur.mjs`, `js/rrule.mjs`) typed by `js/index.d.ts`: Layer 1 `parse(rule, dtstart)` with DTSTART required and options as one object (A-PD 4), `RecurrenceSet`, `Occurrence` (with `toDate()` and Temporal conversion), `OccurError`, and an rrule.js-style drop-in (`RRule`, `RRuleSet`, `rrulestr`) read with the `rrule-js` preset. `between`, `toArray` and the drop-in's `all()` stop at the collection limit (default `DEFAULT_COLLECTION_LIMIT`) and throw `limit-exceeded`. One `package.json` maps `node` to the `--target nodejs` module and `browser`, `worker` and `default` to the `--target web` module (`await init()`); the napi-rs native binaries, the slim `./gregorian` entry and `wasm-opt` are not built, so Node uses the WebAssembly module. The npm name is the single `name` setting in `package.json` (`@occur/rrule`, fallback `occur-rrule`, undecided); the package is `private` and experimental, and nothing is published or registered. Tests: `crates/occur-wasm/tests/*.test.mjs` (`node:test`), `tsc --strict` on `tests/typecheck_sample.ts`, conformance/v1 through `tools/diff/adapters/occur_wasm_adapter.mjs`, and `tools/diff/run.py --occur-wasm` against rrule.js 2.8.1, all run by `scripts/wasm_test.sh`; unit tests in `crates/occur-wasm/src/lib.rs`." % _S7JS,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP7_JS_AMENDMENTS.get(_a["num"], [])
+
+# ---- STEP8: C ABI (end state, build step 8) ----
+_S8C = "End state (unreleased, version to be chosen by the maintainer): Build step 8"
+STEP8_C_AMENDMENTS = {
+    41: [
+        "%s: `occur-ffi` calls `crates/occur-bindings-core`, as the Python and JavaScript packages do, and no longer `occur` or `occur-icu` directly; no engine logic is in the C layer. The C ABI is version 4 (see the ADR-0057 amendment). Its header `include/occur.h` is generated from `src/lib.rs` by cbindgen 0.29.2 (`crates/occur-ffi/cbindgen.toml`, `scripts/gen_c_header.sh`, `--check` in CI). `scripts/c_install.sh` installs a pkg-config file and a CMake package (Unix layout). The ABI stays experimental and unpublished." % _S8C,
+    ],
+    57: [
+        "%s: ABI version 4 replaces this version (breaking; nothing was published). Kept: the status codes, the `OCCUR_END_*` reasons (now with `OCCUR_END_BEYOND_COUNT`, which the hand-written header lacked), poisoned iterators, `occur_tzdb_version`. Changed: `occur_set_parse(text, opts, &set)` returns a status and takes an options handle instead of `gap_skip` and an error buffer; `occur_set_between` stops at the collection limit (`OCCUR_ERR_LIMIT`). Added: Layer 1 `occur_parse(rule, dtstart, opts, &set)` with DTSTART required; the opaque `OccurOptions` builder; `occur_set_add_override`, `occur_set_iter_rev`, `occur_set_between_instances`, `occur_set_after`, `occur_set_before`, `occur_set_dtstart`, `occur_parse_key`, `occur_rule_to_text`, `occur_set_to_ics`, `occur_string_free`; the codes `OCCUR_OK`, `OCCUR_ERR_BUDGET`, `OCCUR_ERR_LIMIT`, `OCCUR_ERR_USAGE`; and a per-thread last error (`occur_last_error_code`, `_kind`, `_message` as one line, `_detail`, `_property`, `_position`, `_rfc`, `_clear`). Panics are still caught at every entry point. Thread safety is documented in the header: a set may be read from several threads at once, writes and frees need exclusive access, an iterator is used by one thread at a time. Tests: `crates/occur-ffi/tests/abi.rs`, `src/tests.rs`, and the C suite `tests/c/abi_test.c` (static and shared linking, AddressSanitizer + UndefinedBehaviorSanitizer and Valgrind when available) run by `scripts/c_smoke.sh`; conformance/v1 runs through `tests/c/occur_c_cli.c`." % _S8C,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP8_C_AMENDMENTS.get(_a["num"], [])
+
+# ---- STEP9: documentation (end state, build step 9) ----
+_S9D = "End state (unreleased, version to be chosen by the maintainer): Build step 9"
+STEP9_DOCS_AMENDMENTS = {
+    34: [
+        "%s: the current Kani status, which every Kani mention in the documentation matches: 7 of 11 properties proven over their full domains; 4 not bounded; 25 of 25 gate harnesses verified, 5 weakened (`docs/verification/kani-run.txt`). The counts in the build step 5 amendment above describe the run before the Kani rework and are superseded. Kani was not run again in build step 9." % _S9D,
+    ],
+    44: [
+        "%s: the book has three parts. Part I, the user guide: Common tasks, the Guide, a Cookbook (`docs/cookbook.md`), ecosystem recipes (`docs/recipes/`: Rust with `ical`, the `.ics` recipe, Python `icalendar`, JavaScript Temporal, C next to libical), Incompatibilities and FAQ, and the package READMEs. Part II, migration guides (`docs/migration/`: the rrule crate, python-dateutil, rrule.js and rrule-temporal, libical, RFC 8984). Part III, the reference (API layers, conformance, testing, design, compatibility presets, the benchmark pages, security, third-party licenses, contributing, changelog), then the ADRs. `tools/build_docs.py` fails when a Markdown file under `docs/` or a crate README is not a page of the book, and turns absolute links to this repository's files into links inside the book when the file is a page. Built and link-checked with mdBook 0.5.4 and lychee 0.24.2 (offline and `--external`)." % _S9D,
+    ],
+    50: [
+        "%s: every code example in the documentation is compiled or run by a test, checked by `tests/repo_policy.rs` (`every_doc_example_is_tested`): Rust blocks are doc-tests (pages included by `src/lib.rs`, the occur-icu README by `crates/occur-icu/src/lib.rs`), Python blocks run in `crates/occur-py/tests/test_docs.py`, JavaScript blocks in `crates/occur-wasm/tests/docs.test.mjs`, and a C block must be a C file that `scripts/c_smoke.sh` builds. Two new generated blocks: `c-libical` (`docs/recipes/c-libical.md`, from `examples/c/libical_migration.c`) and `ics-example` (`docs/ics-recipe.md`, from `examples/ics_expand.rs`). The Python, JavaScript and C name tables of `docs/API_LAYERS.md` are checked against `occur.__all__`, the Node entry's exports and `occur.h`." % _S9D,
+    ],
+}
+for _a in ADRS:
+    _a["amendments"] = _a["amendments"] + STEP9_DOCS_AMENDMENTS.get(_a["num"], [])

@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --locked mdbook
+      - run: cargo install --locked mdbook --version 0.5.4
       - run: sh scripts/build_book.sh
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -376,12 +376,14 @@ fn weekly_interval_periods_start_on_wkst() {
     );
 }
 
-/// ADR-0029 (amended in 0.1.1): empty rule parts are skipped, though RFC
-/// 5545's `recur` grammar has none. Found by the shipmonk/rrule corpus
-/// (lib-recur's invalid rules 005, 006 and 012). This pins today's
-/// behaviour for 0.1.x; 0.2.0 rejects these rules.
+/// ADR-0029 (amended for the end state): empty rule parts are rejected.
+/// RFC 5545 §3.3.10 `recur` is `recur-rule-part *( ";" recur-rule-part )`,
+/// so `;;` and a leading or trailing `;` are not RRULE values. 0.1.1
+/// skipped them (found by the shipmonk/rrule corpus, lib-recur's invalid
+/// rules 005, 006 and 012); this reverses `empty_rule_parts_are_skipped`.
+/// The rule without the empty part still parses.
 #[test]
-fn empty_rule_parts_are_skipped() {
+fn empty_rule_parts_are_rejected() {
     let plain = agree("DTSTART:20260101T090000\nRRULE:FREQ=DAILY;COUNT=3", 5);
     assert_eq!(
         plain,
@@ -395,9 +397,20 @@ fn empty_rule_parts_are_skipped() {
         "FREQ=DAILY;;COUNT=3",
         ";FREQ=DAILY;COUNT=3",
         "FREQ=DAILY;COUNT=3;",
+        "FREQ=DAILY; ;COUNT=3",
+        ";;",
+        "",
     ] {
         let text = format!("DTSTART:20260101T090000\nRRULE:{rule}");
-        assert_eq!(agree(&text, 5), plain, "{rule}");
+        assert!(
+            occur::sets::RecurrenceSet::parse(&text).is_err(),
+            "{rule:?}"
+        );
+        assert!(occur::builder::Rule::parse(rule).is_err(), "{rule:?}");
+        assert!(
+            occur::spec::codec::RecurParts::from_ical(rule).is_err(),
+            "{rule:?}"
+        );
     }
 }
 

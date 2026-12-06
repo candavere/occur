@@ -17,13 +17,25 @@ use core::fmt;
 /// An iCalendar month identifier: a regular month number, or a leap month
 /// written with an `L` suffix (RFC 7529 §4.2: "5L" is a leap month that
 /// follows the 5th regular month).
+///
+/// Built with [`MonthId::new`], [`MonthId::leap`] or [`MonthId::parse`];
+/// the fields are private. Whether the month exists is the calendar's to
+/// say (RFC 7529 §4 item 1), so the constructors take any number.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MonthId {
-    pub num: u8,
-    pub leap: bool,
+    pub(crate) num: u8,
+    pub(crate) leap: bool,
 }
 
 impl MonthId {
+    /// The month number (`5` for both `5` and `5L`).
+    pub const fn num(self) -> u8 {
+        self.num
+    }
+    /// True for a leap month (`5L`).
+    pub const fn is_leap(self) -> bool {
+        self.leap
+    }
     pub const fn new(num: u8) -> MonthId {
         MonthId { num, leap: false }
     }
@@ -209,7 +221,7 @@ impl Calendar for Gregorian {
 
 /// Years the built-in Gregorian calendar computes with (ADR-0052). This is
 /// wider than the instances Occur produces (years 1..=9999 of DTSTART's
-/// frame, see [`crate::range`]); the margin lets a period that starts
+/// frame, see [`crate::spec::range`]); the margin lets a period that starts
 /// before year 10000 be bounded without overflow.
 pub const GREGORIAN_YEARS: core::ops::RangeInclusive<i32> = -20_000..=20_000;
 const GREGORIAN_MIN_DAY: i64 = -8_024_378; // -20000-01-01
@@ -228,9 +240,19 @@ pub trait CalendarProvider: Send + Sync {
     fn calendar(&self, cldr_name: &str) -> Option<Arc<dyn Calendar>>;
 }
 
-/// The provider Occur uses unless told otherwise: Gregorian only.
+/// The provider Occur uses unless told otherwise: Gregorian only. Built
+/// with [`BuiltinCalendars::new`] or `Default`; the private field keeps
+/// room for settings without a breaking change.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct BuiltinCalendars;
+pub struct BuiltinCalendars {
+    _private: (),
+}
+
+impl BuiltinCalendars {
+    pub const fn new() -> BuiltinCalendars {
+        BuiltinCalendars { _private: () }
+    }
+}
 
 impl CalendarProvider for BuiltinCalendars {
     fn calendar(&self, cldr_name: &str) -> Option<Arc<dyn Calendar>> {

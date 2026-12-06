@@ -1,0 +1,753 @@
+{
+ "about": "Cases of conformance/v1 where python-dateutil and occur.dateutil differ; see test_dateutil_compat.py",
+ "cases": 777,
+ "classes": {
+  "byweekno-year": "BYWEEKNO near a year boundary: the YEARLY period is the calendar year (ADR-0023, decided)",
+  "datetime-syntax": "a DATE-TIME that is not RFC 5545 syntax; python-dateutil's free-form parser reads it, Occur rejects it",
+  "invalid-value": "a rule part value outside the RFC 5545 grammar (out of range, zero, repeated FREQ); python-dateutil accepts it, Occur rejects it (ADR-0029)",
+  "mixed-byday-ordinals": "MONTHLY BYDAY mixing plain weekdays and ordinals: python-dateutil returns no instance, Occur expands both kinds (RFC 5545 section 3.3.10)",
+  "never-matches": "a rule with no instance after DTSTART: python-dateutil rejects it, Occur ends the set (ADR-0010)",
+  "rfc5545-must-not": "a rule part RFC 5545 forbids with this FREQ (or BYSETPOS alone, UNTIL with COUNT); python-dateutil expands it, Occur rejects it (ADR-0029)",
+  "rscale": "RFC 7529 RSCALE: python-dateutil has no calendar scales",
+  "setpos-first-period": "BYSETPOS in a first period that starts before DTSTART: python-dateutil counts from DTSTART on (SetPosPolicy, not implemented)",
+  "until-not-utc": "a floating UNTIL with a zoned DTSTART: python-dateutil rejects it, the dateutil preset reads it in DTSTART's zone (UntilPolicy::Lenient)"
+ },
+ "dateutil": "4.0.0",
+ "differences": {
+  "dateutil-046": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-047": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-048": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-049": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-050": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-051": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-052": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-053": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-054": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-067": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-068": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-070": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-072": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-073": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-074": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-075": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-076": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-077": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-078": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-079": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-080": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-081": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-082": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-083": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-099": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-101": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-104": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-105": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-106": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-107": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-108": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-109": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-110": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-111": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-112": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-128": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-130": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-137": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-138": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-139": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-140": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-141": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-157": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-159": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-166": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-167": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-168": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-169": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-170": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-186": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-188": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-195": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-196": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-197": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-198": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-199": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-invalid-001": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid rrule byxxx generates an empty set.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-002": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid rrule byxxx generates an empty set.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-003": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid rrule byxxx generates an empty set.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-004": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid combination of interval and byhour resulting in empty rule.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-005": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid combination of interval, byhour and byminute resulting in empty rule.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-006": {
+   "class": "never-matches",
+   "detail": "ValueError: Invalid combination of interval, byhour and byminute resulting in empty rule.",
+   "outcome": "dateutil-rejects"
+  },
+  "dateutil-invalid-007": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: UNTIL and COUNT MUST NOT occur in the same RRULE",
+   "outcome": "occur-rejects"
+  },
+  "dateutil-invalid-011": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-002": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-003": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-004": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-014": {
+   "class": "byweekno-year",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "ical.net-015": {
+   "class": "byweekno-year",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "ical.net-032": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-033": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value MUST NOT be used with FREQ=YEARLY and BYWEEKNO",
+   "outcome": "occur-rejects"
+  },
+  "ical.net-034": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "ical.net-039": {
+   "class": "setpos-first-period",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "ical.net-052": {
+   "class": "mixed-byday-ordinals",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "ical.net-061": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYSETPOS MUST only be used in conjunction with another BYxxx rule part",
+   "outcome": "occur-rejects"
+  },
+  "ical.net-065": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "ical.net-070": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "ical.net-071": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "ical.net-072": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-004": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-008": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: FREQ occurs more than once",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-013": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-014": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '0'",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-015": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-016": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '255'",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-017": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '255'",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-018": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-022": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTH out of range 1..12",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-025": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYDAY ordinal out of range in '55WE'",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-026": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: INTERVAL must be a positive integer",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-028": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: COUNT must be a positive integer",
+   "outcome": "occur-rejects"
+  },
+  "lib-recur-invalid-031": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "libical-bug-5": {
+   "class": "byweekno-year",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "libical-bug-6": {
+   "class": "rscale",
+   "detail": "ValueError: unknown parameter 'RSCALE'",
+   "outcome": "dateutil-rejects"
+  },
+  "occur-a-005": {
+   "class": "mixed-byday-ordinals",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "occur-c-010": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-011": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-012": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-013": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-014": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: UNTIL and COUNT MUST NOT occur in the same RRULE",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-015": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYSETPOS MUST only be used in conjunction with another BYxxx rule part",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-016": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "occur-c-019": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: INTERVAL must be a positive integer",
+   "outcome": "occur-rejects"
+  },
+  "occur-c-020": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "occur-c-021": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTH out of range 1..12",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-008": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: COUNT must be a positive integer",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-010": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: UNTIL and COUNT MUST NOT occur in the same RRULE",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-012": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-014": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value requires FREQ=MONTHLY or YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-015": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYDAY with a numeric value MUST NOT be used with FREQ=YEARLY and BYWEEKNO",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-016": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-018": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-019": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-021": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYMONTHDAY MUST NOT be used with FREQ=WEEKLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-022": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-024": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-026": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-027": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-028": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-029": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '0'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-030": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '-1'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-032": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYMONTH out of range 1..12",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-033": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYSETPOS MUST only be used in conjunction with another BYxxx rule part",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-036": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-038": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO MUST NOT be used unless FREQ=YEARLY",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-051": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '2006-06-24'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-053": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-057": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "php-rrule-invalid-058": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "php-rrule-invalid-060": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "php-rrule-invalid-061": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '19970512'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-063": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-064": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-065": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "outcome": "occur-rejects"
+  },
+  "php-rrule-invalid-066": {
+   "class": "datetime-syntax",
+   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "outcome": "occur-rejects"
+  },
+  "rfc7529-examples-001": {
+   "class": "rscale",
+   "detail": "ValueError: unknown parameter 'RSCALE'",
+   "outcome": "dateutil-rejects"
+  },
+  "rfc7529-examples-002": {
+   "class": "rscale",
+   "detail": "ValueError: unknown parameter 'RSCALE'",
+   "outcome": "dateutil-rejects"
+  },
+  "rfc7529-examples-003": {
+   "class": "rscale",
+   "detail": "ValueError: unknown parameter 'RSCALE'",
+   "outcome": "dateutil-rejects"
+  },
+  "rfc7529-examples-005": {
+   "class": "rscale",
+   "detail": "ValueError: unknown parameter 'RSCALE'",
+   "outcome": "dateutil-rejects"
+  },
+  "sabre-036": {
+   "class": "mixed-byday-ordinals",
+   "detail": "",
+   "outcome": "differ"
+  },
+  "sabre-051": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: bad BYMONTH value '0'",
+   "outcome": "occur-rejects"
+  },
+  "sabre-064": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY out of range",
+   "outcome": "occur-rejects"
+  },
+  "sabre-065": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY: value '0' out of range",
+   "outcome": "occur-rejects"
+  },
+  "sabre-079": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: BYWEEKNO: value '54' out of range",
+   "outcome": "occur-rejects"
+  },
+  "sabre-085": {
+   "class": "invalid-value",
+   "detail": "RuleError: invalid RRULE: INTERVAL must be a positive integer",
+   "outcome": "occur-rejects"
+  },
+  "sabre-088": {
+   "class": "until-not-utc",
+   "detail": "ValueError: RRULE UNTIL values must be specified in UTC when DTSTART is timezone-aware",
+   "outcome": "dateutil-rejects"
+  },
+  "sabre-090": {
+   "class": "rfc5545-must-not",
+   "detail": "RuleError: invalid RRULE: BYYEARDAY MUST NOT be used with FREQ=DAILY, WEEKLY or MONTHLY",
+   "outcome": "occur-rejects"
+  }
+ }
+}

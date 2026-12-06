@@ -4,8 +4,8 @@
 //! RFC 7265 §3.6.10, RFC 6321 §3.6.10 and RFC 7529 §8/§9.
 
 mod common;
-use occur::Rule;
-use occur::codec::{jcal, xcal};
+use occur::builder::Rule;
+use occur::spec::codec::{jcal, xcal};
 
 fn compact(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()

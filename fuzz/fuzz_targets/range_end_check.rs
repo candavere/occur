@@ -12,7 +12,11 @@
 //! Rules of DAILY or coarser frequency are also expanded by the oracle,
 //! which must agree with the cursor up to the range end (F1).
 
-use occur::{EndReason, Freq, Nth, Options, RecurrenceSet, Strategy};
+use occur::__internal::Strategy;
+use occur::builder::Freq;
+use occur::options::Options;
+use occur::query::{EndReason, Nth};
+use occur::sets::RecurrenceSet;
 use occur_icu::IcuCalendars;
 use std::sync::Arc;
 
@@ -101,7 +105,7 @@ pub fn check(data: &[u8]) -> bool {
     // ADR-0063: no step budget here; the walk's cost is bounded by the
     // per-input caps below.
     let opts = Options::default()
-        .with_calendars(Arc::new(IcuCalendars))
+        .with_calendars(Arc::new(IcuCalendars::new()))
         .with_step_budget(u64::MAX);
     // A typed error is an allowed outcome.
     let Ok(set) = RecurrenceSet::parse_with(&text, &opts) else {
@@ -161,7 +165,7 @@ pub fn differential(set: &RecurrenceSet, text: &str) {
         .iter()
         .find(|(c, _)| *c == rscale)
         .map_or(9999, |&(_, e)| e);
-    if set.dtstart().civil().date.year < end - 60 {
+    if set.dtstart().civil().date().year() < end - 60 {
         return;
     }
     if set
@@ -173,7 +177,7 @@ pub fn differential(set: &RecurrenceSet, text: &str) {
     }
     let Ok(it) = set.iter() else { return };
     let cursor: Vec<_> = it.collect();
-    match set.expand(Strategy::Oracle, occur::range::MAX_CIVIL, usize::MAX) {
+    match set.expand(Strategy::Oracle, occur::spec::range::MAX_CIVIL, usize::MAX) {
         Ok(oracle) => assert_eq!(cursor, oracle, "cursor and oracle differ: {text}"),
         Err(e) => panic!("oracle failed where the cursor succeeded: {e}: {text}"),
     }

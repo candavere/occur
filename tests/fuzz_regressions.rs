@@ -7,11 +7,22 @@
 //! until they are fixed and copied into the seeds. A few inputs that crashed
 //! earlier versions are also listed inline.
 
+use occur::__internal::Strategy;
+use occur::builder::Rule;
 use occur::civil::DateTime;
-use occur::codec::{jcal, xcal};
-use occur::{RecurrenceSet, Rule, Strategy};
+use occur::sets::RecurrenceSet;
+use occur::spec::codec::{jcal, xcal};
 use std::fs;
 use std::path::PathBuf;
+
+// The end-state fuzz targets keep their checks in a module the target and
+// this replay share, so the stable test runs exactly what the fuzzer runs.
+#[path = "../fuzz/fuzz_targets/cartesian_dos_check.rs"]
+mod cartesian_dos_check;
+#[path = "../fuzz/fuzz_targets/compat_check.rs"]
+mod compat_check;
+#[path = "../fuzz/fuzz_targets/cursor_parity_check.rs"]
+mod cursor_parity_check;
 
 fn check_parse(s: &str) {
     let _ = RecurrenceSet::parse(s);
@@ -42,9 +53,17 @@ fn check_expand(s: &str) {
                 .filter(|o| o.key() <= cut)
                 .map(|o| o.to_string())
                 .collect();
-            if let Ok(b) = set.expand(Strategy::Oracle, h, a.len()) {
-                let b: Vec<String> = b.iter().map(|o| o.to_string()).collect();
-                assert_eq!(a, b, "cursor and oracle differ: {text}");
+            // An oracle error fails unless the cursor fails the same way
+            // (the end-state fix of the silent skip in fuzz_targets/expand.rs).
+            match set.expand(Strategy::Oracle, h, a.len()) {
+                Ok(b) => {
+                    let b: Vec<String> = b.iter().map(|o| o.to_string()).collect();
+                    assert_eq!(a, b, "cursor and oracle differ: {text}");
+                }
+                Err(e) => match set.expand(Strategy::Cursor, h, a.len()) {
+                    Err(c) if c.kind() == e.kind() => {}
+                    other => panic!("oracle failed with {e:?}, cursor gave {other:?}: {text}"),
+                },
             }
         }
     }
@@ -109,4 +128,78 @@ fn expand_inputs() {
 #[test]
 fn codec_inputs() {
     replay("codec", check_codec);
+}
+
+/// Every committed seed of a byte-input target, with its file name.
+fn seed_bytes(target: &str) -> Vec<(String, Vec<u8>)> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fuzz");
+    let mut out = Vec::new();
+    for sub in ["seeds", "corpus"] {
+        let Ok(dir) = fs::read_dir(root.join(sub).join(target)) else {
+            continue;
+        };
+        for e in dir {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().into_owned();
+            out.push((name, fs::read(&p).unwrap()));
+        }
+    }
+    out.sort();
+    out
+}
+
+#[test]
+fn cursor_parity_inputs() {
+    let mut compared = 0;
+    for (_, data) in seed_bytes("cursor_parity") {
+        compared += usize::from(cursor_parity_check::check(&data));
+    }
+    for s in [
+        "FREQ=DAILY;COUNT=10",
+        "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20250601T000000Z",
+        "FREQ=YEARLY;BYWEEKNO=1,-1;BYDAY=MO;COUNT=9",
+        "FREQ=MINUTELY;INTERVAL=17;BYHOUR=1,2,3;COUNT=40",
+    ] {
+        compared += usize::from(cursor_parity_check::check(s.as_bytes()));
+    }
+    assert!(compared >= 7, "{compared} inputs compared");
+}
+
+#[test]
+fn compat_inputs() {
+    let mut parsed = 0;
+    for (_, data) in seed_bytes("compat") {
+        parsed += compat_check::check(&data);
+    }
+    for s in [
+        "FREQ=HOURLY;COUNT=6",
+        "FREQ=MINUTELY;INTERVAL=45;UNTIL=20250310T000000Z",
+        "DTSTART;TZID=America/New_York:20250309T023000\nRRULE:FREQ=DAILY;COUNT=3",
+    ] {
+        parsed += compat_check::check(s.as_bytes());
+    }
+    // The five default-accepted inputs parse under all 20 configurations
+    // (compat_check::configs). The other seeds parse only where a policy
+    // widens parsing: two RRULEs with a SUMMARY line only under
+    // rfc8984-ignore-unknown (Union with UnknownProperties::Ignore); the
+    // trailing ';' under libical and empty-ignore; EXRULE under the five
+    // presets with ExrulePolicy::Exclude, exrule and rfc8984-ignore-unknown;
+    // SKIP without RSCALE under shipmonk, rfc8984, skip-gregorian and
+    // rfc8984-ignore-unknown.
+    assert_eq!(compat_check::configs().len(), 20);
+    assert_eq!(parsed, 5 * 20 + 1 + 2 + 7 + 4, "configurations parsed");
+}
+
+/// Cartesian-product inputs, including the full YEARLY product (about 32
+/// million candidates in one period, SECURITY.md). The
+/// `yearly-full-product-setpos` seed failed this check before build step 3
+/// (1.07 s for `iter().take(4)` against the 500 ms bound); intra-period
+/// candidate metering and arithmetic BYSETPOS made it pass.
+#[test]
+fn cartesian_dos_inputs() {
+    let mut checked = 0;
+    for (_, data) in seed_bytes("cartesian_dos") {
+        checked += usize::from(cartesian_dos_check::check(&data));
+    }
+    assert!(checked >= 6, "{checked} inputs checked");
 }

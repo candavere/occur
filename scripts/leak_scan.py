@@ -24,10 +24,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# AI tool, agent and model names. They may appear only in the README's
-# AI-assisted development section (the generated "Tools used:" line), the
-# one constant it is generated from, and this scanner and its test (see
-# ALLOW). Plain text, so a reader sees exactly what is matched.
+# AI tool, agent and model names. They may appear only in this scanner and
+# its test (see ALLOW); the README's AI disclosure names no tool. Plain
+# text, so a reader sees exactly what is matched.
 TOOL_NAMES = (
     "hark|claude|anthropic|openai|chatgpt|gpt-?[3-5o]|gemini|copilot|cursor ai|codex"
     "|opencode|antigravity|grok"
@@ -84,10 +83,8 @@ HIGH_ENTROPY = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 ALLOW = [
     # The scanner and its unit test name the process-wording terms and the
     # tool names on purpose; they are allowed for those two rules only. The
-    # README's AI disclosure names the tools that were used (ADR-0050): the
-    # "Tools used:" line in README.md and its book copy, and the AI_TOOLS
-    # constant in scripts/gen_readme_examples.py that the line is generated
-    # from. Nothing else is allowlisted, and the placeholder repository URL
+    # README's AI disclosure is one sentence and names no tool (ADR-0050).
+    # Nothing else is allowlisted, and the placeholder repository URL
     # matches no rule. Keep it that way.
     # spec/: RFC and errata texts vendored byte for byte from rfc-editor.org
     # (ADR-0046). Their example addresses, base64 samples, archive links
@@ -97,9 +94,6 @@ ALLOW = [
     ("process-wording", "scripts/test_leak_scan.py", r".*"),
     ("tool-name", "scripts/leak_scan.py", r".*"),
     ("tool-name", "scripts/test_leak_scan.py", r".*"),
-    ("tool-name", "README.md", r"^Tools used: "),
-    ("tool-name", "docs/book/src/index.md", r"^Tools used: "),
-    ("tool-name", "scripts/gen_readme_examples.py", r"^AI_TOOLS = "),
     # The vendored shipmonk/rrule corpus (crates/occur-icu/tests/corpus/
     # shipmonk/): its NOTICE files keep the upstream copyright holders'
     # addresses, and each data file names its pinned source URL, whose commit

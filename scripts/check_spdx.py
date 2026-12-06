@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TAG = "SPDX-License-Identifier: Apache-2.0"
 COPYRIGHT = "Copyright (C) 2026 Deep Mehta"
-SKIP_DIRS = {"vendor", "target", ".git", "spec", "corpus", "artifacts", "node_modules", "__pycache__", "pkg", "book"}
+SKIP_DIRS = {"vendor", "target", ".git", "spec", "corpus", "artifacts", "node_modules", "__pycache__", "pkg", "book", ".cache"}
 SKIP_FILES = {"LICENSE", "LICENSE.sha256", "Cargo.lock"}
 COMMENT = {
     ".rs": "// {}", ".toml": "# {}", ".py": "# {}", ".sh": "# {}", ".yml": "# {}", ".yaml": "# {}",

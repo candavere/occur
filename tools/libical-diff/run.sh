@@ -9,6 +9,7 @@ cd "$(dirname "$0")/../.."
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 CASES=${1:-600}
 SEED=${2:-7}
+# shellcheck disable=SC2046 # pkg-config prints several flags that must split into separate words
 gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical)
 cargo build $OFFLINE --release -p occur-cli
 UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")

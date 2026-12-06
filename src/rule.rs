@@ -5,6 +5,7 @@
 
 use crate::calendar::MonthId;
 use crate::civil::{Date, DateTime, Weekday};
+use crate::compat::{Compat, EmptyPartsPolicy, LeapSecondPolicy};
 use crate::error::Error;
 pub use crate::kernels::Skip;
 use crate::value::{parse_date, parse_date_time_raw};
@@ -40,7 +41,7 @@ impl Freq {
         }
     }
 
-    fn parse(s: &str) -> Option<Freq> {
+    pub(crate) fn parse(s: &str) -> Option<Freq> {
         Some(match s {
             "SECONDLY" => Freq::Secondly,
             "MINUTELY" => Freq::Minutely,
@@ -55,14 +56,59 @@ impl Freq {
 }
 
 /// One BYDAY entry: an optional ordinal (`1FR`, `-2SA`) and a weekday.
+///
+/// Ordered canonically (ADR-0029, amended): by weekday (Monday first), then
+/// a plain weekday before its ordinals, then ordinals ascending. A parsed or
+/// built [`Rule`] keeps its BYDAY list in this order, so two rules that
+/// differ only in BYDAY order are equal.
+///
+/// Built with [`ByDay::every`] or [`ByDay::nth`] (checked); the fields are
+/// private.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ByDay {
-    pub ordinal: Option<i16>,
-    pub weekday: Weekday,
+    pub(crate) ordinal: Option<i16>,
+    pub(crate) weekday: Weekday,
+}
+
+impl ByDay {
+    /// Every `weekday` of the period (`MO`).
+    pub const fn every(weekday: Weekday) -> ByDay {
+        ByDay {
+            ordinal: None,
+            weekday,
+        }
+    }
+    /// The `ordinal`th `weekday` (`1FR`, `-2SA`); `None` unless `ordinal`
+    /// is in -53..=-1 or 1..=53 (RFC 5545 §3.3.10).
+    pub fn nth(ordinal: i16, weekday: Weekday) -> Option<ByDay> {
+        (ordinal != 0 && ordinal.abs() <= 53).then_some(ByDay {
+            ordinal: Some(ordinal),
+            weekday,
+        })
+    }
+    /// The ordinal; `None` for a plain weekday.
+    pub fn ordinal(self) -> Option<i16> {
+        self.ordinal
+    }
+    pub fn weekday(self) -> Weekday {
+        self.weekday
+    }
+}
+
+impl Ord for ByDay {
+    fn cmp(&self, other: &ByDay) -> core::cmp::Ordering {
+        (self.weekday, self.ordinal).cmp(&(other.weekday, other.ordinal))
+    }
+}
+
+impl PartialOrd for ByDay {
+    fn partial_cmp(&self, other: &ByDay) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// The UNTIL value in the form it was written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Until {
     /// `UNTIL=19971224`
@@ -79,7 +125,14 @@ pub enum Until {
 /// [`Rule::parse`] or [`RuleBuilder::build`], and both run the full check.
 /// An invalid rule (INTERVAL=0, an out-of-range BYxxx value, a MUST NOT of
 /// RFC 5545 §3.3.10) cannot be constructed.
-#[derive(Clone, Debug, PartialEq, Eq)]
+///
+/// Equality and hashing are canonical: two rules are equal when they have
+/// the same parts, with RSCALE compared case-insensitively (RFC 7529 §4:
+/// "Names are case insensitive"); lists are already sorted and unique, so
+/// part order and repeated list values do not matter. `RSCALE=hebrew` and
+/// `RSCALE=HEBREW` are equal and hash alike, though
+/// [`rscale`](Rule::rscale) returns the name as written.
+#[derive(Clone, Debug)]
 pub struct Rule {
     pub(crate) rscale: Option<String>,
     pub(crate) skip: Option<Skip>,
@@ -97,6 +150,115 @@ pub struct Rule {
     pub(crate) by_week_no: Vec<i8>,
     pub(crate) by_month: Vec<MonthId>,
     pub(crate) by_set_pos: Vec<i16>,
+}
+
+/// Strip a leading `RRULE:` written in any letter case (property names
+/// are case-insensitive, RFC 5545 §3.1). ADR-0029.
+pub(crate) fn strip_rrule_prefix(s: &str) -> &str {
+    match s.get(..6) {
+        Some(p) if p.eq_ignore_ascii_case("RRULE:") => &s[6..],
+        _ => s,
+    }
+}
+
+/// The rule parts of an RRULE value, after trimming and stripping an
+/// optional `RRULE:` prefix. An empty part (`;;`, a leading or trailing
+/// `;`, or an empty value) is an error: RFC 5545 §3.3.10 `recur` is
+/// `recur-rule-part *( ";" recur-rule-part )` (ADR-0029, amended).
+pub(crate) fn split_rule_parts(s: &str) -> Result<Vec<&str>, Error> {
+    split_rule_parts_with(s, EmptyPartsPolicy::Reject)
+}
+
+/// [`split_rule_parts`] under an [`EmptyPartsPolicy`]: with
+/// [`EmptyPartsPolicy::Ignore`] empty parts are dropped, but a value with
+/// no part at all is still an error (end state, build step 4).
+fn split_rule_parts_with(s: &str, empty: EmptyPartsPolicy) -> Result<Vec<&str>, Error> {
+    let s = strip_rrule_prefix(s.trim());
+    if s.trim().is_empty() {
+        return Err(Error::rule("the RRULE value is empty"));
+    }
+    let mut parts: Vec<&str> = s.split(';').collect();
+    if empty == EmptyPartsPolicy::Ignore {
+        parts.retain(|p| !p.trim().is_empty());
+        if parts.is_empty() {
+            return Err(Error::rule("the RRULE value is empty"));
+        }
+    }
+    if let Some(i) = parts.iter().position(|p| p.trim().is_empty()) {
+        // A-PD 5: a message a beginner can act on; the grammar reference
+        // and the part number are in `Error::details`.
+        let hint = if i == 0 {
+            "empty part (the rule starts with a semicolon)"
+        } else if i + 1 == parts.len() {
+            "empty part (the rule ends with a semicolon)"
+        } else {
+            "empty part (two semicolons in a row?)"
+        };
+        return Err(Error::rule(hint)
+            .with_rfc("RFC 5545 §3.3.10")
+            .in_rule_part(i + 1));
+    }
+    Ok(parts)
+}
+
+impl Rule {
+    /// The fields that decide equality, with RSCALE in upper case.
+    #[allow(clippy::type_complexity)]
+    fn canonical_key(
+        &self,
+    ) -> (
+        Option<String>,
+        (Option<Skip>, Freq, u32, Option<u32>, Option<Until>, Weekday),
+        (&[u8], &[u8], &[u8], &[ByDay]),
+        (&[i16], &[i16], &[i8], &[MonthId], &[i16]),
+    ) {
+        (
+            self.rscale.as_ref().map(|r| r.to_ascii_uppercase()),
+            (
+                self.skip,
+                self.freq,
+                self.interval,
+                self.count,
+                self.until,
+                self.wkst,
+            ),
+            (
+                &self.by_second,
+                &self.by_minute,
+                &self.by_hour,
+                &self.by_day,
+            ),
+            (
+                &self.by_month_day,
+                &self.by_year_day,
+                &self.by_week_no,
+                &self.by_month,
+                &self.by_set_pos,
+            ),
+        )
+    }
+}
+
+impl PartialEq for Rule {
+    fn eq(&self, other: &Rule) -> bool {
+        self.canonical_key() == other.canonical_key()
+    }
+}
+
+impl Eq for Rule {}
+
+impl core::hash::Hash for Rule {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.canonical_key().hash(state);
+    }
+}
+
+impl core::str::FromStr for Rule {
+    type Err = Error;
+    /// Same as [`Rule::parse`].
+    fn from_str(s: &str) -> Result<Rule, Error> {
+        Rule::parse(s)
+    }
 }
 
 fn int_list<T: core::str::FromStr + Ord + Copy>(
@@ -201,155 +363,199 @@ impl Rule {
         }
     }
 
-    /// Parse an RRULE value (with or without a leading `RRULE:`).
+    /// Parse an RRULE value (with or without a leading `RRULE:`, matched
+    /// case-insensitively). Empty rule parts (`;;`, a leading or trailing
+    /// `;`) are rejected: RFC 5545's `recur` grammar has none (ADR-0029).
     pub fn parse(s: &str) -> Result<Rule, Error> {
-        let s = s.trim();
-        let s = s.strip_prefix("RRULE:").unwrap_or(s);
+        Rule::parse_compat(s, &Compat::strict())
+    }
+
+    /// [`Rule::parse`] under the compatibility policies of `options`
+    /// (end state, build step 4): [`EmptyPartsPolicy`] and
+    /// [`Compat::with_rscale_skip_without_rscale`] change what parses.
+    /// The other options do not apply to a rule alone.
+    ///
+    /// ```
+    /// use occur::builder::Rule;
+    /// use occur::options::{Compat, Options};
+    ///
+    /// assert!(Rule::parse("FREQ=MONTHLY;BYMONTHDAY=31;SKIP=BACKWARD").is_err());
+    /// let r = Rule::parse_with(
+    ///     "FREQ=MONTHLY;BYMONTHDAY=31;SKIP=BACKWARD",
+    ///     &Options::default().with_compat(Compat::rfc8984()),
+    /// )?;
+    /// assert_eq!(r.rscale(), Some("GREGORIAN"));
+    /// # Ok::<(), occur::Error>(())
+    /// ```
+    pub fn parse_with(s: &str, options: &crate::set::Options) -> Result<Rule, Error> {
+        Rule::parse_compat(s, &options.compat())
+    }
+
+    pub(crate) fn parse_compat(s: &str, compat: &Compat) -> Result<Rule, Error> {
         let mut seen: Vec<String> = Vec::new();
         let mut freq = None;
         let mut rule = Rule::empty(Freq::Daily);
-        for part in s.split(';').filter(|p| !p.trim().is_empty()) {
-            let (k, v) = part
-                .split_once('=')
-                .ok_or_else(|| Error::rule(format!("rule part '{part}' has no '='")))?;
-            let k = k.trim().to_ascii_uppercase();
-            let v = v.trim();
-            if seen.contains(&k) {
-                // §3.3.10: rule parts "MUST NOT occur more than once".
-                return Err(Error::rule(format!("{k} occurs more than once")));
-            }
-            seen.push(k.clone());
-            match k.as_str() {
-                "RSCALE" => {
-                    if v.is_empty() {
-                        return Err(Error::rule("RSCALE is empty"));
+        for (index, part) in split_rule_parts_with(s, compat.empty_parts())?
+            .into_iter()
+            .enumerate()
+        {
+            // A-PD 5: every error from one rule part records its position.
+            (|| -> Result<(), Error> {
+                let (k, v) = part
+                    .split_once('=')
+                    .ok_or_else(|| Error::rule(format!("rule part '{part}' has no '='")))?;
+                let k = k.trim().to_ascii_uppercase();
+                let v = v.trim();
+                if seen.contains(&k) {
+                    // §3.3.10: rule parts "MUST NOT occur more than once".
+                    return Err(Error::rule(format!("{k} occurs more than once")));
+                }
+                seen.push(k.clone());
+                match k.as_str() {
+                    "RSCALE" => {
+                        if v.is_empty() {
+                            return Err(Error::rule("RSCALE is empty"));
+                        }
+                        rule.rscale = Some(v.to_string())
                     }
-                    rule.rscale = Some(v.to_string())
-                }
-                "SKIP" => {
-                    rule.skip = Some(match v.to_ascii_uppercase().as_str() {
-                        "OMIT" => Skip::Omit,
-                        "BACKWARD" => Skip::Backward,
-                        "FORWARD" => Skip::Forward,
-                        _ => return Err(Error::rule(format!("bad SKIP '{v}'"))),
-                    })
-                }
-                "FREQ" => {
-                    freq = Some(
-                        Freq::parse(&v.to_ascii_uppercase())
-                            .ok_or_else(|| Error::rule(format!("unknown FREQ '{v}'")))?,
-                    )
-                }
-                "INTERVAL" => {
-                    rule.interval = v
-                        .parse()
-                        .ok()
-                        .filter(|n: &u32| *n >= 1)
-                        .ok_or_else(|| Error::rule("INTERVAL must be a positive integer"))?
-                }
-                "COUNT" => {
-                    rule.count = Some(
-                        v.parse()
+                    "SKIP" => {
+                        rule.skip = Some(match v.to_ascii_uppercase().as_str() {
+                            "OMIT" => Skip::Omit,
+                            "BACKWARD" => Skip::Backward,
+                            "FORWARD" => Skip::Forward,
+                            _ => return Err(Error::rule(format!("bad SKIP '{v}'"))),
+                        })
+                    }
+                    "FREQ" => {
+                        freq = Some(
+                            Freq::parse(&v.to_ascii_uppercase())
+                                .ok_or_else(|| Error::rule(format!("unknown FREQ '{v}'")))?,
+                        )
+                    }
+                    "INTERVAL" => {
+                        rule.interval = v
+                            .parse()
                             .ok()
                             .filter(|n: &u32| *n >= 1)
-                            .ok_or_else(|| Error::rule("COUNT must be a positive integer"))?,
-                    )
-                }
-                "UNTIL" => {
-                    rule.until = Some(if v.contains('T') {
-                        let (dt, utc) = parse_date_time_raw(v)?;
-                        if utc {
-                            Until::Utc(dt)
-                        } else {
-                            Until::Floating(dt)
-                        }
-                    } else {
-                        Until::Date(parse_date(v)?)
-                    })
-                }
-                "WKST" => {
-                    rule.wkst = Weekday::parse(&v.to_ascii_uppercase())
-                        .ok_or_else(|| Error::rule(format!("bad WKST '{v}'")))?
-                }
-                // §3.3.10: valid values 0 to 60. A second of 60 is read as 59
-                // per §3.3.5 ("SHOULD interpret the second 60 as equivalent
-                // to the second 59").
-                "BYSECOND" => {
-                    let mut l: Vec<u8> = int_list(&k, v, |n: u8| n <= 60)?
-                        .into_iter()
-                        .map(|n| n.min(59))
-                        .collect();
-                    l.dedup();
-                    rule.by_second = l
-                }
-                "BYMINUTE" => rule.by_minute = int_list(&k, v, |n: u8| n <= 59)?,
-                "BYHOUR" => rule.by_hour = int_list(&k, v, |n: u8| n <= 23)?,
-                "BYDAY" => {
-                    let mut l = Vec::new();
-                    for item in v.split(',') {
-                        let item = item.trim().to_ascii_uppercase();
-                        // ASCII check keeps split_at on a char boundary
-                        // (found by fuzzing).
-                        if item.len() < 2 || !item.is_ascii() {
-                            return Err(Error::rule(format!("bad BYDAY '{item}'")));
-                        }
-                        let (num, wd) = item.split_at(item.len() - 2);
-                        let weekday = Weekday::parse(wd)
-                            .ok_or_else(|| Error::rule(format!("bad BYDAY '{item}'")))?;
-                        let ordinal = if num.is_empty() {
-                            None
-                        } else {
-                            let n: i16 = num
-                                .strip_prefix('+')
-                                .unwrap_or(num)
-                                .parse()
-                                .map_err(|_| Error::rule(format!("bad BYDAY '{item}'")))?;
-                            if n == 0 || n.abs() > 53 {
-                                return Err(Error::rule(format!(
-                                    "BYDAY ordinal out of range in '{item}'"
-                                )));
+                            .ok_or_else(|| Error::rule("INTERVAL must be a positive integer"))?
+                    }
+                    "COUNT" => {
+                        rule.count = Some(
+                            v.parse()
+                                .ok()
+                                .filter(|n: &u32| *n >= 1)
+                                .ok_or_else(|| Error::rule("COUNT must be a positive integer"))?,
+                        )
+                    }
+                    "UNTIL" => {
+                        rule.until = Some(if v.contains('T') {
+                            let (dt, utc) = parse_date_time_raw(v)?;
+                            if utc {
+                                Until::Utc(dt)
+                            } else {
+                                Until::Floating(dt)
                             }
-                            Some(n)
-                        };
-                        let e = ByDay { ordinal, weekday };
-                        if !l.contains(&e) {
-                            l.push(e);
+                        } else {
+                            Until::Date(parse_date(v)?)
+                        })
+                    }
+                    "WKST" => {
+                        rule.wkst = Weekday::parse(&v.to_ascii_uppercase())
+                            .ok_or_else(|| Error::rule(format!("bad WKST '{v}'")))?
+                    }
+                    // §3.3.10: valid values 0 to 60. A second of 60 is read as 59
+                    // per §3.3.5 ("SHOULD interpret the second 60 as equivalent
+                    // to the second 59").
+                    "BYSECOND" => {
+                        // End state, build step 4: LeapSecondPolicy::NoSecond60
+                        // keeps 60 (the plan then matches no second for it).
+                        let keep60 = compat.leap_second() == LeapSecondPolicy::NoSecond60;
+                        let mut l: Vec<u8> = int_list(&k, v, |n: u8| n <= 60)?
+                            .into_iter()
+                            .map(|n| if keep60 { n } else { n.min(59) })
+                            .collect();
+                        l.dedup();
+                        rule.by_second = l
+                    }
+                    "BYMINUTE" => rule.by_minute = int_list(&k, v, |n: u8| n <= 59)?,
+                    "BYHOUR" => rule.by_hour = int_list(&k, v, |n: u8| n <= 23)?,
+                    "BYDAY" => {
+                        let mut l = Vec::new();
+                        for item in v.split(',') {
+                            let item = item.trim().to_ascii_uppercase();
+                            // ASCII check keeps split_at on a char boundary
+                            // (found by fuzzing).
+                            if item.len() < 2 || !item.is_ascii() {
+                                return Err(Error::rule(format!("bad BYDAY '{item}'")));
+                            }
+                            let (num, wd) = item.split_at(item.len() - 2);
+                            let weekday = Weekday::parse(wd)
+                                .ok_or_else(|| Error::rule(format!("bad BYDAY '{item}'")))?;
+                            let ordinal = if num.is_empty() {
+                                None
+                            } else {
+                                let n: i16 = num
+                                    .strip_prefix('+')
+                                    .unwrap_or(num)
+                                    .parse()
+                                    .map_err(|_| Error::rule(format!("bad BYDAY '{item}'")))?;
+                                if n == 0 || n.abs() > 53 {
+                                    return Err(Error::rule(format!(
+                                        "BYDAY ordinal out of range in '{item}'"
+                                    )));
+                                }
+                                Some(n)
+                            };
+                            l.push(ByDay { ordinal, weekday });
                         }
+                        l.sort();
+                        l.dedup();
+                        rule.by_day = l
                     }
-                    rule.by_day = l
-                }
-                // With RSCALE the ranges are the calendar's (RFC 7529 §4 item
-                // 1); they are checked against it in plan.rs (ADR-0033).
-                "BYMONTHDAY" => {
-                    rule.by_month_day = int_list(&k, v, |n: i16| n != 0 && (-99..=99).contains(&n))?
-                }
-                "BYYEARDAY" => {
-                    rule.by_year_day =
-                        int_list(&k, v, |n: i16| n != 0 && (-999..=999).contains(&n))?
-                }
-                "BYWEEKNO" => {
-                    rule.by_week_no = int_list(&k, v, |n: i8| n != 0 && (-53..=53).contains(&n))?
-                }
-                "BYMONTH" => {
-                    let mut l = Vec::new();
-                    for item in v.split(',') {
-                        let m = MonthId::parse(item)
-                            .ok_or_else(|| Error::rule(format!("bad BYMONTH value '{item}'")))?;
-                        l.push(m);
+                    // With RSCALE the ranges are the calendar's (RFC 7529 §4 item
+                    // 1); they are checked against it in plan.rs (ADR-0033).
+                    "BYMONTHDAY" => {
+                        rule.by_month_day =
+                            int_list(&k, v, |n: i16| n != 0 && (-99..=99).contains(&n))?
                     }
-                    l.sort();
-                    l.dedup();
-                    rule.by_month = l
+                    "BYYEARDAY" => {
+                        rule.by_year_day =
+                            int_list(&k, v, |n: i16| n != 0 && (-999..=999).contains(&n))?
+                    }
+                    "BYWEEKNO" => {
+                        rule.by_week_no =
+                            int_list(&k, v, |n: i8| n != 0 && (-53..=53).contains(&n))?
+                    }
+                    "BYMONTH" => {
+                        let mut l = Vec::new();
+                        for item in v.split(',') {
+                            let m = MonthId::parse(item).ok_or_else(|| {
+                                Error::rule(format!("bad BYMONTH value '{item}'"))
+                            })?;
+                            l.push(m);
+                        }
+                        l.sort();
+                        l.dedup();
+                        rule.by_month = l
+                    }
+                    "BYSETPOS" => {
+                        rule.by_set_pos =
+                            int_list(&k, v, |n: i16| n != 0 && (-999..=999).contains(&n))?
+                    }
+                    other => {
+                        return Err(Error::rule(format!("unsupported rule part '{other}'")));
+                    }
                 }
-                "BYSETPOS" => {
-                    rule.by_set_pos = int_list(&k, v, |n: i16| n != 0 && (-999..=999).contains(&n))?
-                }
-                other => {
-                    return Err(Error::rule(format!("unsupported rule part '{other}'")));
-                }
-            }
+                Ok(())
+            })()
+            .map_err(|e| e.in_rule_part(index + 1))?;
         }
         rule.freq = freq.ok_or_else(|| Error::rule("FREQ is required"))?;
+        // RFC 8984 §4.3.3: `rscale` defaults to "gregorian", so a SKIP
+        // without RSCALE is read with RSCALE=GREGORIAN (opt-in).
+        if compat.rscale_skip_without_rscale() && rule.skip.is_some() && rule.rscale.is_none() {
+            rule.rscale = Some("GREGORIAN".to_string());
+        }
         rule.check()?;
         Ok(rule)
     }
@@ -388,7 +594,9 @@ impl Rule {
         if self.count == Some(0) {
             return Err(Error::rule("COUNT must be a positive integer"));
         }
-        if self.by_second.iter().any(|&n| n > 59) {
+        // 60 only from a parse under LeapSecondPolicy::NoSecond60; every
+        // plan reads it by the policy of its set (end state, build step 4).
+        if self.by_second.iter().any(|&n| n > 60) {
             return Err(Error::rule("BYSECOND out of range"));
         }
         if self.by_minute.iter().any(|&n| n > 59) {
@@ -407,10 +615,11 @@ impl Rule {
         if self.by_month_day.iter().any(|&n| n == 0 || n.abs() > 99) {
             return Err(Error::rule("BYMONTHDAY out of range"));
         }
-        if self.by_year_day.iter().any(|&n| n == 0 || n.abs() > 999)
-            || self.by_set_pos.iter().any(|&n| n == 0 || n.abs() > 999)
-        {
-            return Err(Error::rule("BYYEARDAY or BYSETPOS out of range"));
+        if self.by_year_day.iter().any(|&n| n == 0 || n.abs() > 999) {
+            return Err(Error::rule("BYYEARDAY out of range"));
+        }
+        if self.by_set_pos.iter().any(|&n| n == 0 || n.abs() > 999) {
+            return Err(Error::rule("BYSETPOS out of range"));
         }
         if self.by_week_no.iter().any(|&n| n == 0 || n.abs() > 53) {
             return Err(Error::rule("BYWEEKNO out of range"));
@@ -420,12 +629,8 @@ impl Rule {
         {
             return Err(Error::rule("RSCALE is empty"));
         }
-        // INVARIANT relied on by the plan: lists are sorted and unique.
-        let unique_days = self
-            .by_day
-            .iter()
-            .enumerate()
-            .all(|(i, d)| !self.by_day[..i].contains(d));
+        // INVARIANT relied on by the plan and by `Rule` equality: lists are
+        // sorted and unique (BYDAY in `ByDay`'s canonical order).
         if !(sorted_unique(&self.by_second)
             && sorted_unique(&self.by_minute)
             && sorted_unique(&self.by_hour)
@@ -434,7 +639,7 @@ impl Rule {
             && sorted_unique(&self.by_week_no)
             && sorted_unique(&self.by_month)
             && sorted_unique(&self.by_set_pos)
-            && unique_days)
+            && sorted_unique(&self.by_day))
         {
             return Err(Error::rule("rule part lists must be sorted and unique"));
         }
@@ -556,13 +761,7 @@ impl RuleBuilder {
         self
     }
     pub fn by_day(mut self, v: &[ByDay]) -> Self {
-        let mut l = Vec::new();
-        for d in v {
-            if !l.contains(d) {
-                l.push(*d);
-            }
-        }
-        self.rule.by_day = l;
+        self.rule.by_day = norm(v);
         self
     }
     pub fn by_month_day(mut self, v: &[i16]) -> Self {

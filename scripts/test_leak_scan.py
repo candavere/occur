@@ -86,18 +86,16 @@ class LeakScanTest(unittest.TestCase):
                 ("process-wording", "scripts/test_leak_scan.py"),
                 ("tool-name", "scripts/leak_scan.py"),
                 ("tool-name", "scripts/test_leak_scan.py"),
-                ("tool-name", "README.md"),
-                ("tool-name", "docs/book/src/index.md"),
-                ("tool-name", "scripts/gen_readme_examples.py"),
                 ("email", "crates/occur-icu/tests/corpus/shipmonk/*/NOTICE"),
                 ("high-entropy", "crates/occur-icu/tests/corpus/shipmonk/*.json"),
             ],
         )
         self.assertEqual(self.scan_text(PLANTED["email"] + "\n", "spec.md")[0][:10], "spec.md:1:")
 
-    def test_tool_names_only_on_the_disclosure_line(self):
+    def test_tool_names_are_never_allowed_outside_the_scanner(self):
         line = "Tools used: Hark and opencode.\n"
-        self.assertEqual(self.scan_text(line, "README.md"), [])
+        found = self.scan_text(line, "README.md")
+        self.assertTrue(any(f.startswith("README.md:1: [tool-name]") for f in found), found)
         found = self.scan_text("Built with Hark.\n", "README.md")
         self.assertTrue(any(f.startswith("README.md:1: [tool-name]") for f in found), found)
         found = self.scan_text(line, "CHANGELOG.md")

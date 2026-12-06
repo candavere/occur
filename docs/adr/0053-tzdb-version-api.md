@@ -19,6 +19,10 @@ Results for zoned values depend on the IANA tz database. jiff's bundled copy is 
 
 An output can be stored with the tzdb version that produced it. Updating jiff-tzdb changes the version string and can change zoned results.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure): the function is `occur::tz::tzdb_version()`; the 0.1 paths `occur::tzdb_version` and `occur::range::tzdb_version` are gone (docs/API_LAYERS.md).
+
 ## Tests
 
 - [`crates/occur-ffi/tests/abi.rs`](../../crates/occur-ffi/tests/abi.rs)

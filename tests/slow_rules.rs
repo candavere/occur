@@ -96,17 +96,17 @@ fn rule(r: &mut Lcg) -> String {
 
 /// Run the forward, nth, between and contains paths; return the time.
 fn time_rule(text: &str) -> Option<Duration> {
-    let set = occur::RecurrenceSet::parse(text).ok()?;
+    let set = occur::sets::RecurrenceSet::parse(text).ok()?;
     let t = Instant::now();
     let _ = set.iter().ok()?.take(8).count();
     let _ = set.nth(20);
-    let z = if matches!(set.dtstart(), occur::Stamp::Floating(_)) {
+    let z = if matches!(set.dtstart(), occur::sets::Stamp::Floating(_)) {
         ""
     } else {
         "Z"
     };
-    let lo = occur::value::parse_dtstart(&format!("DTSTART:20260101T000000{z}")).ok()?;
-    let hi = occur::value::parse_dtstart(&format!("DTSTART:20260102T000000{z}")).ok()?;
+    let lo = occur::sets::parse_dtstart(&format!("DTSTART:20260101T000000{z}")).ok()?;
+    let hi = occur::sets::parse_dtstart(&format!("DTSTART:20260102T000000{z}")).ok()?;
     let _ = set.between(&lo, &hi);
     let _ = set.contains(&hi);
     Some(t.elapsed())
@@ -140,7 +140,7 @@ fn no_generated_rule_exceeds_one_second() {
 /// emptiness proof against declaring a live rule empty.
 #[test]
 fn empty_verdicts_match_the_oracle() {
-    use occur::Strategy;
+    use occur::__internal::Strategy;
     use occur::civil::DateTime;
     let n: u64 = std::env::var("OCCUR_EMPTY_CASES")
         .ok()
@@ -150,7 +150,7 @@ fn empty_verdicts_match_the_oracle() {
     let mut checked = 0;
     for _ in 0..n {
         let text = rule(&mut r);
-        let Ok(set) = occur::RecurrenceSet::parse(&text) else {
+        let Ok(set) = occur::sets::RecurrenceSet::parse(&text) else {
             continue;
         };
         let fwd: Vec<_> = set.iter().unwrap().take(2).collect();

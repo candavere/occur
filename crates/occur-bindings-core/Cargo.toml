@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+[package]
+name = "occur-bindings-core"
+authors = ["Deep Mehta"]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+description = "Internal: the shared Rust layer of Occur's language bindings (end state, build step 6)"
+repository = "https://github.com/candavere/occur"
+# Internal to this workspace; never published (end state, section 4).
+publish = false
+
+[dependencies]
+occur = { version = "0.2.0", path = "../..", features = ["std"] }
+occur-icu = { version = "0.2.0", path = "../occur-icu" }

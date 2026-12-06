@@ -5,7 +5,7 @@
 # `cargo bench --bench expand` run (offline from vendor/ when present), labelled with host and date.
 # No competitor libraries are run here; see ADR-0019.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 . scripts/lib.sh
 OUT=${1:-docs/BENCHMARKS.md}
 LOG=$(mktemp)
@@ -23,7 +23,7 @@ cargo bench $OFFLINE -p occur-icu --bench rscale >>"$LOG" 2>&1 || RC=$?
   echo "and \`cargo bench -p occur-icu --bench rscale\`"
   echo "(ADR-0019, ADR-0043). The block below is their output, unedited."
   echo "Numbers are from a single machine and only compare scenarios within this run."
-  echo "Head-to-head numbers against rust-rrule are in [docs/benchmark-rrule.md](https://github.com/candavere/occur/blob/main/docs/benchmark-rrule.md) (this report is [docs/BENCHMARKS.md](https://github.com/candavere/occur/blob/main/docs/BENCHMARKS.md))."
+  echo "The comparison against rust-rrule is described in [docs/benchmark-rrule.md](https://github.com/candavere/occur/blob/main/docs/benchmark-rrule.md) (this report is [docs/BENCHMARKS.md](https://github.com/candavere/occur/blob/main/docs/BENCHMARKS.md))."
   echo
   echo "- Run started (UTC): $START"
   echo "- Host: $(uname -srm), $(python3 -c 'import os;print(os.cpu_count() or 1)') CPUs"

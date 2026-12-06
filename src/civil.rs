@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Proleptic Gregorian civil (wall-clock) arithmetic.
+//! Layer 2: dates and times without a zone, and proleptic Gregorian civil
+//! (wall-clock) arithmetic.
 //!
 //! ADR-0003: all recurrence maths in Occur happens on civil dates and
 //! times; time zones are applied only at the very end (see `tz.rs`). Day
@@ -9,8 +10,10 @@
 use core::fmt;
 
 /// Day of the week. `MO` is index 0, `SU` is index 6.
+///
+/// Not `#[non_exhaustive]`: the week has seven days, so a `match` on
+/// `Weekday` may be exhaustive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[non_exhaustive]
 pub enum Weekday {
     Mo,
     Tu,
@@ -102,15 +105,29 @@ pub fn weekday_of_days(z: i64) -> Weekday {
     Weekday::from_index(z + 3)
 }
 
-/// A valid civil date.
+/// A valid civil date. Built with [`Date::new`] (checked) or
+/// [`Date::from_days`]; the fields are private, so every `Date` is valid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Date {
-    pub year: i32,
-    pub month: u8,
-    pub day: u8,
+    pub(crate) year: i32,
+    pub(crate) month: u8,
+    pub(crate) day: u8,
 }
 
 impl Date {
+    /// The proleptic Gregorian year.
+    pub fn year(self) -> i32 {
+        self.year
+    }
+    /// The month, 1 to 12.
+    pub fn month(self) -> u8 {
+        self.month
+    }
+    /// The day of the month, 1 to 31.
+    pub fn day(self) -> u8 {
+        self.day
+    }
+
     /// Returns `None` for invalid dates such as 30 February.
     pub fn new(year: i32, month: u8, day: u8) -> Option<Date> {
         crate::kernels::gregorian_date_valid(year, month, day).then_some(Date { year, month, day })
@@ -145,16 +162,34 @@ impl fmt::Display for Date {
     }
 }
 
-/// A valid civil date-time with whole seconds (0..=59).
+/// A valid civil date-time with whole seconds (0..=59). Built with
+/// [`DateTime::new`] (checked), [`DateTime::midnight`] or
+/// [`DateTime::from_civil_seconds`]; the fields are private.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DateTime {
-    pub date: Date,
-    pub hour: u8,
-    pub minute: u8,
-    pub second: u8,
+    pub(crate) date: Date,
+    pub(crate) hour: u8,
+    pub(crate) minute: u8,
+    pub(crate) second: u8,
 }
 
 impl DateTime {
+    pub fn date(self) -> Date {
+        self.date
+    }
+    /// 0 to 23.
+    pub fn hour(self) -> u8 {
+        self.hour
+    }
+    /// 0 to 59.
+    pub fn minute(self) -> u8 {
+        self.minute
+    }
+    /// 0 to 59 (a leap second 60 is read as 59, ADR-0025).
+    pub fn second(self) -> u8 {
+        self.second
+    }
+
     pub fn new(date: Date, hour: u8, minute: u8, second: u8) -> Option<DateTime> {
         if hour > 23 || minute > 59 || second > 59 {
             return None;

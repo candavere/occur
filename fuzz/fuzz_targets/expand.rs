@@ -2,10 +2,14 @@
 // Copyright (C) 2026 Deep Mehta
 //! Expanding any rule that parses never panics, output is strictly
 //! increasing, and the two strategies agree on a short window (ADR-0042).
+//! An oracle error is a failure unless the cursor, over the same horizon,
+//! fails with the same error kind (end-state amendment of ADR-0042; before
+//! it, an oracle error skipped the comparison silently).
 #![no_main]
 use libfuzzer_sys::fuzz_target;
+use occur::__internal::Strategy;
+use occur::sets::RecurrenceSet;
 use occur::civil::DateTime;
-use occur::{RecurrenceSet, Strategy};
 
 fuzz_target!(|data: &[u8]| {
     let Ok(s) = std::str::from_utf8(data) else {
@@ -35,9 +39,15 @@ fuzz_target!(|data: &[u8]| {
                 .filter(|o| o.key() <= cut)
                 .map(|o| o.to_string())
                 .collect();
-            if let Ok(b) = set.expand(Strategy::Oracle, h, a.len()) {
-                let b: Vec<String> = b.iter().map(|o| o.to_string()).collect();
-                assert_eq!(a, b);
+            match set.expand(Strategy::Oracle, h, a.len()) {
+                Ok(b) => {
+                    let b: Vec<String> = b.iter().map(|o| o.to_string()).collect();
+                    assert_eq!(a, b);
+                }
+                Err(e) => match set.expand(Strategy::Cursor, h, a.len()) {
+                    Err(c) if c.kind() == e.kind() => {}
+                    other => panic!("oracle failed with {e:?}, cursor gave {other:?}: {text:?}"),
+                },
             }
         }
     }

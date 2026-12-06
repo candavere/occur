@@ -74,6 +74,10 @@ pub fn max_instant() -> i64 {
 /// The version of the IANA time zone database bundled into this build
 /// (ADR-0053). Results for zoned values are deterministic for a given
 /// Occur version and `Cargo.lock`; this string names the tzdb they used.
+///
+/// Only with the `bundled-tzdb` feature (on by default and with `std`;
+/// ADR-0002, amended): a no_std build without it bundles no tzdb.
+#[cfg(feature = "bundled-tzdb")]
 pub fn tzdb_version() -> &'static str {
     jiff_tzdb::VERSION
 }

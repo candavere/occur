@@ -3,10 +3,11 @@
 //! ICU4X-backed calendar systems for Occur's RFC 7529 RSCALE (ADR-0030).
 //!
 //! ```
-//! use occur::{Options, RecurrenceSet};
+//! use occur::options::Options;
+//! use occur::sets::RecurrenceSet;
 //! use std::sync::Arc;
 //!
-//! let opts = Options::default().with_calendars(Arc::new(occur_icu::IcuCalendars));
+//! let opts = Options::default().with_calendars(Arc::new(occur_icu::IcuCalendars::new()));
 //! let set = RecurrenceSet::parse_with(
 //!     "DTSTART;VALUE=DATE:20130210\nRRULE:RSCALE=CHINESE;FREQ=YEARLY;COUNT=2",
 //!     &opts,
@@ -22,12 +23,28 @@
 //! codes do not use that numbering (Adar I is `M05L`), so no remapping is
 //! needed. `tests/rfc7529.rs` checks this against the RFC's Hebrew table
 //! (ADR-0032).
+//!
+//! The crate is `no_std` and needs only `alloc` (ADR-0040, amended), so it
+//! builds for embedded targets with `default-features = false` on `occur`.
+//! The opt-in `std` feature only turns on `occur/std`.
 
+#![no_std]
+#![forbid(unsafe_code)]
+
+extern crate alloc;
+
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+
+// End state, build step 9: the crate README's example is a doc-test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 use icu_calendar::error::DateNewError;
 use icu_calendar::types::{DateFields, Month, RataDie};
 use icu_calendar::{AnyCalendar, AnyCalendarKind, Date, Ref};
-use occur::calendar::{CalDate, CalResult, Calendar, CalendarProvider, MonthId, OutOfRange};
-use std::sync::Arc;
+use occur::builder::MonthId;
+use occur::spec::calendar::{CalDate, CalResult, Calendar, CalendarProvider, OutOfRange};
 
 /// RataDie of 1970-01-01 (Occur's day 0).
 const UNIX_RD: i64 = 719_163;
@@ -35,7 +52,7 @@ const UNIX_RD: i64 = 719_163;
 /// ICU4X builds dates only for extended years -9999..=9999 of the
 /// calendar's own numbering (`CONSTRUCTOR_YEAR_RANGE` in icu_calendar 2.4).
 /// Outside it every operation reports [`OutOfRange`] (ADR-0052).
-pub const YEARS: std::ops::RangeInclusive<i32> = -9999..=9999;
+pub const YEARS: core::ops::RangeInclusive<i32> = -9999..=9999;
 
 fn check_year(year: i32) -> CalResult<()> {
     if YEARS.contains(&year) {
@@ -123,10 +140,10 @@ impl IcuCalendar {
     }
 
     fn month(m: MonthId) -> Month {
-        if m.leap {
-            Month::leap(m.num)
+        if m.is_leap() {
+            Month::leap(m.num())
         } else {
-            Month::new(m.num)
+            Month::new(m.num())
         }
     }
 }
@@ -148,10 +165,7 @@ impl Calendar for IcuCalendar {
         let mi = d.month();
         Ok(CalDate {
             year,
-            month: MonthId {
-                num: mi.number(),
-                leap: mi.to_input().is_leap(),
-            },
+            month: month_id(mi.number(), mi.to_input().is_leap()),
             day: d.day_of_month().0,
         })
     }
@@ -171,10 +185,7 @@ impl Calendar for IcuCalendar {
             f.day = Some(1);
             if let Ok(d) = Date::try_from_fields(f, Default::default(), Ref(&self.cal)) {
                 let mi = d.month();
-                out.push(MonthId {
-                    num: mi.number(),
-                    leap: mi.to_input().is_leap(),
-                });
+                out.push(month_id(mi.number(), mi.to_input().is_leap()));
             }
         }
         Ok(out)
@@ -212,17 +223,36 @@ impl Calendar for IcuCalendar {
     }
 }
 
+/// An ICU4X month as Occur's month identifier.
+fn month_id(num: u8, leap: bool) -> MonthId {
+    if leap {
+        MonthId::leap(num)
+    } else {
+        MonthId::new(num)
+    }
+}
+
 /// Provider for every CLDR calendar ICU4X implements deterministically.
+/// Built with [`IcuCalendars::new`] or `Default`; the private field keeps
+/// room for settings without a breaking change.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct IcuCalendars;
+pub struct IcuCalendars {
+    _private: (),
+}
+
+impl IcuCalendars {
+    pub const fn new() -> IcuCalendars {
+        IcuCalendars { _private: () }
+    }
+}
 
 impl CalendarProvider for IcuCalendars {
     fn calendar(&self, cldr_name: &str) -> Option<Arc<dyn Calendar>> {
-        // Gregorian stays Occur's native implementation (BYWEEKNO, speed).
+        // Gregorian stays Occur's native implementation (BYWEEKNO, and no ICU4X round trip).
         if cldr_name == "gregory" {
-            return occur::BuiltinCalendars.calendar(cldr_name);
+            return occur::spec::calendar::BuiltinCalendars::new().calendar(cldr_name);
         }
-        let name: &'static str = occur::calendar::CLDR_CALENDARS
+        let name: &'static str = occur::spec::calendar::CLDR_CALENDARS
             .iter()
             .find(|c| c.name == cldr_name)?
             .name;

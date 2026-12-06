@@ -19,6 +19,10 @@ STANDARD and DAYLIGHT sub-components are parsed (DTSTART, TZOFFSETFROM, TZOFFSET
 
 Beyond the last onset the final offset continues.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 3b: `VTimeZone::onsets` and `VTimeZone::compile` walk the observance rules under one step budget for the whole VTIMEZONE: `Options::step_budget` when the block is read by `RecurrenceSet::parse_with`, the default budget otherwise. A VTIMEZONE that needs more returns `StepBudgetExceeded` instead of compiling (tests/analysis_budget.rs).
+
 ## Tests
 
 - [`tests/vtimezone.rs`](../../tests/vtimezone.rs)

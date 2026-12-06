@@ -14,6 +14,10 @@
 # non-zero when any target crashes, times out or runs out of memory (any
 # non-zero libFuzzer exit), after writing the report.
 set -u
+# Fail a pipeline when any stage fails, where the shell has the option
+# (bash, zsh, ksh, busybox ash and dash 0.5.11+ do; POSIX added it in 2024).
+# shellcheck disable=SC3040
+if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 cd "$(dirname "$0")/.." || exit 1
 SECS=${1:-60}
 RANGE_SECS=${2:-$(( SECS > 600 ? SECS : 600 ))}
@@ -26,8 +30,11 @@ UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.
   cargo +nightly --version
 } >"$OUT"
 # ADR-0061: limits is the uncapped cursor/oracle/nth differential.
+# End state: cursor_parity (access calls against the cursor), compat (the
+# parse options; a placeholder until Compat exists) and cartesian_dos (huge
+# BYxxx products within the step budget).
 FAILED=""
-for t in parse expand codec slow range_end limits; do
+for t in parse expand codec slow range_end limits cursor_parity compat cartesian_dos; do
   mkdir -p "fuzz/corpus/$t"
   # Committed seeds (every range-end reproduction) start the corpus.
   if [ -d "fuzz/seeds/$t" ]; then cp -n fuzz/seeds/"$t"/* "fuzz/corpus/$t/" 2>/dev/null || true; fi
@@ -35,9 +42,11 @@ for t in parse expand codec slow range_end limits; do
   [ "$t" = range_end ] && t_secs=$RANGE_SECS
   [ "$t" = limits ] && t_secs=$LIMITS_SECS
   log=$(mktemp)
-  # The time-budget target runs uninstrumented by a sanitizer (ADR-0010).
+  # The time-budget targets run uninstrumented by a sanitizer (ADR-0010):
+  # slow and cartesian_dos assert wall-clock bounds.
   san=address
   [ "$t" = slow ] && san=none
+  [ "$t" = cartesian_dos ] && san=none
   # limits makes up to 16 calls per input, each allowed the library's
   # default step budget (2,000,000 periods, ADR-0063). Before 0.1.0 a
   # never-matching MINUTELY input took 0.8 s in release and over 10 s under

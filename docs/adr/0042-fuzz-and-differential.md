@@ -22,6 +22,8 @@ Every case of the differential that is not an exact agreement is persisted in `d
 ## Amendments
 
 - 0.1.1: The CI `fuzz-smoke` job no longer has `continue-on-error`, and `scripts/fuzz_run.sh` exits 1 when any target crashes, times out or runs out of memory (it used to record each exit code and exit 0).
+- End state (unreleased, version to be chosen by the maintainer): Build step 2: the `expand` target no longer skips the comparison when the internal oracle returns an error; that is a failure unless the cursor returns the same error kind. New targets `cursor_parity`, `compat` (a placeholder over the existing parse options until the Compat policy exists) and `cartesian_dos` (huge BYxxx products within the step budget, run without a sanitizer); their checks are shared with tests/fuzz_regressions.rs. The scripts set `pipefail` where the shell supports it. The full YEARLY cartesian product does not yet meet the cartesian_dos bound; its replay is ignored until build step 3.
+- End state (unreleased, version to be chosen by the maintainer): Build step 3: the `cartesian_dos` replay of the full YEARLY product with BYSETPOS runs again (it is no longer `#[ignore]`d) and passes; seeds for the full product without BYSETPOS, with COUNT, and a MONTHLY full product were added.
 
 ## Tests
 

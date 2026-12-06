@@ -9,13 +9,17 @@ license that allows use in an Apache-2.0 project (ADR-0022).
 
 ## Runtime: `occur`, `occur-icu`, `occur-cli`
 
-Normal and build dependencies of the published crates, on every target.
-These are what a user of the library or the CLI builds.
+Normal and build dependencies of the published crates, on every target
+and with every optional feature (`serde`, `chrono`, `time`). These are
+what a user of the library or the CLI builds.
 
 | Crate | Version | License (as declared) | Permissive-compatible |
 |---|---|---|---|
+| autocfg | 1.5.1 | Apache-2.0 OR MIT | yes |
 | calendrical_calculations | 0.2.4 | Apache-2.0 | yes |
+| chrono | 0.4.45 | MIT OR Apache-2.0 | yes |
 | core_maths | 0.1.1 | MIT | yes |
+| deranged | 0.5.9 | MIT OR Apache-2.0 | yes |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | yes |
 | icu_calendar | 2.4.0 | Unicode-3.0 | yes |
 | icu_calendar_data | 2.4.0 | Unicode-3.0 | yes |
@@ -29,14 +33,22 @@ These are what a user of the library or the CLI builds.
 | jiff-tzdb | 1.0.0 | Unlicense OR MIT | yes |
 | libm | 0.2.16 | MIT | yes |
 | litemap | 0.8.3 | Unicode-3.0 | yes |
+| num-conv | 0.2.2 | MIT OR Apache-2.0 | yes |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 | yes |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | yes |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | yes |
 | potential_utf | 0.1.6 | Unicode-3.0 | yes |
+| powerfmt | 0.2.1 | MIT OR Apache-2.0 | yes |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | yes |
 | quote | 1.0.47 | MIT OR Apache-2.0 | yes |
+| serde | 1.0.229 | MIT OR Apache-2.0 | yes |
+| serde_core | 1.0.229 | MIT OR Apache-2.0 | yes |
+| serde_derive | 1.0.229 | MIT OR Apache-2.0 | yes |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | yes |
 | syn | 3.0.10 | MIT OR Apache-2.0 | yes |
 | synstructure | 0.14.0 | MIT | yes |
+| time | 0.3.55 | MIT OR Apache-2.0 | yes |
+| time-core | 0.1.9 | MIT OR Apache-2.0 | yes |
 | tinystr | 0.8.5 | Unicode-3.0 | yes |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | yes |
 | writeable | 0.6.4 | Unicode-3.0 | yes |
@@ -54,7 +66,6 @@ Added by the bindings (`publish = false`), built only from a checkout.
 
 | Crate | Version | License (as declared) | Permissive-compatible |
 |---|---|---|---|
-| autocfg | 1.5.1 | Apache-2.0 OR MIT | yes |
 | bumpalo | 3.20.4 | MIT OR Apache-2.0 | yes |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | yes |
 | heck | 0.5.0 | MIT OR Apache-2.0 | yes |
@@ -93,7 +104,6 @@ Never part of a published crate: dev-dependencies, the benchmark crate
 | cast | 0.3.0 | MIT OR Apache-2.0 | yes |
 | cc | 1.12.0 | MIT OR Apache-2.0 | yes |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 | yes |
-| chrono | 0.4.45 | MIT OR Apache-2.0 | yes |
 | chrono-tz | 0.10.4 | MIT OR Apache-2.0 | yes |
 | ciborium | 0.2.2 | Apache-2.0 | yes |
 | ciborium-io | 0.2.2 | Apache-2.0 | yes |
@@ -124,7 +134,6 @@ Never part of a published crate: dev-dependencies, the benchmark crate
 | libfuzzer-sys | 0.4.13 | (MIT OR Apache-2.0) AND NCSA | yes |
 | log | 0.4.35 | MIT OR Apache-2.0 | yes |
 | memchr | 2.8.3 | Unlicense OR MIT | yes |
-| num-traits | 0.2.19 | MIT OR Apache-2.0 | yes |
 | oorandom | 11.1.5 | MIT | yes |
 | page_size | 0.6.0 | MIT/Apache-2.0 | yes |
 | phf | 0.12.1 | MIT | yes |
@@ -140,9 +149,6 @@ Never part of a published crate: dev-dependencies, the benchmark crate
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | yes |
 | rrule | 0.14.0 | MIT OR Apache-2.0 | yes |
 | same-file | 1.0.6 | Unlicense/MIT | yes |
-| serde | 1.0.229 | MIT OR Apache-2.0 | yes |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 | yes |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 | yes |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | yes |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | yes |
 | siphasher | 1.0.4 | MIT OR Apache-2.0 | yes |
@@ -168,3 +174,18 @@ Never part of a published crate: dev-dependencies, the benchmark crate
 | zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | yes |
 | zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | yes |
 | zmij | 1.0.23 | MIT | yes |
+
+## Vendored data files
+
+Files from other projects that are copied into this repository rather than
+pulled in as crates.
+
+| File | Owner | License | Shipped in a published crate |
+|---|---|---|---|
+| `spec/cldr-calendar.xml` | Unicode, Inc. (Unicode CLDR) | The file's header: "Copyright © 1991-2015 Unicode, Inc." and "For terms of use, see http://www.unicode.org/copyright.html" (the Unicode data files license); the header is kept with the file | yes: the `occur` package includes it (the vendored list of CLDR calendar names, ADR-0030) |
+| `crates/occur-icu/tests/corpus/shipmonk/` | the shipmonk/rrule authors and the upstream projects named in each set's `NOTICE` | per set: MIT, BSD-3-Clause, Apache-2.0, or Apache-2.0 AND BSD-3-Clause, with each set's `NOTICE` and license text beside it | no: test data only |
+| `conformance/v1/cases/*.jsonl` (except `occur.jsonl`) | as the corpus set each case comes from (the `license` field of every case) | MIT, BSD-3-Clause or Apache-2.0; `conformance/v1/sources.toml` lists each input with its SHA-256 | no: conformance suite data |
+
+MPL-2.0 case sets of the same corpus (libical, Mozilla, ical.js) are never
+copied into the repository. `conformance/v1/fetch_mpl.py` downloads them
+into a gitignored cache, checked against pinned SHA-256 values.

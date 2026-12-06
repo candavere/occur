@@ -19,6 +19,12 @@ The brief asks for a docs site generated from the ADRs, RFC quotes, API, policy 
 
 The book is regenerated, never edited by hand.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure): the book is ordered Common tasks (docs/common-tasks.md), Guide (docs/guide.md), then a Reference section (docs/reference/README.md) holding the API layer table, the conformance report, how this is tested, DESIGN.md, incompatibilities, benchmarks, the benchmark report, SECURITY.md and the third-party licenses; the ADRs follow. The README is a front door of at most 15 lines before its first link (one sentence, the install line, one Layer 1 example), checked by `readme_front_door_is_short` (tests/repo_policy.rs). Content moved out of the README by depth, none deleted: the access examples, the CLI and `.ics` recipes to Common tasks; DST, folds, RSCALE and the limits to the Guide; the rust-rrule comparison to docs/reference/benchmarks.md, its numbers unchanged, with TODO lines for the Mac strict-compare table and the x86 sentence. The Rust blocks of the README, Common tasks and the Guide run as doc-tests (src/lib.rs).
+- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: the Reference benchmark page carries no numbers and no TODO table; it says "pending: Mac strict run" and how the numbers will be produced.
+- End state (unreleased, version to be chosen by the maintainer): Build step 9: the book has three parts. Part I, the user guide: Common tasks, the Guide, a Cookbook (`docs/cookbook.md`), ecosystem recipes (`docs/recipes/`: Rust with `ical`, the `.ics` recipe, Python `icalendar`, JavaScript Temporal, C next to libical), Incompatibilities and FAQ, and the package READMEs. Part II, migration guides (`docs/migration/`: the rrule crate, python-dateutil, rrule.js and rrule-temporal, libical, RFC 8984). Part III, the reference (API layers, conformance, testing, design, compatibility presets, the benchmark pages, security, third-party licenses, contributing, changelog), then the ADRs. `tools/build_docs.py` fails when a Markdown file under `docs/` or a crate README is not a page of the book, and turns absolute links to this repository's files into links inside the book when the file is a page. Built and link-checked with mdBook 0.5.4 and lychee 0.24.2 (offline and `--external`).
+
 ## Tests
 
 - [`tests/repo_policy.rs`](../../tests/repo_policy.rs)

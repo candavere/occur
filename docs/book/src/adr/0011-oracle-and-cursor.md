@@ -19,10 +19,17 @@ The cursor walks one FREQ period at a time with the expand/limit table. The orac
 
 The oracle is slow by design and only used in tests and as a CLI option with a horizon.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): The oracle is verification scaffolding, not API: `Strategy` is reached as `occur::__internal::Strategy` (it is no longer re-exported at the crate root), and `RecurrenceSet::expand`, `complete_below` and `nth_is_closed_form` are `#[doc(hidden)]`. The `kernels` and `steps` modules, `value::ContentLine` and `tz::{key_floor, key_ceiling, civil_floor, civil_ceiling}` are `#[doc(hidden)]` too and are also re-exported under `occur::__internal`, which the tests, fuzz targets, benchmarks and CLI use. Nothing behind `__internal` is covered by semver.
+- End state (unreleased, version to be chosen by the maintainer): Build step 2: an independent oracle, `tests/independent_oracle/`, shares no code with the library (own parser, calendar arithmetic and expand/limit logic; jiff only for zone lookups and the local-to-instant step) and is compared with the cursor and every access call on the RFC 5545 examples, the Gregorian RFC 7529 example and 3,000 fixed-seed random zoned, UTC, floating and DATE sets with DST transitions, RDATE, EXDATE, UNTIL, BYSETPOS and overrides. The cursor and the internal oracle described here still share the parser and the calendar arithmetic; the independent oracle is what does not. RSCALE, SKIP, VTIMEZONE, GapPolicy::Skip and multiple RRULEs are outside it (docs/testing.md).
+- End state (unreleased, version to be chosen by the maintainer): Build step 3c: a set with one RRULE and no RDATE, EXDATE or override is iterated by its cursor directly, with no merge; the merge path is unchanged for every other set. Both are compared with the independent oracle and with each other by the cursor parity checks.
+
 ## Tests
 
 - [`tests/properties.rs`](https://github.com/candavere/occur/blob/main/tests/properties.rs)
 - [`tests/rfc_examples.rs`](https://github.com/candavere/occur/blob/main/tests/rfc_examples.rs)
+- [`tests/common/mod.rs`](https://github.com/candavere/occur/blob/main/tests/common/mod.rs)
 
 ## Sources
 

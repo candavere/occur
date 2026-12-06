@@ -22,6 +22,7 @@ See CONFORMANCE.md for what ran.
 ## Amendments
 
 - 0.1.1: Corrected. The decision named a pinned stable Rust 1.100.1; there is no `rust-toolchain.toml`, and 1.100.1 is the version the recorded runs used.
+- End state (unreleased, version to be chosen by the maintainer): Kani rework: Corrected. The decision says that `src/kernels.rs`, which holds every harness, has not changed since `docs/verification/kani-run.txt` was recorded. The Kani rework changed `src/kernels.rs` and replaced that record. The new record is assembled from individual per-harness runs, not from one run of `scripts/kani_run.sh` on the final file, and its header says so; some of those runs were made on earlier revisions of `src/kernels.rs` (the civil day parts 01 to 11, before other harnesses changed) or under an earlier harness name with the same body. `docs/verification/kani-run.txt` therefore records the harness verdicts, not a run of the final file in one invocation.
 
 ## Tests
 

@@ -19,9 +19,16 @@ Instances print as RFC 3339 with offset and, for zoned values, the zone in brack
 
 Output is stable across platforms.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): The CLI adds `--json` (one JSON object per instance: `start` and `recurrence_id` as the text output prints them, `value_type`, `tzid`, `utc_offset_seconds`, and `key`, which is `Occurrence::key`), `--text` (each RRULE in English), `--ignore-unknown`, and a stderr notice when `--limit` cuts a finite set short (every RRULE with COUNT or UNTIL, or a `--between` window, or `--rev`); an unbounded set cut at the limit gets no notice.
+- End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure): the CLI's common form is `occur next "<RRULE>" --start <DTSTART> [--count N]`, the same instances and output as `--dtstart`, `--rrule` and `--limit N`, with a default count of 10 and no note when the count cuts a finite set short. The start is required. `--help` shows only the common options; the full list moved to `--help-all`. Every earlier invocation keeps working. Error messages on standard error are the library's one-line `Display` (ADR-0029, amended).
+- End state (unreleased, version to be chosen by the maintainer): Build step 3b: `--between` collects at most `--limit` + 1 instances (default 20) instead of the whole window; `--limit 0` still collects it all.
+
 ## Tests
 
 - [`crates/occur-ffi/tests/abi.rs`](https://github.com/candavere/occur/blob/main/crates/occur-ffi/tests/abi.rs)
+- [`crates/occur-cli/src/main.rs`](https://github.com/candavere/occur/blob/main/crates/occur-cli/src/main.rs)
 
 ## Sources
 

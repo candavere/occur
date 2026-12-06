@@ -5,7 +5,7 @@
 # tools/calendar_crosscheck.py against the release CLI, labelled with the
 # date, host and library versions.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 . scripts/lib.sh
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 OUT=${1:-docs/verification/calendar-crosscheck.txt}

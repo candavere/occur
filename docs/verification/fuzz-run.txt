@@ -1,20 +1,30 @@
-cargo-fuzz, 60s per target (range_end 120s, limits 600s), started 2026-12-01T17:31:37Z, Linux 6.12.110+ aarch64
+cargo-fuzz, 60s per target (range_end 600s, limits 600s), started 2026-12-06T10:13:12Z, Darwin 27.0.0 arm64
 cargo 1.102.0-nightly (39eba940b 2026-11-27)
 
 == parse (exit 0)
-Done 1800524 runs in 61 second(s)
+Done 1843603 runs in 61 second(s)
 
 == expand (exit 0)
-Done 1740585 runs in 61 second(s)
+Done 1299403 runs in 61 second(s)
 
 == codec (exit 0)
-Done 4547690 runs in 61 second(s)
+Done 2080513 runs in 61 second(s)
 
 == slow (exit 0)
-Done 7551246 runs in 61 second(s)
+Done 3974022 runs in 61 second(s)
 
 == range_end (exit 0)
-Done 1757 runs in 121 second(s)
+Done 33101 runs in 776 second(s)
 
 == limits (exit 0)
-Done 780 runs in 603 second(s)
+Done 524 runs in 1206 second(s)
+
+== cursor_parity (exit 0)
+Done 164665 runs in 219 second(s)
+
+== compat (exit 0)
+Done 139740 runs in 402 second(s)
+
+== cartesian_dos (exit 0)
+Done 57767 runs in 61 second(s)
+Run on macOS aarch64.

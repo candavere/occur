@@ -5,7 +5,7 @@
 //! It failed before 0.1.0 for each of B1 to B4 (see the report).
 
 use occur::civil::{Date, DateTime};
-use occur::range::MAX_CIVIL;
+use occur::spec::range::MAX_CIVIL;
 
 #[path = "../../../fuzz/fuzz_targets/limits_check.rs"]
 mod limits_check;

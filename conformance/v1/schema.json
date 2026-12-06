@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/candavere/occur/blob/main/conformance/v1/schema.json",
+  "title": "Occur conformance suite v1",
+  "description": "SPDX-License-Identifier: Apache-2.0. Copyright (C) 2026 Deep Mehta. One case is one line of a cases/*.jsonl file. The adapter protocol's request and response are under $defs. Instances use the iCalendar basic form: YYYYMMDD (DATE), YYYYMMDDTHHMMSS (floating), YYYYMMDDTHHMMSSZ (UTC), YYYYMMDDTHHMMSS+HHMM[SS] (a zoned instance: its wall clock and UTC offset).",
+  "$ref": "#/$defs/case",
+  "$defs": {
+    "instance": {
+      "type": "string",
+      "pattern": "^[0-9]{8}(T[0-9]{6}(Z|[+-][0-9]{4}([0-9]{2})?)?)?$"
+    },
+    "case": {
+      "type": "object",
+      "required": ["v", "id", "source", "license", "tier", "input", "expect"],
+      "additionalProperties": false,
+      "properties": {
+        "v": {"const": 1},
+        "id": {"type": "string", "minLength": 1, "description": "Unique across the suite."},
+        "source": {"type": "string", "description": "A [[source]] name in sources.toml; '/invalid' marks a source's invalid-input set."},
+        "license": {"type": "string", "description": "SPDX expression of the case's source."},
+        "tier": {"enum": ["A", "B", "C"], "description": "A: normative RFC 5545 with errata and RFC 7529. B: convention probe (what a library does). C: bounds and rejects."},
+        "ref": {"type": "string", "description": "The RFC section, erratum or upstream file the expectation comes from."},
+        "description": {"type": "string"},
+        "input": {"type": "string", "description": "iCalendar content lines (DTSTART, RRULE, RDATE, EXDATE), separated by LF."},
+        "expect": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["kind", "instances", "complete"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"const": "instances"},
+                "instances": {"type": "array", "items": {"$ref": "#/$defs/instance"}},
+                "complete": {"type": "boolean", "description": "true: exactly these instances (after the window filters). false: these are the first instances; more may follow."},
+                "from": {"$ref": "#/$defs/instance", "description": "Compare only instances whose wall clock is at or after this value."},
+                "before": {"$ref": "#/$defs/instance", "description": "Compare only instances whose wall clock is before this value."},
+                "through": {"$ref": "#/$defs/instance", "description": "Compare only instances whose wall clock is at or before this value."},
+                "or_error": {"const": "limit", "description": "Bounds probes: stopping with a reported limit also passes."}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": {"const": "error"},
+                "error": {"enum": ["reject", "limit", "any"]}
+              }
+            }
+          ]
+        },
+        "notes": {"description": "Free-form notes from the source or the conversion."}
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": ["id", "input", "preset", "limit"],
+      "properties": {
+        "id": {"type": "string"},
+        "input": {"type": "string"},
+        "preset": {"type": "string", "description": "A compatibility preset name; an adapter that does not know it answers status 'unsupported'."},
+        "limit": {"type": "integer", "minimum": 1, "description": "Return at most this many instances, from the first."}
+      }
+    },
+    "response": {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": {"type": "string"},
+        "status": {"enum": ["ok", "error", "unsupported"]},
+        "instances": {"type": "array", "items": {"$ref": "#/$defs/instance"}},
+        "error": {"enum": ["reject", "limit", "timeout", "internal"]},
+        "message": {"type": "string"}
+      }
+    }
+  }
+}

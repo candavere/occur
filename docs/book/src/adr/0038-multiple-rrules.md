@@ -19,6 +19,10 @@ A second RRULE is an error unless `MultipleRrules::Union` (CLI `--union`) is cho
 
 Legacy data with several RRULEs needs the explicit opt-in.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 4: the RRULE policy is a field of `Compat`; `Options::with_multiple_rrules` sets that field only. Presets `libical`, `dateutil`, `rust_rrule`, `rrule_js` and `rfc8984` (RFC 8984 `recurrenceRules` is an array) take `MultipleRrules::Union`; `Reject` stays the default.
+
 ## Tests
 
 - [`tests/set_semantics.rs`](https://github.com/candavere/occur/blob/main/tests/set_semantics.rs)

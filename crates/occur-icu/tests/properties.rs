@@ -7,13 +7,14 @@
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 
-use occur::{Occurrence, Options};
+use occur::Occurrence;
+use occur::options::Options;
 use occur_icu::IcuCalendars;
 use proptest::prelude::*;
 use std::sync::Arc;
 
 fn opts() -> Options {
-    Options::default().with_calendars(Arc::new(IcuCalendars))
+    Options::default().with_calendars(Arc::new(IcuCalendars::new()))
 }
 
 fn case() -> impl Strategy<Value = (String, String)> {
@@ -72,7 +73,7 @@ proptest! {
     fn rscale_rules((dt, rule) in case(), count in 1u32..8) {
         let text = format!("{dt}\nRRULE:{rule}");
         // Rules a calendar rejects (e.g. 13L, day 31 in Hebrew) are skipped.
-        let Ok(set) = occur::RecurrenceSet::parse_with(&text, &opts()) else { return Ok(()) };
+        let Ok(set) = occur::sets::RecurrenceSet::parse_with(&text, &opts()) else { return Ok(()) };
         let all = common::agree_set(&set, 12);
         let k = keys(&all);
         prop_assert!(k.windows(2).all(|w| w[0] < w[1]), "{}", text);
@@ -122,12 +123,12 @@ proptest! {
     #[test]
     fn leap_month_weekday_rules_agree_to_the_range_end((dt, rule) in leap_case()) {
         let text = format!("{dt}\nRRULE:{rule}");
-        let Ok(set) = occur::RecurrenceSet::parse_with(&text, &opts()) else { return Ok(()) };
+        let Ok(set) = occur::sets::RecurrenceSet::parse_with(&text, &opts()) else { return Ok(()) };
         let mut it = set.iter().unwrap();
         let cursor: Vec<Occurrence> = it.by_ref().collect();
-        prop_assert_eq!(it.end_reason(), Some(occur::EndReason::RangeEnd), "{}", text);
+        prop_assert_eq!(it.end_reason(), Some(occur::query::EndReason::RangeEnd), "{}", text);
         let oracle = set
-            .expand(occur::Strategy::Oracle, occur::range::MAX_CIVIL, usize::MAX)
+            .expand(occur::__internal::Strategy::Oracle, occur::spec::range::MAX_CIVIL, usize::MAX)
             .unwrap();
         prop_assert_eq!(keys(&cursor), keys(&oracle), "{}", text);
     }

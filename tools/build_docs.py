@@ -114,7 +114,7 @@ def design():
         "f(DTSTART, RRULE, RDATE\\*, EXDATE\\*, VTIMEZONE\\*, options; tzdb pinned by Cargo.lock) gives a lazy, "
         "strictly increasing, duplicate-free sequence of zoned instants ending no later than the range end, "
         "or a typed error. Results are deterministic for a given Occur version and `Cargo.lock`; "
-        "`occur::tzdb_version()` names the bundled tzdb (ADR-0053). The range end is the earlier of "
+        "`occur::tz::tzdb_version()` names the bundled tzdb (ADR-0053). The range end is the earlier of "
         "9999-12-31T23:59:59 in the value's own frame and jiff's largest instant, and an expansion that "
         "reaches it reports `EndReason::RangeEnd` (ADR-0052).\n",
         "Rules that can never match are detected and ended. For Gregorian rules, an empty span of one full "
@@ -170,12 +170,104 @@ def design():
 REPO_URL = "https://github.com/candavere/occur"
 BOOK_PAGES = {
     "README.md": "index.md",
-    "docs/DESIGN.md": "DESIGN.md",
+    # Part I (end state section 6, A-PD 2): the user guide, the ecosystem
+    # recipes and the packages.
+    "docs/common-tasks.md": "common-tasks.md",
+    "docs/guide.md": "guide.md",
+    "docs/cookbook.md": "cookbook.md",
+    "docs/recipes/README.md": "recipes/index.md",
+    "docs/recipes/rust-calendar-parsers.md": "recipes/rust-calendar-parsers.md",
+    "docs/ics-recipe.md": "recipes/ics-files.md",
+    "docs/recipes/python-icalendar.md": "recipes/python-icalendar.md",
+    "docs/recipes/js-temporal.md": "recipes/js-temporal.md",
+    "docs/recipes/c-libical.md": "recipes/c-libical.md",
+    "docs/incompatibilities.md": "incompatibilities.md",
+    "docs/packages.md": "packages/index.md",
+    "crates/occur-cli/README.md": "packages/cli.md",
+    "crates/occur-py/README.md": "packages/python.md",
+    "crates/occur-wasm/README.md": "packages/javascript.md",
+    "crates/occur-ffi/README.md": "packages/c.md",
+    "crates/occur-icu/README.md": "packages/icu.md",
+    # Part II: migration guides.
+    "docs/migration/rust-rrule.md": "migration/rust-rrule.md",
+    "docs/migration/python-dateutil.md": "migration/python-dateutil.md",
+    "docs/migration/rrule-js.md": "migration/rrule-js.md",
+    "docs/migration/libical.md": "migration/libical.md",
+    "docs/migration/rfc8984.md": "migration/rfc8984.md",
+    # Part III: the reference (the verification material), then the ADRs.
+    "docs/reference/README.md": "reference/index.md",
+    "docs/API_LAYERS.md": "reference/api-layers.md",
     "docs/CONFORMANCE.md": "CONFORMANCE.md",
-    "docs/BENCHMARKS.md": "BENCHMARKS.md",
     "docs/testing.md": "testing.md",
+    "docs/DESIGN.md": "DESIGN.md",
+    "docs/compat.md": "reference/compat.md",
+    "docs/reference/benchmarks.md": "reference/benchmarks.md",
+    "docs/BENCHMARKS.md": "BENCHMARKS.md",
+    "docs/benchmark-rrule.md": "reference/benchmark-rrule.md",
+    "SECURITY.md": "reference/security.md",
     "THIRD_PARTY_LICENSES.md": "THIRD_PARTY_LICENSES.md",
+    "CONTRIBUTING.md": "reference/contributing.md",
+    "CHANGELOG.md": "reference/changelog.md",
 }
+# The book's order: ("# Part", None) starts a part, (title, repository
+# file) is a page.
+# Leading spaces nest an entry under the one above it.
+BOOK_ORDER = [
+    ("# User guide", None),
+    ("Common tasks", "docs/common-tasks.md"),
+    ("Guide", "docs/guide.md"),
+    ("Cookbook", "docs/cookbook.md"),
+    ("Ecosystem recipes", "docs/recipes/README.md"),
+    ("  Rust: with a calendar parser", "docs/recipes/rust-calendar-parsers.md"),
+    ("  Rust: expanding an .ics file", "docs/ics-recipe.md"),
+    ("  Python: with icalendar", "docs/recipes/python-icalendar.md"),
+    ("  JavaScript: with Temporal", "docs/recipes/js-temporal.md"),
+    ("  C: next to libical", "docs/recipes/c-libical.md"),
+    ("  Incompatibilities and FAQ", "docs/incompatibilities.md"),
+    ("Packages", "docs/packages.md"),
+    ("  Command line", "crates/occur-cli/README.md"),
+    ("  Python", "crates/occur-py/README.md"),
+    ("  JavaScript (WebAssembly)", "crates/occur-wasm/README.md"),
+    ("  C ABI", "crates/occur-ffi/README.md"),
+    ("  RSCALE calendars (occur-icu)", "crates/occur-icu/README.md"),
+    ("# Migration guides", None),
+    ("From the rrule crate", "docs/migration/rust-rrule.md"),
+    ("From python-dateutil", "docs/migration/python-dateutil.md"),
+    ("From rrule.js or rrule-temporal", "docs/migration/rrule-js.md"),
+    ("From libical", "docs/migration/libical.md"),
+    ("From JSCalendar (RFC 8984)", "docs/migration/rfc8984.md"),
+    ("# Reference", None),
+    ("Reference", "docs/reference/README.md"),
+    ("  API layers", "docs/API_LAYERS.md"),
+    ("  Conformance report", "docs/CONFORMANCE.md"),
+    ("  How this is tested", "docs/testing.md"),
+    ("  Design and RFC quotes", "docs/DESIGN.md"),
+    ("  Compatibility presets", "docs/compat.md"),
+    ("  Benchmarks", "docs/reference/benchmarks.md"),
+    ("  Benchmark report", "docs/BENCHMARKS.md"),
+    ("  Occur against the rrule crate", "docs/benchmark-rrule.md"),
+    ("  Security", "SECURITY.md"),
+    ("  Third-party licenses", "THIRD_PARTY_LICENSES.md"),
+    ("  Contributing", "CONTRIBUTING.md"),
+    ("  Changelog", "CHANGELOG.md"),
+]
+# Pages that must be in the book (end state, build step 9: the SUMMARY
+# covers every page): every Markdown file under docs/ except the generated
+# book and the ADRs (added below), and every crate README.
+
+
+def required_pages():
+    out = set()
+    for p in (ROOT / "docs").rglob("*.md"):
+        rel = p.relative_to(ROOT).as_posix()
+        if rel.startswith(("docs/book/", "docs/adr/")):
+            continue
+        out.add(rel)
+    for p in (ROOT / "crates").glob("*/README.md"):
+        out.add(p.relative_to(ROOT).as_posix())
+    return out
+
+
 LINK = re.compile(r'(\]\()([^)\s]+)(\))|((?:src|href|srcset)=")([^"]+)(")')
 
 
@@ -201,6 +293,16 @@ def rewrite_links(text, repo_file, book_file):
     book_base = posixpath.dirname(book_file)
 
     def fix(target):
+        blob = REPO_URL + "/blob/main/"
+        if target.startswith(blob):
+            # An absolute link to a file of this repository (README.md
+            # uses them, since it is also the crates.io page) stays in the
+            # book when the file is a page of the book.
+            path, _, anchor = target[len(blob) :].partition("#")
+            mapped = book_path(path)
+            if mapped is None:
+                return target
+            return posixpath.relpath(mapped, book_base or ".") + ("#" + anchor if anchor else "")
         if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
             return target
         path, _, anchor = target.partition("#")
@@ -258,30 +360,30 @@ def main():
         "",
         "[Introduction](index.md)",
         "",
-        "- [How this is tested](testing.md)",
-        "- [Design and RFC quotes](DESIGN.md)",
     ]
-    for name in [
-        "README.md",
-        "docs/testing.md",
-        "docs/DESIGN.md",
-        "docs/CONFORMANCE.md",
-        "docs/BENCHMARKS.md",
-        "THIRD_PARTY_LICENSES.md",
-    ]:
+    for name in BOOK_PAGES:
         p = ROOT / name
         if p.exists():
             dest = book_path(name)
+            (src / dest).parent.mkdir(parents=True, exist_ok=True)
             write(src / dest, rewrite_links(p.read_text(encoding="utf-8"), name, dest))
     if (ROOT / "docs" / "assets").is_dir():
         shutil.copytree(ROOT / "docs" / "assets", src / "assets")
-    for extra, title in [
-        ("docs/CONFORMANCE.md", "Conformance report"),
-        ("docs/BENCHMARKS.md", "Benchmarks"),
-        ("THIRD_PARTY_LICENSES.md", "Third-party licenses"),
-    ]:
-        if (src / book_path(extra)).exists():
-            summary.append(f"- [{title}]({book_path(extra)})")
+    listed = {name for _, name in BOOK_ORDER if name}
+    missing = sorted(required_pages() - listed)
+    if missing:
+        raise SystemExit(f"pages missing from the book (tools/build_docs.py BOOK_PAGES/BOOK_ORDER): {missing}")
+    unmapped = sorted(listed - set(BOOK_PAGES))
+    if unmapped or set(BOOK_PAGES) - listed - {"README.md"}:
+        raise SystemExit(f"BOOK_PAGES and BOOK_ORDER disagree: {unmapped or sorted(set(BOOK_PAGES) - listed)}")
+    for title, name in BOOK_ORDER:
+        if title.startswith("# "):
+            summary.extend(["", title, ""])
+            continue
+        indent = "  " if title.startswith("  ") else ""
+        if not (src / book_path(name)).exists():
+            raise SystemExit(f"{name} is listed in the book but does not exist")
+        summary.append(f"{indent}- [{title.strip()}]({book_path(name)})")
     summary.append("- [Architecture decisions](adr/index.md)")
     summary.append("  - [ADR template](adr/0000-template.md)")
     for name in ["README.md", "0000-template.md"] + [fname(a) for a in ADRS]:

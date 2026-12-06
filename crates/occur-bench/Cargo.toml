@@ -6,7 +6,7 @@
 [package]
 name = "occur-bench"
 authors = ["Deep Mehta"]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -18,6 +18,9 @@ publish = false
 occur = { path = "../..", features = ["std"] }
 rrule = "0.14.0"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+# rrule's own tz database, for its version string (compare --strict and the
+# ab harness's meta.txt). Already in Cargo.lock through rrule.
+chrono-tz = { version = "0.10", default-features = false }
 
 [dev-dependencies]
 criterion = { version = "0.8.2", default-features = false }
@@ -29,3 +32,9 @@ harness = false
 [[bin]]
 name = "compare"
 path = "src/main.rs"
+
+# Build step 5: interleaved A/B sampling with the A/A noise gate
+# (docs/BENCHMARKS.md). Code only; never run for timings in this tree.
+[[bin]]
+name = "ab"
+path = "src/ab.rs"

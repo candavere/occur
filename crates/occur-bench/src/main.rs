@@ -2,66 +2,46 @@
 // Copyright (C) 2026 Deep Mehta
 //! Correctness half of the benchmark: runs every query on both libraries
 //! and prints where they agree and where they differ, separately from the
-//! timings (criterion, `cargo bench -p occur-bench`).
-
-use occur_bench::*;
-
-fn report(what: &str, a: &[i64], b: &[i64]) -> bool {
-    if a == b {
-        println!("agree   {what}: {} values", a.len());
-        return true;
-    }
-    let first = a.iter().zip(b).position(|(x, y)| x != y);
-    let n = a.iter().zip(b).filter(|(x, y)| x != y).count();
-    println!(
-        "DIFFER  {what}: occur {} values, rrule {} values, {n} positions differ, first at {:?}",
-        a.len(),
-        b.len(),
-        first
-    );
-    if let Some(i) = first {
-        println!(
-            "        occur {} ({}), rrule {} ({})",
-            a[i],
-            utc(a[i]),
-            b[i],
-            utc(b[i])
-        );
-    }
-    false
-}
-
-/// Unix seconds as an RFC 3339 UTC string, for the report.
-fn utc(t: i64) -> String {
-    occur::jiff::Timestamp::from_second(t).map_or_else(|_| t.to_string(), |x| x.to_string())
-}
+//! timings (`cargo bench -p occur-bench`, `cargo run -p occur-bench --bin ab`).
+//!
+//! Exit status: 0 when every difference is a declared one that reproduces
+//! exactly (`occur_bench::DECLARED`); 1 on any other difference; 2 on a
+//! usage error. `--strict` also fails (exit 1) when a declared difference
+//! no longer reproduces or when either tz database is not the pinned
+//! version, so the run measures exactly what the docs describe.
 
 fn main() {
-    let mut differ = 0;
-    for c in CASES {
-        let (o, r) = (occur_set(c.text), rrule_set(c.text));
-        let ok = report(
-            &format!("list {} ({})", c.name, c.take),
-            &occur_list(&o, c.take),
-            &rrule_list(&r, c.take),
+    let mut strict = false;
+    for a in std::env::args().skip(1) {
+        match a.as_str() {
+            "--strict" => strict = true,
+            "-h" | "--help" => {
+                println!("usage: compare [--strict]");
+                return;
+            }
+            _ => {
+                eprintln!("compare: unknown argument {a}");
+                std::process::exit(2);
+            }
+        }
+    }
+    let ck = occur_bench::check();
+    for l in &ck.lines {
+        println!("{l}");
+    }
+    for q in &ck.undeclared {
+        println!("FAIL    undeclared difference: {q}");
+    }
+    for q in &ck.vanished {
+        println!(
+            "{}    declared difference no longer reproduces: {q}",
+            if strict { "FAIL" } else { "NOTE" }
         );
-        differ += usize::from(!ok);
     }
-    for &(i, n) in NTH {
-        let c = &CASES[i];
-        let (o, r) = (occur_set(c.text), rrule_set(c.text));
-        let a: Vec<i64> = occur_nth(&o, n).into_iter().collect();
-        let b: Vec<i64> = rrule_nth(&r, n).into_iter().collect();
-        differ += usize::from(!report(&format!("nth {} [{n}]", c.name), &a, &b));
+    if strict && !ck.tzdb_pinned {
+        println!("FAIL    tz database versions are not the pinned ones");
     }
-    for &(i, lo, hi) in BETWEEN {
-        let c = &CASES[i];
-        let (o, r) = (occur_set(c.text), rrule_set(c.text));
-        differ += usize::from(!report(
-            &format!("between {} [{lo}, {hi})", c.name),
-            &occur_between(&o, lo, hi),
-            &rrule_between(&r, lo, hi),
-        ));
+    if !ck.passed(strict) {
+        std::process::exit(1);
     }
-    println!("{differ} queries differ");
 }

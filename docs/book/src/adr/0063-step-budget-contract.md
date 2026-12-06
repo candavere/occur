@@ -19,6 +19,12 @@ A step is one period visited by the cursor, the reverse cursor or the oracle (th
 
 The B1 commands answer in milliseconds (exit 1); zoned SECONDLY `--nth 100000000` exits 3 after about one second. `nth` and `nth_or_end` take `u64`, so no index is narrowed to `usize` on 32-bit targets (round 7, B7). The uncapped differential no longer skips indexes: a walked index is compared with iteration, and a budget error is counted and must come after the whole budget. This supersedes the residual-cost paragraph of ADR-0061. ADRs are frozen after this one.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 3: a step is one period visited, or one step per candidate when a cursor period materializes more than one, so a period of millions of candidates cannot outrun the budget (SECURITY.md). Rules with at most one candidate per period cost what they did. The timings quoted in this ADR were measured on the Linux aarch64 VM that the maintainer retired on 2026-12-03; they are a record of the bugs and the decision, not performance claims.
+- End state (unreleased, version to be chosen by the maintainer): Build step 3b: the two analyses that ran outside the step budget, the sub-daily emptiness analysis and the VTIMEZONE onset walk, are metered (see ADR-0010 and ADR-0035). `occur::options::DEFAULT_COLLECTION_LIMIT` (100,000) is the documented default list size for the language bindings when the caller gives no limit; the library's own calls do not apply it.
+- End state (unreleased, version to be chosen by the maintainer): Build step 3c: a metered call takes its step counter from a cell the set keeps instead of allocating one (a fresh one only when another call holds it). The Tier 2 cycle count of `nth` charges each period it builds as the walk does (one step, or one per candidate; the period holding the answer only up to the answer), so it never charges more than the walk to the same instance; when a whole cycle holds no candidate it returns to the walk, which pays its own proof of exhaustion again. `between` with a THISANDFUTURE override walks from the window's start minus the largest shift plus 52 hours, metered as before.
+
 ## Tests
 
 - [`crates/occur-icu/tests/adoption.rs`](https://github.com/candavere/occur/blob/main/crates/occur-icu/tests/adoption.rs)

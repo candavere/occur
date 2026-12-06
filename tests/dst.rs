@@ -4,7 +4,7 @@
 
 mod common;
 use common::{agree, agree_with, strs};
-use occur::GapPolicy;
+use occur::tz::GapPolicy;
 
 /// Fold: 2025-11-02 01:30 occurs twice in New York; §3.3.5 says it "refers
 /// to the first occurrence", i.e. EDT (-04:00). Emitted once.
@@ -185,4 +185,58 @@ fn dtstart_in_gap_is_shifted_even_under_skip() {
         ),
         strs(&["2025-03-09T03:30:00-04:00", "2025-03-10T02:30:00-04:00"])
     );
+}
+
+/// A whole skipped calendar day (Pacific/Apia, 2011-12-30: 23:59:59 -10:00
+/// was followed by 00:00:00 +14:00 on 2011-12-31). Under Shift the
+/// 2011-12-30 19:00 candidate resolves with the offset before the gap to
+/// 2011-12-31 19:00 +14:00, the same instant as the 2011-12-31 candidate,
+/// so the two are one member and the set has one member per day except
+/// there. Found by the independent oracle (tests/independent_oracle/,
+/// random case 2135 of 8000): the closed-form `nth` of ADR-0036 assumed a
+/// gap shift stays inside its own day and returned 2012-01-12 for index
+/// 16 (iteration gives 2012-01-13), and `contains` / `between` with COUNT
+/// counted one member too many before the window.
+#[test]
+fn whole_day_gap_closed_forms_match_iteration() {
+    use occur::sets::RecurrenceSet;
+    use occur::sets::parse_dtstart;
+    for rule in [
+        "FREQ=DAILY;COUNT=33",
+        "FREQ=DAILY",
+        "FREQ=WEEKLY;BYDAY=FR,SA;COUNT=9",
+        "FREQ=WEEKLY;BYDAY=TH,FR,SA,SU",
+    ] {
+        let text = format!("DTSTART;TZID=Pacific/Apia:20111227T190000\nRRULE:{rule}");
+        let set = RecurrenceSet::parse(&text).unwrap();
+        let walk: Vec<_> = set.iter().unwrap().take(40).collect();
+        for (i, o) in walk.iter().enumerate() {
+            assert_eq!(
+                set.nth(i as u64).unwrap().as_ref(),
+                Some(o),
+                "{rule}: nth({i})"
+            );
+            let s = parse_dtstart(&format!(
+                "TZID=Pacific/Apia:{:04}{:02}{:02}T{:02}{:02}{:02}",
+                o.year(),
+                o.month(),
+                o.day(),
+                o.hour(),
+                o.minute(),
+                o.second()
+            ))
+            .unwrap();
+            assert!(set.contains(&s).unwrap(), "{rule}: contains({o})");
+        }
+        if walk.len() < 40 {
+            assert_eq!(
+                set.nth(walk.len() as u64).unwrap(),
+                None,
+                "{rule}: past the end"
+            );
+        }
+        let (lo, hi) = (walk[2].key(), walk[walk.len() - 1].key());
+        let got = set.between_keys(lo, hi).unwrap();
+        assert_eq!(got[..], walk[2..walk.len() - 1], "{rule}: between_keys");
+    }
 }

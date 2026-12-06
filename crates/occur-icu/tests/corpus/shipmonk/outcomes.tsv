@@ -350,14 +350,14 @@ lib-recur-invalid-001	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:;COUN
 lib-recur-invalid-002	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=0TU;INTERVAL=1	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-003	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;BYDAY=2;INTERVAL=1	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-004	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=0	0	0	0	err	pass	rejected, as the source does
-lib-recur-invalid-005	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;;INTERVAL=3;BYMONTHDAY=1	0	0	5	ok:1997-09-02T09:00:00Z,1997-12-01T09:00:00Z,1998-03-01T09:00:00Z,1998-06-01T09:00:00Z,1998-09-01T09:00:00Z	fail:occur	empty rule part (';;') accepted: src/rule.rs:211 skips empty parts, not RFC 5545 ABNF, not in ADR-0029
-lib-recur-invalid-006	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;UNTIL=20120215T115959Z;;BYDAY=3WE;WKST=SU	0	0	5	ok:1997-09-02T09:00:00Z,1997-09-17T09:00:00Z,1997-10-15T09:00:00Z,1997-11-19T09:00:00Z,1997-12-17T09:00:00Z	fail:occur	empty rule part (';;') accepted: src/rule.rs:211 skips empty parts, not RFC 5545 ABNF, not in ADR-0029
+lib-recur-invalid-005	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;;INTERVAL=3;BYMONTHDAY=1	0	0	0	err	pass	rejected, as the source does
+lib-recur-invalid-006	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;UNTIL=20120215T115959Z;;BYDAY=3WE;WKST=SU	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-007	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=MONTHLY;UNTIL=20120924T215959Z;BYDAY=4	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-008	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;FREQ=WEEKLY;INTERVAL=2	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-009	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;INTERVAL=1;UNTIL=20120830T220000Z;WKST=MO;BYDAY=	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-010	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-011	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20130221T230000Z;WKST=MO;BYDAY=	0	0	0	err	pass	rejected, as the source does
-lib-recur-invalid-012	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;;INTERVAL=3	0	0	5	ok:1997-09-02T09:00:00Z,1997-09-23T09:00:00Z,1997-10-14T09:00:00Z,1997-11-04T09:00:00Z,1997-11-25T09:00:00Z	fail:occur	empty rule part (';;') accepted: src/rule.rs:211 skips empty parts, not RFC 5545 ABNF, not in ADR-0029
+lib-recur-invalid-012	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;;INTERVAL=3	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-013	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=WEEKLY;UNTIL=20120626T215959Z;BYMONTHDAY=0	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-014	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=0;BYMONTHDAY=0	0	0	0	err	pass	rejected, as the source does
 lib-recur-invalid-015	lib-recur	Apache-2.0	DTSTART:19970902T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=0	0	0	0	err	pass	rejected, as the source does

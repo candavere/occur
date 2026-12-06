@@ -19,6 +19,10 @@ With a TZID or UTC DTSTART, UNTIL is UTC and compared as an instant, inclusive. 
 
 See ADR-0017 for erratum 4414.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `UntilPolicy::LocalInStartZone` (preset `rfc8984`; RFC 8984 §4.3.3 `until` is a LocalDateTime in the event's time zone): a floating UNTIL with a TZID DTSTART is that local time in DTSTART's zone, resolved in a gap to the later instant as DTSTART is; with a UTC DTSTART it is UTC; with a DATE DTSTART it bounds each date's midnight. Opt-in `UntilPolicy::Lenient` (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`) also accepts a UTC UNTIL with a floating DTSTART (compared as local time), a DATE UNTIL with a DATE-TIME DTSTART (midnight at the start of that day, in DTSTART's zone when it has one) and a UTC UNTIL with a DATE DTSTART. `Strict` stays the default.
+
 ## Tests
 
 - [`tests/edge_cases.rs`](../../tests/edge_cases.rs)

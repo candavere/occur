@@ -4,7 +4,7 @@
 
 mod common;
 use common::{agree, set, strs};
-use occur::RecurrenceSet;
+use occur::sets::RecurrenceSet;
 
 /// UNTIL with a floating DTSTART is floating and compared on civil time,
 /// inclusively (ADR-0012; erratum 4414 removed the sentence requiring UTC).

@@ -19,6 +19,10 @@ The brief asks for benches without criterion.
 
 Numbers are machine-specific; BENCHMARKS.md records where they came from.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: no timing is published until the maintainer's Mac strict run exists. The Linux aarch64 VM run (ARM Neoverse-V2) is dropped from the docs and its raw output deleted; docs/BENCHMARKS.md and the Reference benchmark page say "pending: Mac strict run" and how the numbers will be produced; no table carries an Apple Silicon label and no x86 sentence is published until then. The harnesses are unchanged.
+
 ## Tests
 
 - [`tests/repo_policy.rs`](https://github.com/candavere/occur/blob/main/tests/repo_policy.rs)

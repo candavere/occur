@@ -19,6 +19,10 @@ RFC 5545 §3.3.10 as published says instances at nonexistent local times are ign
 
 Fixtures, COUNT and property tests follow Shift. Skip has its own tests, including the dateutil #1425 list.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 4: the gap policy is a field of `Compat` (`Compat::with_gap`); `Options::with_gap` sets that field only, so it composes with `Options::with_compat` in either order. Every preset keeps `GapPolicy::Shift`. Emitting the instant of a nonexistent hourly time twice, as python-dateutil and rust-rrule do (`GapEmission::DuplicatePreGap` in the end-state specification), is not implemented: two instances with one key would break the one-member-per-key invariant that `nth`, `between`, `contains`, EXDATE and overrides rely on (docs/compat.md).
+
 ## Tests
 
 - [`tests/dst.rs`](../../tests/dst.rs)

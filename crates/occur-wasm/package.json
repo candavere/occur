@@ -1,8 +1,8 @@
 {
-  "name": "occur-wasm",
-  "version": "0.1.0",
+  "name": "@occur/rrule",
+  "version": "0.2.0",
   "private": true,
-  "description": "RFC 5545 recurrence-set expansion (WebAssembly bindings for the Occur Rust library)",
+  "description": "RFC 5545 recurrence-set expansion (WebAssembly build of the Occur Rust library). Experimental, unpublished.",
   "license": "Apache-2.0",
   "author": "Deep Mehta (https://github.com/candavere)",
   "keywords": [
@@ -19,12 +19,35 @@
     "url": "https://github.com/candavere/occur",
     "directory": "crates/occur-wasm"
   },
-  "main": "pkg/occur_wasm.js",
-  "types": "pkg/occur_wasm.d.ts",
+  "types": "./js/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./js/index.d.ts",
+      "node": "./js/node.mjs",
+      "browser": "./js/web.mjs",
+      "worker": "./js/web.mjs",
+      "default": "./js/web.mjs"
+    },
+    "./sync": {
+      "types": "./js/index.d.ts",
+      "default": "./js/node.mjs"
+    },
+    "./wasm": {
+      "types": "./js/index.d.ts",
+      "default": "./js/web.mjs"
+    },
+    "./package.json": "./package.json"
+  },
   "files": [
-    "pkg/",
-    "LICENSE"
+    "js/",
+    "pkg/node/",
+    "pkg/web/",
+    "LICENSE",
+    "README.md"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "sh ../../scripts/wasm_test.sh"
   }

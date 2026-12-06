@@ -19,6 +19,11 @@ The `occur` crate is `no_std` when its default `std` feature is off (`#![cfg_att
 
 The core builds for thumbv7em-none-eabihf.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): occur-icu is `#![no_std]` and needs only `alloc` (`alloc::sync::Arc`, `core::ops::RangeInclusive`); it depends on occur with default features off and the `alloc` feature, and its opt-in `std` feature only turns on `occur/std` (it has no std-only code). ICU4X's `compiled_data` is no_std already. CI builds `occur` (with and without `bundled-tzdb`) and `occur-icu` for thumbv7em-none-eabihf. Fuzzing, the CLI and the bindings still use std.
+- End state (unreleased, version to be chosen by the maintainer): Build step 3c: steady-state iteration allocates nothing: plans are built once per set, the forward cursor keeps found instances in a fixed ring (a map only near a DST transition where more than 64 wait), day periods are bitmasks and the BYSETPOS buffer is reserved once per cursor. tests/alloc_free.rs asserts it with a counting global allocator.
+
 ## Tests
 
 - [`tests/repo_policy.rs`](../../tests/repo_policy.rs)

@@ -10,9 +10,11 @@ out of each `VEVENT`, writes them back as content lines, and hands them to
 `RecurrenceSet::parse`. `ical` is a dev-dependency of the example only, not
 an Occur feature.
 
-The example is [`examples/ics_expand.rs`](../examples/ics_expand.rs), 23
-lines without its header comments:
+The example is [`examples/ics_expand.rs`](../examples/ics_expand.rs),
+shown here without its header comments (inserted by
+`scripts/gen_readme_examples.py`; cargo builds the example with the tests):
 
+<!-- BEGIN GENERATED: ics-example -->
 ```rust
 use std::{env, fs::File, io::BufReader};
 
@@ -28,9 +30,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let params: String = (p.params.iter().flatten())
                     .map(|(k, v)| format!(";{k}={}", v.join(",")))
                     .collect();
-                lines.push(format!("{}{params}:{}", p.name, p.value.as_deref().unwrap_or("")));
+                lines.push(format!(
+                    "{}{params}:{}",
+                    p.name,
+                    p.value.as_deref().unwrap_or("")
+                ));
             }
-            for o in occur::RecurrenceSet::parse(&lines.join("\n"))?.iter()?.take(20) {
+            for o in occur::sets::RecurrenceSet::parse(&lines.join("\n"))?
+                .iter()?
+                .take(20)
+            {
                 println!("{o}");
             }
         }
@@ -38,6 +47,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+<!-- END GENERATED: ics-example -->
 
 With [`examples/standup.ics`](../examples/standup.ics):
 

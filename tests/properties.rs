@@ -14,8 +14,10 @@
 //!   back to local time is a local time that exists.
 
 mod common;
+use occur::Occurrence;
 use occur::civil::DateTime;
-use occur::{GapPolicy, Occurrence, RecurrenceSet};
+use occur::sets::RecurrenceSet;
+use occur::tz::GapPolicy;
 use proptest::prelude::*;
 
 const ZONES: &[&str] = &[

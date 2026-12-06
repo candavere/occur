@@ -61,3 +61,24 @@ path = "fuzz_targets/limits.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "cursor_parity"
+path = "fuzz_targets/cursor_parity.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "compat"
+path = "fuzz_targets/compat.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cartesian_dos"
+path = "fuzz_targets/cartesian_dos.rs"
+test = false
+doc = false
+bench = false

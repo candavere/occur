@@ -6,8 +6,10 @@
 
 mod common;
 
-use occur::value::parse_dtstart;
-use occur::{EndReason, Error, Nth, Override, Range, RecurrenceSet};
+use occur::Error;
+use occur::query::{EndReason, Nth};
+use occur::sets::parse_dtstart;
+use occur::sets::{Override, Range, RecurrenceSet};
 
 fn parse(text: &str) -> RecurrenceSet {
     common::set(text)
@@ -269,7 +271,11 @@ fn both(text: &str) -> (Vec<String>, Vec<String>, EndReason) {
     let set = parse(text);
     let (cursor, why) = all(text);
     let oracle = set
-        .expand(occur::Strategy::Oracle, occur::range::MAX_CIVIL, usize::MAX)
+        .expand(
+            occur::__internal::Strategy::Oracle,
+            occur::spec::range::MAX_CIVIL,
+            usize::MAX,
+        )
         .unwrap()
         .iter()
         .map(|o| o.to_string())
@@ -353,14 +359,14 @@ mod nth_property {
             delta in -3i64..4,
         ) {
             let start = occur::civil::Date::from_days(
-                occur::range::MAX_CIVIL.date.days() - days_before_end,
+                occur::spec::range::MAX_CIVIL.date().days() - days_before_end,
             );
             let (f, parts) = [("DAILY", ""), ("WEEKLY", ";BYDAY=MO,TH"),
                               ("HOURLY", ";BYHOUR=9,21"), ("DAILY", ";BYMONTHDAY=1,10,20,28")][freq];
             let zone = if zoned { ";TZID=America/New_York" } else { "" };
             let text = format!(
                 "DTSTART{zone}:{:04}{:02}{:02}T090000\nRRULE:FREQ={f};COUNT={count}{parts}",
-                start.year, start.month, start.day
+                start.year(), start.month(), start.day()
             );
             // A zoned start past jiff's last instant is a typed error.
             let parsed = RecurrenceSet::parse(&text);
@@ -390,4 +396,27 @@ mod nth_property {
             }
         }
     }
+}
+
+/// The last period the range allows is visited whole even when it holds
+/// more candidates than the cursor materializes at once (end state, build
+/// step 3c: before the fix the rule ended after the first part; found by
+/// the limits differential, `crates/occur-icu/tests/limits_differential.rs`).
+#[test]
+fn the_last_period_is_visited_whole() {
+    use occur::civil::{Weekday, days_from_civil, weekday_of_days};
+    let set = RecurrenceSet::parse(
+        "DTSTART;VALUE=DATE:68340430\nRRULE:FREQ=YEARLY;INTERVAL=2147483647;BYDAY=SA,TH",
+    )
+    .unwrap();
+    let mut it = set.iter().unwrap();
+    let got = it.by_ref().count();
+    let (from, to) = (days_from_civil(6834, 4, 30), days_from_civil(6834, 12, 31));
+    let want = (from..=to)
+        .filter(|&z| matches!(weekday_of_days(z), Weekday::Sa | Weekday::Th))
+        .count()
+        + usize::from(!matches!(weekday_of_days(from), Weekday::Sa | Weekday::Th));
+    assert!(want > 64, "more candidates than the ring holds");
+    assert_eq!(got, want);
+    assert_eq!(it.end_reason(), Some(EndReason::RangeEnd));
 }

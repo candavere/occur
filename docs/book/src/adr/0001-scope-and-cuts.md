@@ -19,10 +19,15 @@ Occur expands recurrence sets: DTSTART, RRULE, RDATE, EXDATE and RECURRENCE-ID o
 
 Callers supply the property values; Occur does not parse whole calendars. EXRULE input is rejected.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Three boundary helpers are added and the scope is unchanged (no VEVENT or VCALENDAR parsing): `RecurrenceSet::from_parts` builds a set from values a caller's own iCalendar parser already holds, running the same checks as parsing; `Options::with_unknown_properties(UnknownProperties::Ignore)` (default `Reject`) skips content lines other than DTSTART, RRULE, RDATE, EXDATE and VTIMEZONE so a whole component's lines can be passed (EXRULE is still rejected, and so is an unknown property inside a VTIMEZONE); `RecurrenceSet::to_ics_lines` writes DTSTART, RRULE, RDATE and EXDATE lines back, without overrides or VTIMEZONE blocks. `Rule::to_text` describes a rule in English only; its wording is not an interface.
+
 ## Tests
 
 - [`tests/repo_policy.rs`](https://github.com/candavere/occur/blob/main/tests/repo_policy.rs)
 - [`tests/set_semantics.rs`](https://github.com/candavere/occur/blob/main/tests/set_semantics.rs)
+- [`tests/api_end_state.rs`](https://github.com/candavere/occur/blob/main/tests/api_end_state.rs)
 
 ## Sources
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! jCal (RFC 7265 §3.6.10) and xCal (RFC 6321 §3.6.10) codecs for the
-//! RECUR value only, with the RFC 7529 §8/§9 extensions (`rscale`, `skip`,
+//! jCal (RFC 7265 §3.6.10), xCal (RFC 6321 §3.6.10) and JSCalendar
+//! (RFC 8984 §4.3.3, `jscal.rs`) codecs for the RECUR value only, with the RFC 7529 §8/§9 extensions (`rscale`, `skip`,
 //! string `bymonth` for leap months). ADR-0039. Errata status for RFC 7265, RFC 6321 and RFC 7529: ADR-0046.
 //!
 //! Conversion goes through [`RecurParts`], the iCalendar rule parts in the
@@ -9,6 +9,8 @@
 //! and its order. The result of `from_*` is validated with [`Rule::parse`].
 
 pub mod jcal;
+// End state, build step 4: RFC 8984 RecurrenceRule objects.
+pub mod jscal;
 pub mod xcal;
 
 use crate::error::Error;
@@ -53,11 +55,13 @@ pub struct RecurParts(pub Vec<(String, String)>);
 
 impl RecurParts {
     /// Split an RRULE value (`FREQ=...;...`, optional `RRULE:` prefix).
+    ///
+    /// The `RRULE:` prefix is matched case-insensitively, and an empty rule
+    /// part (`;;`, a leading or trailing `;`) is an error, as in
+    /// [`Rule::parse`] (ADR-0029).
     pub fn from_ical(s: &str) -> Result<RecurParts, Error> {
-        let s = s.trim();
-        let s = s.strip_prefix("RRULE:").unwrap_or(s);
         let mut v = Vec::new();
-        for part in s.split(';').filter(|p| !p.trim().is_empty()) {
+        for part in crate::rule::split_rule_parts(s)? {
             let (k, val) = part
                 .split_once('=')
                 .ok_or_else(|| Error::rule(format!("rule part '{part}' has no '='")))?;

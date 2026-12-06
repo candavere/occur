@@ -11,14 +11,15 @@
 //! through the library with the CLI's options and fails on any difference,
 //! so a behaviour change on a corpus case is triaged and re-frozen on
 //! purpose (docs/incompatibilities.md, ADR-0024, ADR-0029).
-use occur::{MultipleRrules, Options, RecurrenceSet};
+use occur::options::{MultipleRrules, Options};
+use occur::sets::RecurrenceSet;
 use std::sync::Arc;
 
 const OUTCOMES: &str = include_str!("corpus/shipmonk/outcomes.tsv");
 
 fn run(text: &str, union: bool, skip: usize, take: usize) -> String {
     let opts = Options::default()
-        .with_calendars(Arc::new(occur_icu::IcuCalendars))
+        .with_calendars(Arc::new(occur_icu::IcuCalendars::new()))
         .with_multiple_rrules(if union {
             MultipleRrules::Union
         } else {

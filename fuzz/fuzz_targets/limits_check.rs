@@ -14,10 +14,13 @@
 //! LIMIT members, by a horizon of a few periods for the oracle, and by a
 //! step budget (the `step-count` feature) instead of wall-clock time.
 
-use occur::calendar::{CLDR_CALENDARS, CalendarProvider};
+use occur::__internal::Strategy;
 use occur::civil::{Date, DateTime};
-use occur::range::MAX_CIVIL;
-use occur::{EndReason, Nth, Options, RecurrenceSet, Strategy};
+use occur::options::Options;
+use occur::query::{EndReason, Nth};
+use occur::sets::RecurrenceSet;
+use occur::spec::calendar::{CLDR_CALENDARS, CalendarProvider};
+use occur::spec::range::MAX_CIVIL;
 use occur_icu::IcuCalendars;
 use std::sync::{Arc, OnceLock};
 
@@ -80,14 +83,14 @@ impl Bytes<'_> {
 /// Gregorian calendar (no RSCALE).
 fn calendar_days(name: Option<&str>) -> (i64, i64) {
     let lo = Date::new(1, 1, 1).map_or(0, Date::days);
-    let hi = MAX_CIVIL.date.days();
+    let hi = MAX_CIVIL.date().days();
     let Some(name) = name else { return (lo, hi) };
     static CACHE: OnceLock<Vec<(&'static str, i64, i64)>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| {
         CLDR_CALENDARS
             .iter()
             .filter_map(|c| {
-                let cal = IcuCalendars.calendar(c.name)?;
+                let cal = IcuCalendars::new().calendar(c.name)?;
                 let ok = |z: i64| cal.date_from_days(z).is_ok();
                 // Bisect for the first and last representable day; ICU
                 // calendars cover one contiguous span.
@@ -165,12 +168,12 @@ pub fn decode(data: &[u8]) -> Case {
         CLDR_CALENDARS
             .iter()
             .map(|c| c.name)
-            .filter(|n| IcuCalendars.calendar(n).is_some())
+            .filter(|n| IcuCalendars::new().calendar(n).is_some())
             .collect()
     });
     let ci = r.below(supported.len() as u64 + 1) as usize;
     let cal = ci.checked_sub(1).map(|i| supported[i]);
-    let calendar = cal.and_then(|n| IcuCalendars.calendar(n));
+    let calendar = cal.and_then(|n| IcuCalendars::new().calendar(n));
     let max_mday = calendar
         .as_ref()
         .map_or(31, |c| u64::from(c.max_days_in_month()));
@@ -191,7 +194,7 @@ pub fn decode(data: &[u8]) -> Case {
     } else {
         (9, 0, 0)
     };
-    let date = format!("{:04}{:02}{:02}", d.year, d.month, d.day);
+    let date = format!("{:04}{:02}{:02}", d.year(), d.month(), d.day());
     let time = format!("{date}T{h:02}{mi:02}{s:02}");
     let (dtstart, value) = match r.below(4) {
         0 if !sub_daily => (format!("DTSTART;VALUE=DATE:{date}"), date.clone()),
@@ -204,7 +207,7 @@ pub fn decode(data: &[u8]) -> Case {
     };
 
     // INTERVAL across the whole u32 range, biased toward the limits.
-    let periods_to_end = ((MAX_CIVIL.date.days() - day) * 86_400 / unit).max(1);
+    let periods_to_end = ((MAX_CIVIL.date().days() - day) * 86_400 / unit).max(1);
     let fits_once = u32::try_from(periods_to_end).unwrap_or(u32::MAX);
     let interval: u32 = match r.below(9) {
         0 => 1,
@@ -279,8 +282,8 @@ pub fn decode(data: &[u8]) -> Case {
         text.push_str(&format!("\nEXDATE{}", &dtstart["DTSTART".len()..]));
     }
     if bit(13) {
-        let nd = Date::from_days((day + 1).min(MAX_CIVIL.date.days()));
-        let nd = format!("{:04}{:02}{:02}", nd.year, nd.month, nd.day);
+        let nd = Date::from_days((day + 1).min(MAX_CIVIL.date().days()));
+        let nd = format!("{:04}{:02}{:02}", nd.year(), nd.month(), nd.day());
         let rv = value.replacen(&date, &nd, 1);
         let params = dtstart["DTSTART".len()..].split(':').next().unwrap_or("");
         text.push_str(&format!("\nRDATE{params}:{rv}"));
@@ -326,7 +329,7 @@ pub fn decode(data: &[u8]) -> Case {
 }
 
 fn options() -> Options {
-    Options::default().with_calendars(Arc::new(IcuCalendars))
+    Options::default().with_calendars(Arc::new(IcuCalendars::new()))
 }
 
 /// Run the differential on one input; panics on a disagreement or when a
@@ -345,9 +348,9 @@ pub fn run(case: &Case) -> Outcome {
     out.parsed = true;
 
     // 1. Cursor against oracle up to the horizon.
-    occur::steps::reset(STEP_BUDGET);
+    occur::__internal::steps::reset(STEP_BUDGET);
     let cursor = set.expand(Strategy::Cursor, case.horizon, LIMIT);
-    occur::steps::reset(STEP_BUDGET);
+    occur::__internal::steps::reset(STEP_BUDGET);
     let oracle = set.expand(Strategy::Oracle, case.horizon, LIMIT);
     match (cursor, oracle) {
         (Ok(c), Ok(o)) => {
@@ -365,7 +368,7 @@ pub fn run(case: &Case) -> Outcome {
     // 2. nth_or_end against forward iteration. The library's default step
     // budget (ADR-0063) applies to nth_or_end; the `step-count` budget
     // (twice as large) catches any walk that escapes it.
-    occur::steps::reset(STEP_BUDGET);
+    occur::__internal::steps::reset(STEP_BUDGET);
     let Ok(mut it) = set.iter() else { return out };
     let members: Vec<_> = it.by_ref().take(LIMIT).collect();
     let ended = if members.len() < LIMIT {
@@ -377,7 +380,7 @@ pub fn run(case: &Case) -> Outcome {
     // ADR-0063: the reason the set ends, computed within the budget, must be
     // the one iteration reports.
     if let Some(why) = ended {
-        occur::steps::reset(STEP_BUDGET);
+        occur::__internal::steps::reset(STEP_BUDGET);
         match set.end_reason() {
             Ok(w) => assert_eq!(w, why, "end_reason: {text}"),
             Err(e) => panic!(
@@ -387,16 +390,16 @@ pub fn run(case: &Case) -> Outcome {
         }
     }
     for &n in &case.indexes {
-        occur::steps::reset(STEP_BUDGET);
+        occur::__internal::steps::reset(STEP_BUDGET);
         let got = match set.nth_or_end(n) {
             Ok(g) => g,
             Err(occur::Error::StepBudgetExceeded { steps }) => {
                 // Only a walk can run out, and only after the whole budget.
                 assert!(!closed, "closed form ran out of steps at {n}: {text}");
                 assert!(
-                    occur::steps::steps() > steps,
+                    occur::__internal::steps::steps() > steps,
                     "budget error after {} of {steps} steps: {text}",
-                    occur::steps::steps()
+                    occur::__internal::steps::steps()
                 );
                 out.nth_budget += 1;
                 continue;
@@ -424,13 +427,13 @@ pub fn run(case: &Case) -> Outcome {
                 Nth::Instance(o) => {
                     // Found within the budget, so the iterator reaches it
                     // within the step-count budget too: compare.
-                    occur::steps::reset(STEP_BUDGET);
+                    occur::__internal::steps::reset(STEP_BUDGET);
                     let walked = set.iter().expect("iter").nth(idx.expect("walked index"));
                     assert_eq!(walked.as_ref(), Some(o), "nth_or_end({n}) walked: {text}");
                     out.nth_walked += 1;
                 }
                 Nth::End(why) => {
-                    occur::steps::reset(STEP_BUDGET);
+                    occur::__internal::steps::reset(STEP_BUDGET);
                     if let Ok(w) = set.end_reason() {
                         assert_eq!(*why, w, "nth_or_end({n}) reason vs end_reason: {text}");
                     }

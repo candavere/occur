@@ -5,8 +5,12 @@
 //! strategies and fails if they differ (ADR-0011, "assert_agree").
 #![allow(dead_code)]
 
+use occur::__internal::Strategy;
+use occur::Occurrence;
 use occur::civil::DateTime;
-use occur::{GapPolicy, Occurrence, Options, RecurrenceSet, Strategy};
+use occur::options::Options;
+use occur::sets::RecurrenceSet;
+use occur::tz::GapPolicy;
 
 pub fn set(text: &str) -> RecurrenceSet {
     RecurrenceSet::parse(text).unwrap_or_else(|e| panic!("parse failed: {e}\n{text}"))

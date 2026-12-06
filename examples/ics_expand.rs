@@ -23,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     p.value.as_deref().unwrap_or("")
                 ));
             }
-            for o in occur::RecurrenceSet::parse(&lines.join("\n"))?
+            for o in occur::sets::RecurrenceSet::parse(&lines.join("\n"))?
                 .iter()?
                 .take(20)
             {

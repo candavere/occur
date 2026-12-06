@@ -88,3 +88,89 @@ fn cursor_and_oracle_agree_near_every_range_end() {
     // one-instance set, which still expands.
     assert_eq!(checked, range_end_check::CALENDARS.len() * 2 * 4 * 7 * 4);
 }
+
+/// Regression for the `range_end` timeout input
+/// `timeout-3c45a54fa5aa2e475baad464d1a5ced7e3499524`, which decodes to a
+/// YEARLY Chinese-calendar rule with BYYEARDAY=-1 starting in 9970. The
+/// oracle walk rescanned the whole calendar year for every candidate day
+/// of the year (each rescan converting every day through ICU4X), so this
+/// 30-instance rule took seconds under ASan in the fuzz harness. The
+/// scan bounds are now kept for the walk (src/oracle.rs, ScanCache); the
+/// instances and the RangeEnd end reason are unchanged.
+#[test]
+fn chinese_yearly_byyearend_timeout_regression() {
+    use occur::options::Options;
+    use occur::query::{EndReason, Nth};
+    use occur::sets::RecurrenceSet;
+    use occur_icu::IcuCalendars;
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    let data = fs::read(
+        root().join("fuzz/seeds/range_end/timeout-3c45a54fa5aa2e475baad464d1a5ced7e3499524"),
+    )
+    .unwrap();
+    let text = range_end_check::decode(&data);
+    assert_eq!(
+        text,
+        "DTSTART;VALUE=DATE:99701212\nRRULE:RSCALE=CHINESE;FREQ=YEARLY;INTERVAL=1;BYYEARDAY=-1"
+    );
+    let opts = Options::default()
+        .with_calendars(Arc::new(IcuCalendars::new()))
+        .with_step_budget(u64::MAX);
+    let set = RecurrenceSet::parse_with(&text, &opts).unwrap();
+    let started = Instant::now();
+    let mut it = set.iter().unwrap();
+    let got: Vec<String> = it.by_ref().map(|o| o.to_string()).collect();
+    assert_eq!(it.end_reason(), Some(EndReason::RangeEnd));
+    assert!(range_end_check::check(&data));
+    let elapsed = started.elapsed();
+    let want: Vec<String> = [
+        "9970-12-12",
+        "9971-02-18",
+        "9972-02-07",
+        "9973-01-27",
+        "9974-02-14",
+        "9975-02-04",
+        "9976-01-24",
+        "9977-02-11",
+        "9978-01-31",
+        "9979-02-19",
+        "9980-02-09",
+        "9981-01-28",
+        "9982-02-16",
+        "9983-02-05",
+        "9984-01-26",
+        "9985-02-13",
+        "9986-02-02",
+        "9987-01-22",
+        "9988-02-10",
+        "9989-01-30",
+        "9990-02-18",
+        "9991-02-07",
+        "9992-01-27",
+        "9993-02-14",
+        "9994-02-04",
+        "9995-01-24",
+        "9996-02-12",
+        "9997-01-31",
+        "9998-02-19",
+        "9999-02-08",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    assert_eq!(got, want);
+    assert!(matches!(
+        set.nth_or_end(30),
+        Ok(Nth::End(EndReason::RangeEnd))
+    ));
+    // Generous bound for debug builds: the fixed check takes well under a
+    // second even unoptimised, while the rescanning walk took multiple
+    // seconds for this input in a release build under ASan (3.1 s measured
+    // on the machine that produced this seed; far longer unoptimised).
+    assert!(
+        elapsed < std::time::Duration::from_secs(10),
+        "timeout regression check took {elapsed:?}"
+    );
+}

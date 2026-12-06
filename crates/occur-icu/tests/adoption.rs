@@ -4,16 +4,17 @@
 //! covers. Cost bounds are asserted in steps (periods visited, the
 //! `step-count` feature), never in wall-clock time (S4).
 
+use occur::Error;
+use occur::builder::{ByDay, Freq, Rule};
 use occur::civil::{Date, DateTime};
-use occur::{
-    ByDay, DEFAULT_STEP_BUDGET, EndReason, Error, Freq, MultipleRrules, Nth, Options, Override,
-    Range, RecurrenceSet, Rule, Stamp,
-};
+use occur::options::{DEFAULT_STEP_BUDGET, MultipleRrules, Options};
+use occur::query::{EndReason, Nth};
+use occur::sets::{Override, Range, RecurrenceSet, Stamp};
 use occur_icu::IcuCalendars;
 use std::sync::Arc;
 
 fn opts() -> Options {
-    Options::default().with_calendars(Arc::new(IcuCalendars))
+    Options::default().with_calendars(Arc::new(IcuCalendars::new()))
 }
 
 fn parse(text: &str) -> RecurrenceSet {
@@ -31,9 +32,9 @@ fn floating(y: i32, m: u8, d: u8, h: u8) -> Stamp {
 /// Run `f` with a test-level step budget; the library's own budget must
 /// stop every walk well before it.
 fn bounded<T>(steps: u64, f: impl FnOnce() -> T) -> T {
-    occur::steps::reset(steps);
+    occur::__internal::steps::reset(steps);
     let r = f();
-    occur::steps::reset(u64::MAX);
+    occur::__internal::steps::reset(u64::MAX);
     r
 }
 
@@ -78,7 +79,7 @@ fn b1_walk_past_the_budget_is_a_typed_error() {
 #[test]
 fn b1_default_budget_is_documented() {
     assert_eq!(DEFAULT_STEP_BUDGET, 2_000_000);
-    assert_eq!(Options::default().step_budget, DEFAULT_STEP_BUDGET);
+    assert_eq!(Options::default().step_budget(), DEFAULT_STEP_BUDGET);
 }
 
 /// B1: the budget covers between, unions, EXDATE sets, overrides and the
@@ -115,28 +116,55 @@ fn b1_budget_covers_every_query() {
     )
     .unwrap();
     assert_eq!(bounded(budget + 100, || u.nth(100_000)), Err(err.clone()));
-    // An EXDATE set (no closed form with EXDATE).
+    // An EXDATE set whose rule has no closed form walks within the budget.
+    let xw = parse_budget(
+        "DTSTART:20260101T090000\nRRULE:FREQ=SECONDLY;BYMINUTE=0,30\nEXDATE:20260101T090001",
+        budget,
+    );
+    assert_eq!(bounded(budget + 100, || xw.nth(100_000)), Err(err.clone()));
+    // End state, build step 3c: with a closed-form rule the rank adjustment
+    // answers `nth` without walking.
     let x = parse_budget(
         "DTSTART:20260101T090000\nRRULE:FREQ=SECONDLY\nEXDATE:20260101T090001",
         budget,
     );
-    assert_eq!(bounded(budget + 100, || x.nth(100_000)), Err(err.clone()));
+    let want = x.iter().unwrap().nth(100_000);
+    assert!(want.is_some());
+    assert_eq!(bounded(budget + 100, || x.nth(100_000)), Ok(want));
     // contains without COUNT starts at the window, so it needs few steps.
     assert_eq!(
         bounded(100, || x.contains(&floating(2027, 1, 1, 0))),
         Ok(true)
     );
-    // THISANDFUTURE overrides walk from DTSTART, within the budget.
-    let o = parse_budget("DTSTART:20260101T090000\nRRULE:FREQ=MINUTELY", budget)
-        .with_override(Override::new(
-            floating(2026, 1, 1, 10),
-            floating(2026, 1, 1, 11),
-            Range::ThisAndFuture,
-        ))
-        .unwrap();
+    // THISANDFUTURE overrides: the base walk starts near the window (end
+    // state, build step 3c), not at DTSTART. It covers the largest shift
+    // plus 52 hours on each side of the window, so an hour four years out
+    // (over two million minutes from DTSTART) is answered within 20,000
+    // steps (every minute, shifted one hour later)...
+    let taf = |b: u64| {
+        parse_budget("DTSTART:20260101T090000\nRRULE:FREQ=MINUTELY", b)
+            .with_override(Override::new(
+                floating(2026, 1, 1, 10),
+                floating(2026, 1, 1, 11),
+                Range::ThisAndFuture,
+            ))
+            .unwrap()
+    };
+    let wide = taf(20_000);
+    let hour = bounded(20_100, || {
+        wide.between(&floating(2030, 1, 1, 0), &floating(2030, 1, 1, 1))
+    })
+    .unwrap();
+    assert_eq!(hour.len(), 60);
+    assert_eq!(
+        hour.first(),
+        Some(&floating(2030, 1, 1, 0).to_occurrence().unwrap())
+    );
+    // ...while a window with more members than the budget still stops at it.
+    let o = taf(budget);
     assert_eq!(
         bounded(budget + 100, || o
-            .between(&floating(2030, 1, 1, 0), &floating(2030, 1, 2, 0))),
+            .between(&floating(2030, 1, 1, 0), &floating(2030, 1, 8, 0))),
         Err(err)
     );
 }
@@ -164,14 +192,8 @@ fn b2_invalid_rules_are_unconstructible() {
         .interval(2)
         .count(10)
         .by_day(&[
-            ByDay {
-                ordinal: None,
-                weekday: occur::civil::Weekday::Tu,
-            },
-            ByDay {
-                ordinal: None,
-                weekday: occur::civil::Weekday::Th,
-            },
+            ByDay::every(occur::civil::Weekday::Tu),
+            ByDay::every(occur::civil::Weekday::Th),
         ])
         .build()
         .unwrap();
@@ -215,7 +237,7 @@ fn b3_onsets_are_capped() {
         "BEGIN:STANDARD\nDTSTART:16010101T000000\nRRULE:FREQ=DAILY\n\
          TZOFFSETFROM:+0100\nTZOFFSETTO:+0100\nEND:STANDARD\n",
     );
-    let cap = u64::try_from(occur::vtimezone::MAX_ONSETS).unwrap();
+    let cap = u64::try_from(occur::spec::vtimezone::MAX_ONSETS).unwrap();
     let e = bounded(cap + 10, || RecurrenceSet::parse_with(&text, &opts())).unwrap_err();
     assert!(
         matches!(e, Error::Unsupported(ref m) if m.contains("onsets")),
@@ -235,7 +257,9 @@ fn b3_tzif_type_index_overflow_is_typed() {
         obs.push_str(&format!(
             "BEGIN:STANDARD\nDTSTART:{:04}{:02}{:02}T000000\nTZOFFSETFROM:+0000\n\
              TZOFFSETTO:+{h:02}{m:02}\nEND:STANDARD\n",
-            day.year, day.month, day.day
+            day.year(),
+            day.month(),
+            day.day()
         ));
     }
     let e = RecurrenceSet::parse_with(&vtimezone(&obs), &opts()).unwrap_err();
@@ -260,7 +284,7 @@ fn b5_colliding_overrides_are_kept_in_rid_order() {
     let got: Vec<(String, String)> = set
         .instances()
         .unwrap()
-        .map(|i| (i.start.to_string(), i.recurrence_id.to_string()))
+        .map(|i| (i.start().to_string(), i.recurrence_id().to_string()))
         .collect();
     let want = [
         ("2026-01-05T09:00:00", "2026-01-05T09:00:00"),
@@ -351,6 +375,13 @@ fn b6_between_with_overrides_seeks_to_the_window() {
 
 /// B6: an RSCALE sub-daily rule whose reachable times never fall on a BYDAY
 /// weekday ends at once. The pre-0.1.0 code walked it period by period toward 9999.
+///
+/// Since build step 3b of the end state the analysis that proves it is
+/// metered: one step per time of day and per day it examines, at most
+/// 2 x 1,440 + 146,097 for a MINUTELY rule (two passes over the times of
+/// day, then one Gregorian cycle of days; SECURITY.md). It measured
+/// 147,953 here. The bound is that maximum plus 10 periods, far below the
+/// hundreds of millions of periods the walk to 9999 would take.
 #[test]
 fn b6_rscale_sub_daily_empty_span_ends_at_once() {
     for cal in ["HEBREW", "CHINESE", "ETHIOPIC"] {
@@ -359,7 +390,7 @@ fn b6_rscale_sub_daily_empty_span_ends_at_once() {
              BYHOUR=6,14,16;BYMINUTE=55,57;BYDAY=FR"
         );
         let set = parse(&text);
-        let (n, why) = bounded(10, || {
+        let (n, why) = bounded(2 * 1_440 + 146_097 + 10, || {
             let mut it = set.iter().unwrap();
             let n = it.by_ref().count();
             (n, it.end_reason())

@@ -32,6 +32,7 @@ step() { # label, cargo args...
   echo "MSRV checks (Rust 1.88), started $UTC, $(uname -srm)"
   step "core, default features" build -p occur
   step "core, no_std + alloc" build -p occur --no-default-features --features alloc
+  step "occur-icu, no_std + alloc" build -p occur-icu --no-default-features
   step "workspace tests" test --workspace --all-features
 } >"$OUT"
 rm -rf "$BASE" "$BASE.log"

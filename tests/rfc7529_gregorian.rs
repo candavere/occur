@@ -7,7 +7,7 @@
 
 mod common;
 use common::{agree, strs};
-use occur::RecurrenceSet;
+use occur::sets::RecurrenceSet;
 
 #[test]
 fn rfc7529_4_3_4_gregorian_examples() {

@@ -122,7 +122,7 @@ def compatible(expr):
 
 
 # Occur's own crates, never listed.
-OWN = {"occur", "occur-icu", "occur-cli", "occur-ffi", "occur-py", "occur-wasm", "occur-fuzz",
+OWN = {"occur", "occur-icu", "occur-cli", "occur-ffi", "occur-bindings-core", "occur-py", "occur-wasm", "occur-fuzz",
        "occur-bench"}
 # The crates a user of the published library or CLI builds.
 PUBLISHED = ["occur", "occur-icu", "occur-cli"]
@@ -136,15 +136,17 @@ def offline():
     return ["--config", ".cargo/config.vendored.toml", "--offline"] if os.path.isdir("vendor") else []
 
 
-def runtime(crates):
+def runtime(crates, features=()):
     """(name, version) of every normal or build dependency of `crates`, on
     every target (`cargo tree --target all`), so a platform-specific
-    dependency is classified by how it is reached, not by this host."""
+    dependency is classified by how it is reached, not by this host. The
+    published crates are walked with `--all-features`, so the optional
+    `serde`, `chrono` and `time` dependencies count as runtime."""
     out = set()
     for c in crates:
         lines = subprocess.check_output(
             ["cargo", "tree", "--locked", *offline(), "-q", "-e", "normal,build", "--target", "all",
-             "-p", c, "--prefix", "none", "-f", "{p}"],
+             *features, "-p", c, "--prefix", "none", "-f", "{p}"],
             stderr=subprocess.DEVNULL, text=True).splitlines()
         for line in lines:
             parts = line.split()
@@ -161,10 +163,10 @@ def table():
     for manifest in ["Cargo.toml", "fuzz/Cargo.toml"]:
         meta = json.loads(subprocess.check_output(
             ["cargo", "metadata", "--format-version", "1", "--locked", *offline(),
-             "--manifest-path", manifest], stderr=subprocess.DEVNULL))
+             "--all-features", "--manifest-path", manifest], stderr=subprocess.DEVNULL))
         for p in meta["packages"]:
             pkgs[(p["name"], p["version"])] = p
-    published = runtime(PUBLISHED)
+    published = runtime(PUBLISHED, ["--all-features"])
     bindings = runtime(BINDINGS) - published
     sections = {"published": [], "bindings": [], "dev": []}
     bad = []
@@ -184,8 +186,9 @@ def table():
     head = "| Crate | Version | License (as declared) | Permissive-compatible |\n|---|---|---|---|\n"
     out = (
         "## Runtime: `occur`, `occur-icu`, `occur-cli`\n\n"
-        "Normal and build dependencies of the published crates, on every target.\n"
-        "These are what a user of the library or the CLI builds.\n\n"
+        "Normal and build dependencies of the published crates, on every target\n"
+        "and with every optional feature (`serde`, `chrono`, `time`). These are\n"
+        "what a user of the library or the CLI builds.\n\n"
         + head + "\n".join(sections["published"]) + "\n\n"
         "## Runtime of the experimental bindings only: `occur-ffi`, `occur-py`, `occur-wasm`\n\n"
         "Added by the bindings (`publish = false`), built only from a checkout.\n\n"
@@ -197,11 +200,30 @@ def table():
     return out, bad
 
 
+# Vendored data files (not crates): fixed text, kept in this script so the
+# --check run covers it too.
+DATA = """## Vendored data files
+
+Files from other projects that are copied into this repository rather than
+pulled in as crates.
+
+| File | Owner | License | Shipped in a published crate |
+|---|---|---|---|
+| `spec/cldr-calendar.xml` | Unicode, Inc. (Unicode CLDR) | The file's header: "Copyright \u00a9 1991-2015 Unicode, Inc." and "For terms of use, see http://www.unicode.org/copyright.html" (the Unicode data files license); the header is kept with the file | yes: the `occur` package includes it (the vendored list of CLDR calendar names, ADR-0030) |
+| `crates/occur-icu/tests/corpus/shipmonk/` | the shipmonk/rrule authors and the upstream projects named in each set's `NOTICE` | per set: MIT, BSD-3-Clause, Apache-2.0, or Apache-2.0 AND BSD-3-Clause, with each set's `NOTICE` and license text beside it | no: test data only |
+| `conformance/v1/cases/*.jsonl` (except `occur.jsonl`) | as the corpus set each case comes from (the `license` field of every case) | MIT, BSD-3-Clause or Apache-2.0; `conformance/v1/sources.toml` lists each input with its SHA-256 | no: conformance suite data |
+
+MPL-2.0 case sets of the same corpus (libical, Mozilla, ical.js) are never
+copied into the repository. `conformance/v1/fetch_mpl.py` downloads them
+into a gitignored cache, checked against pinned SHA-256 values.
+"""
+
+
 def document(tbl):
     return ("<!-- SPDX-License-Identifier: Apache-2.0 -->\n"
             "<!-- Copyright (C) 2026 Deep Mehta -->\n"
             "# Third-party licenses\n\n"
-            + INTRO + "\n\n" + tbl + "\n")
+            + INTRO + "\n\n" + tbl + "\n\n" + DATA)
 
 
 def main():

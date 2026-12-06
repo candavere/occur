@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# tools/diff: rust-rrule behind the differential adapter protocol. A tool,
+# not part of the Occur workspace (the empty [workspace] table keeps it
+# out), never published.
+[package]
+name = "occur-diff-rust-rrule"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+rrule = "=0.14.0"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+serde_json = "1"

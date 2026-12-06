@@ -19,6 +19,11 @@ BYSETPOS selects from the sorted instances of one FREQ period after every other 
 
 FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1 is the last weekday of each month.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 3: a day-based period is no longer built, sorted and indexed as a whole. Its candidate days are sorted and unique and so are BYHOUR, BYMINUTE and BYSECOND (`Rule::check`), so the day x time product is already in ascending order without duplicates: candidate `i` is day `i / T` and time `i % T` (`T` times per day, `kernels::product_split`), and BYSETPOS value `p` selects rank `p - 1` or `n + p` (`kernels::set_pos_index`) before any date-time is built. The result is the same set as before, checked period by period against the old construction (`day_candidates_equal_the_materialized_reference`, src/cursor.rs), by the independent oracle and by Kani (`arithmetic_set_pos_is_exact`). Sub-daily periods, at most one BYMINUTE x BYSECOND product, still list their candidates.
+- End state (unreleased, version to be chosen by the maintainer): Kani rework: Corrected. The build step 3 amendment above says the arithmetic BYSETPOS result is checked by Kani (`arithmetic_set_pos_is_exact`). Kani proves only the `set_pos_index` assertions of that property over their full domain (`arithmetic_set_pos_is_exact_set_pos_index_part`). Its `product_split` assertions are not proven over their full domain; they are checked by two weakened harnesses on smaller domains (`arithmetic_set_pos_product_split_small_radices_weakened`, `arithmetic_set_pos_product_split_max_radices_weakened`), by the sampled unit test `arithmetic_set_pos_is_exact_sampled` and by the comparison with the old construction and the independent oracle.
+
 ## Tests
 
 - [`tests/edge_cases.rs`](../../tests/edge_cases.rs)

@@ -6,13 +6,15 @@
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 
-use occur::calendar::{CalendarProvider, MonthId};
-use occur::{Options, RecurrenceSet};
+use occur::builder::MonthId;
+use occur::options::Options;
+use occur::sets::RecurrenceSet;
+use occur::spec::calendar::CalendarProvider;
 use occur_icu::IcuCalendars;
 use std::sync::Arc;
 
 fn opts() -> Options {
-    Options::default().with_calendars(Arc::new(IcuCalendars))
+    Options::default().with_calendars(Arc::new(IcuCalendars::new()))
 }
 
 fn day_number(greg: &str) -> i64 {
@@ -28,9 +30,11 @@ fn cal_date(s: &str) -> (char, i32, MonthId, u8) {
     let body = &s[3..];
     let year: i32 = body[0..4].parse().unwrap();
     let leap = body.len() == 9;
-    let month = MonthId {
-        num: body[4..6].parse().unwrap(),
-        leap,
+    let num: u8 = body[4..6].parse().unwrap();
+    let month = if leap {
+        MonthId::leap(num)
+    } else {
+        MonthId::new(num)
     };
     let day: u8 = body[body.len() - 2..].parse().unwrap();
     (p, year, month, day)
@@ -57,7 +61,7 @@ fn rfc7529_calendar_columns() {
                 'H' => "hebrew",
                 _ => unreachable!(),
             };
-            let cal = IcuCalendars.calendar(name).unwrap();
+            let cal = IcuCalendars::new().calendar(name).unwrap();
             let got = cal.date_from_days(day_number(greg)).unwrap();
             assert_eq!((got.month, got.day), (m, d), "{} {row}", e.title);
             let off = y - got.year;
@@ -84,7 +88,7 @@ fn rfc7529_calendar_columns() {
 /// Adar I 5774 (20140208, RFC table 4.3.3) is 5L; Adar 5775 is 6.
 #[test]
 fn hebrew_month_numbering() {
-    let heb = IcuCalendars.calendar("hebrew").unwrap();
+    let heb = IcuCalendars::new().calendar("hebrew").unwrap();
     let d = heb.date_from_days(day_number("2014-02-08")).unwrap();
     assert_eq!((d.year, d.month, d.day), (5774, MonthId::leap(5), 8));
     let d = heb.date_from_days(day_number("2015-02-27")).unwrap();
@@ -102,7 +106,7 @@ fn hebrew_month_numbering() {
 /// the Hebrew dates the rule names, not literals.
 #[test]
 fn hebrew_backward_and_omit() {
-    let heb = IcuCalendars.calendar("hebrew").unwrap();
+    let heb = IcuCalendars::new().calendar("hebrew").unwrap();
     let to_greg = |y: i32, m: MonthId, d: u8| {
         let z = heb.to_days(y, m, d).unwrap().unwrap();
         occur::civil::Date::from_days(z).to_string()
@@ -160,7 +164,7 @@ fn hebrew_implicit_leap_month() {
 /// the first day of the next year in common years.
 #[test]
 fn ethiopic_short_13th_month() {
-    let eth = IcuCalendars.calendar("ethiopic").unwrap();
+    let eth = IcuCalendars::new().calendar("ethiopic").unwrap();
     let got = common::agree_opts(
         "DTSTART;VALUE=DATE:20130906\nRRULE:RSCALE=ETHIOPIC;FREQ=YEARLY;BYMONTH=13;BYMONTHDAY=6;SKIP=FORWARD;COUNT=4",
         &opts(),
@@ -245,7 +249,7 @@ fn unsupported_and_invalid() {
 /// the rule fires only then, and each instance is in month 6L per ICU4X.
 #[test]
 fn chinese_leap_month() {
-    let chi = IcuCalendars.calendar("chinese").unwrap();
+    let chi = IcuCalendars::new().calendar("chinese").unwrap();
     let got = common::agree_opts(
         "DTSTART;VALUE=DATE:20250101\nRRULE:RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=6L;BYMONTHDAY=1;COUNT=3",
         &opts(),

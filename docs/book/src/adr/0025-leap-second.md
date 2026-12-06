@@ -19,6 +19,10 @@ A DTSTART, RDATE, EXDATE or UNTIL with second 60 is read as second 59. BYSECOND=
 
 No instance is ever emitted at second 60; BYSECOND=59,60 is the same as BYSECOND=59.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `LeapSecondPolicy::NoSecond60` (presets `shipmonk`, `rfc8984`): BYSECOND=60 matches no second, as shipmonk's JSCalendar reference expander finds none; a rule whose only BYSECOND is 60 then has no instance but DTSTART. The parsed rule keeps and prints 60. Second 60 in DTSTART, RDATE, EXDATE and UNTIL values is read as 59 under every policy. `ReadAs59` stays the default.
+
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)

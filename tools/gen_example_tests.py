@@ -62,7 +62,7 @@ def rfc7529():
            "//! tools/gen_example_tests.py from tests/fixtures/rfc7529_examples.txt.\n"
            "//! Do not edit by hand.\n\n"
            "#[path = \"../../../tests/common/mod.rs\"]\nmod common;\n\n"
-           "use occur::Options;\nuse occur_icu::IcuCalendars;\nuse std::sync::Arc;\n\n"
+           "use occur::options::Options;\nuse occur_icu::IcuCalendars;\nuse std::sync::Arc;\n\n"
            "const FIXTURE: &str = include_str!(\"../../../tests/fixtures/rfc7529_examples.txt\");\n\n"
            "fn check(i: usize, title: &str) {\n"
            "    let examples = common::load_examples(FIXTURE);\n"
@@ -70,7 +70,7 @@ def rfc7529():
            "    let e = &examples[i];\n"
            "    assert_eq!(e.title, title, \"fixture order changed; rerun tools/gen_example_tests.py\");\n"
            "    let want: Vec<String> = e.expected.iter().map(|r| r.split(' ').nth(1).unwrap().to_string()).collect();\n"
-           "    let opts = Options::default().with_calendars(Arc::new(IcuCalendars));\n"
+           "    let opts = Options::default().with_calendars(Arc::new(IcuCalendars::new()));\n"
            "    let got = common::agree_opts(&e.lines.join(\"\\n\"), &opts, want.len());\n"
            "    assert_eq!(got, want, \"{title}\");\n"
            "}\n"]

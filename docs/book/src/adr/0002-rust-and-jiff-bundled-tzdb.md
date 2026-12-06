@@ -19,6 +19,11 @@ Time zones use jiff 1.0.3 with default features off and `tzdb-bundle-always`, th
 
 Updating tz data means updating jiff-tzdb in Cargo.lock and re-running the suite.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): The bundled tzdb is the Cargo feature `bundled-tzdb` (jiff's `tzdb-bundle-always` plus the optional `jiff-tzdb` dependency for `tzdb_version()`). It is in the default features and `std` implies it, so every std build keeps this decision unchanged; only a no_std build with `default-features = false` can leave it out (about 200 KB smaller). Without it `TimeZoneDatabase::bundled()` is empty, an IANA TZID resolves only through a database passed with `Options::with_tzdb` and is otherwise an unknown TZID, `tzdb_version()` does not exist, and UTC, floating and VTIMEZONE zones work unchanged. The host's zoneinfo is still never read.
+- End state (unreleased, version to be chosen by the maintainer): jiff stays the zone engine; the optional `chrono` and `time` features only convert at the edge, mirroring the jiff conversions: `civil::Date` and `civil::DateTime` to and from `NaiveDate` / `NaiveDateTime` and `time::Date` / `PrimitiveDateTime` (into Occur infallible with sub-seconds dropped; out of Occur `TryFrom`, failing for a year the other crate cannot hold), `Stamp` from `DateTime<Utc>` / `OffsetDateTime` (a UTC value) and from the naive types (floating, DATE), `TryFrom<&Stamp>` to `DateTime<Utc>` / `OffsetDateTime` (the instant; a zoned value resolved per §3.3.5), and `TryFrom<&Occurrence>` to `DateTime<FixedOffset>` / `OffsetDateTime` with its offset and to the naive local types. Neither crate has IANA zones without another dependency, so no conversion produces a named zone. Both are used with default features off and build for no_std.
+
 ## Tests
 
 - [`tests/dst.rs`](https://github.com/candavere/occur/blob/main/tests/dst.rs)

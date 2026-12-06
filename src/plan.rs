@@ -9,6 +9,9 @@
 
 use crate::calendar::{CalDate, Calendar, MonthId};
 use crate::civil::{DateTime, Weekday};
+use crate::compat::{
+    Compat, DtstartPolicy, InferencePolicy, LeapSecondPolicy, UntilPolicy, WeekPolicy,
+};
 use crate::error::Error;
 use crate::kernels::Skip;
 use crate::rule::{ByDay, Freq, Rule, Until};
@@ -58,6 +61,14 @@ pub(crate) struct Spec {
     pub cal: Arc<dyn Calendar>,
     /// RFC 7529 SKIP (OMIT when absent, which is RFC 5545 behaviour).
     pub skip: Skip,
+    /// No candidate can match: every BYSECOND value was 60 under
+    /// `LeapSecondPolicy::NoSecond60` (end state, build step 4).
+    pub never: bool,
+    /// FREQ=YEARLY with BYWEEKNO under `WeekPolicy::WeekNumberingYear`:
+    /// the periods are week-numbering years (Gregorian only, ADR-0033),
+    /// counted from the one holding DTSTART (owner decision of
+    /// 2026-12-03 on ADR-0023).
+    pub week_years: bool,
 }
 
 impl Spec {
@@ -83,7 +94,9 @@ impl Spec {
 /// Everything an expansion strategy needs.
 #[derive(Clone, Debug)]
 pub(crate) struct Plan {
-    pub spec: Spec,
+    /// Shared, so a plan clones without allocating (end state, build
+    /// step 3c).
+    pub spec: Arc<Spec>,
     pub count: Option<u32>,
     /// Inclusive bound on [`Occurrence::key`].
     pub until_key: Option<i64>,
@@ -96,6 +109,37 @@ pub(crate) struct Plan {
     pub start_out_of_range: bool,
     /// The step budget of the public call this plan serves (ADR-0063).
     pub meter: crate::steps::Meter,
+    /// DTSTART is an instance even when the rule does not produce it
+    /// (ADR-0009; `false` under `DtstartPolicy::OnlyIfMatching` and for an
+    /// EXRULE, end state, build step 4).
+    pub dtstart_always: bool,
+}
+
+/// The key of an UNTIL whose value type differs from DTSTART's, under
+/// [`UntilPolicy::LocalInStartZone`] or [`UntilPolicy::Lenient`] (end
+/// state, build step 4). A mismatch the policy does not cover is the
+/// strict error.
+fn lenient_until_key(u: Until, k: &Kind, policy: UntilPolicy) -> Result<Option<i64>, Error> {
+    let lenient = policy == UntilPolicy::Lenient;
+    let local_in = |dt: DateTime, tz: &jiff::tz::TimeZone| -> Result<i64, Error> {
+        Ok(tz::resolve(dt, tz)?.zoned.timestamp().as_second())
+    };
+    Ok(Some(match (u, k) {
+        // RFC 8984: a local UNTIL in DTSTART's zone.
+        (Until::Floating(dt), Kind::Zoned(tz)) => local_in(dt, tz)?,
+        (Until::Floating(dt), Kind::Utc) => dt.civil_seconds(),
+        (Until::Floating(dt), Kind::Date) => dt.civil_seconds(),
+        // The sources compare as if DTSTART were UTC (corpus rule 2).
+        (Until::Utc(dt), Kind::Floating | Kind::Date) if lenient => dt.civil_seconds(),
+        (Until::Date(d), Kind::Floating | Kind::Utc) if lenient => d.days() * 86_400,
+        (Until::Date(d), Kind::Zoned(tz)) if lenient => local_in(DateTime::midnight(d), tz)?,
+        (u, k) => {
+            return Err(Error::value(format!(
+                "UNTIL {u:?} does not match DTSTART kind {k:?} (§3.3.10: same value \
+                 type; local time with floating DTSTART; UTC with UTC or TZID DTSTART)"
+            )));
+        }
+    }))
 }
 
 /// Instances after this Gregorian year are never produced (ADR-0052).
@@ -108,6 +152,18 @@ impl Plan {
         gap: GapPolicy,
         cal: Arc<dyn Calendar>,
     ) -> Result<Plan, Error> {
+        Plan::with_compat(rule, dtstart, &Compat::strict().with_gap(gap), cal)
+    }
+
+    /// A plan under the compatibility policies of `compat` (end state,
+    /// build step 4). [`Compat::strict`] gives exactly [`Plan::new`].
+    pub fn with_compat(
+        rule: &Rule,
+        dtstart: &Stamp,
+        compat: &Compat,
+        cal: Arc<dyn Calendar>,
+    ) -> Result<Plan, Error> {
+        let gap = compat.gap();
         // ADR-0063 (B2): every Plan comes from a checked rule, whatever
         // built the Rule value, so INTERVAL=0 and the other MUST NOTs can
         // never reach the period arithmetic.
@@ -129,6 +185,10 @@ impl Plan {
             (Some(Until::Date(d)), Kind::Date) => Some(d.days() * 86_400),
             (Some(Until::Floating(dt)), Kind::Floating) => Some(dt.civil_seconds()),
             (Some(Until::Utc(dt)), Kind::Utc | Kind::Zoned(_)) => Some(dt.civil_seconds()),
+            // End state, build step 4: the opt-in UntilPolicy readings.
+            (Some(u), k) if compat.until() != UntilPolicy::Strict => {
+                lenient_until_key(*u, k, compat.until())?
+            }
             (Some(u), k) => {
                 return Err(Error::value(format!(
                     "UNTIL {u:?} does not match DTSTART kind {k:?} (§3.3.10: same value \
@@ -182,7 +242,32 @@ impl Plan {
             start_cal,
             cal,
             skip: rule.skip.unwrap_or(Skip::Omit),
+            never: false,
+            week_years: compat.week() == WeekPolicy::WeekNumberingYear
+                && rule.freq == Freq::Yearly
+                && !rule.by_week_no.is_empty(),
         };
+        // ADR-0025 and its build step 4 amendment: BYSECOND=60 is 59 by
+        // default (a parsed or built rule already says 59), or matches no
+        // second under LeapSecondPolicy::NoSecond60.
+        if spec.seconds.contains(&60) {
+            match compat.leap_second() {
+                LeapSecondPolicy::NoSecond60 => {
+                    spec.seconds.retain(|&s| s != 60);
+                    spec.never = spec.seconds.is_empty();
+                    if spec.never {
+                        // Any valid second; `never` keeps every period empty.
+                        spec.seconds = vec![0];
+                    }
+                }
+                _ => {
+                    for s in spec.seconds.iter_mut() {
+                        *s = (*s).min(59);
+                    }
+                    spec.seconds.dedup();
+                }
+            }
+        }
         // ADR-0024, §3.3.10: "Information, not contained in the rule,
         // necessary to determine the various recurrence instance start time
         // and dates are derived from the Start Time ("DTSTART") component
@@ -200,7 +285,40 @@ impl Plan {
             && spec.by_month_day.is_empty()
             && spec.by_year_day.is_empty()
             && spec.by_week_no.is_empty();
-        if no_day_parts {
+        if compat.inference() == InferencePolicy::Rfc8984 {
+            // RFC 8984 §4.3.3.1 rule 3 (opt-in; the conditions are read on
+            // the rule as written, before any part is added).
+            let every = |weekday| ByDay {
+                ordinal: None,
+                weekday,
+            };
+            match spec.freq {
+                Freq::Weekly if spec.by_day.is_empty() => {
+                    spec.by_day = vec![every(start.date.weekday())];
+                }
+                Freq::Monthly if spec.by_day.is_empty() && spec.by_month_day.is_empty() => {
+                    spec.by_month_day = vec![start_cal.day as i16];
+                }
+                Freq::Yearly if spec.by_year_day.is_empty() => {
+                    let (month, monthday, weekno, day) = (
+                        spec.by_month.is_empty(),
+                        spec.by_month_day.is_empty(),
+                        spec.by_week_no.is_empty(),
+                        spec.by_day.is_empty(),
+                    );
+                    if month && weekno && (!monthday || day) {
+                        spec.by_month = vec![start_cal.month];
+                    }
+                    if monthday && weekno && day {
+                        spec.by_month_day = vec![start_cal.day as i16];
+                    }
+                    if !weekno && monthday && day {
+                        spec.by_day = vec![every(start.date.weekday())];
+                    }
+                }
+                _ => {}
+            }
+        } else if no_day_parts {
             // Day-of-month and month come from DTSTART in the rule's own
             // calendar (RFC 7529 §3 step 1: DTSTART is converted first).
             match spec.freq {
@@ -222,7 +340,7 @@ impl Plan {
         }
         let dtstart_occ = dtstart.to_occurrence()?;
         Ok(Plan {
-            spec,
+            spec: Arc::new(spec),
             count: rule.count,
             until_key,
             kind,
@@ -231,7 +349,26 @@ impl Plan {
             dtstart: dtstart_occ,
             start_out_of_range,
             meter: crate::steps::Meter::unlimited(),
+            dtstart_always: compat.dtstart() == DtstartPolicy::Always,
         })
+    }
+
+    /// Whether the closed forms and the counted seeks of `access.rs` may
+    /// answer for this plan. They are derived for Occur's default
+    /// semantics, so a plan under a policy that changes which candidates
+    /// are members (or how DTSTART counts) takes the step-budgeted walk
+    /// (end state, build step 4).
+    pub(crate) fn closed_forms_ok(&self) -> bool {
+        // Owner decision of 2026-12-03: the closed forms are derived for
+        // calendar-year YEARLY periods, so week-numbering-year periods take
+        // the walk too.
+        self.dtstart_always && !self.spec.never && !self.spec.week_years
+    }
+
+    /// Whether a candidate key is exempt from UNTIL: DTSTART, when it is
+    /// always an instance (ADR-0009).
+    pub(crate) fn until_exempt(&self, key: i64) -> bool {
+        self.dtstart_always && key == self.dtstart_key
     }
 
     /// The largest key an occurrence of this plan can have (ADR-0052):
@@ -272,6 +409,11 @@ impl Plan {
     /// fuzzing: FREQ=MINUTELY;BYDAY=TU;BYSETPOS=3 otherwise walks the full
     /// 400 x INTERVAL empty span one hour at a time.
     pub(crate) fn set_pos_unreachable(&self) -> bool {
+        // End state, build step 4: a rule that matches no second at all
+        // ends the same way.
+        if self.spec.never {
+            return true;
+        }
         let max = self.max_period_candidates();
         !self.spec.by_set_pos.is_empty()
             && self
@@ -298,6 +440,13 @@ impl Plan {
     /// time-budget sweep (`tests/slow_rules.rs`) then found the joint case,
     /// e.g. FREQ=MINUTELY;INTERVAL=7;BYHOUR=6,14,16;BYMINUTE=55,57;BYDAY=FR,
     /// where each time of day falls on only one weekday.
+    ///
+    /// Metered (end state, build step 3b; SECURITY.md): every time of day
+    /// and every day the analysis examines is one step of the plan's meter,
+    /// so a joint analysis (up to one day's units plus 146,097 days) is
+    /// charged to the call's `step_budget`. When the budget runs out the
+    /// analysis stops and answers `true`, so the cursor ends at once and the
+    /// call that owns the meter reports `StepBudgetExceeded`.
     pub(crate) fn sub_daily_unreachable(&self) -> bool {
         let s = &self.spec;
         let Some((unit, per_day)) = sub_daily_unit(s.freq) else {
@@ -309,14 +458,18 @@ impl Plan {
         let g = gcd(interval.rem_euclid(per_day), per_day);
         let mut r = u0.rem_euclid(per_day) % g;
         let mut any_time = false;
+        let mut steps = Charge::new(&self.meter);
         while r < per_day {
+            if !steps.step() {
+                return true;
+            }
             if self.time_of_day_passes(r * unit) {
                 any_time = true;
                 break;
             }
             r += g;
         }
-        if !any_time {
+        if !steps.flush() || !any_time {
             return true;
         }
         // ADR-0063 (B6): an RSCALE calendar's day parts do not repeat every
@@ -347,9 +500,15 @@ impl Plan {
         let inv = if m > 1 { mod_inverse(step, m) } else { 0 };
         let mut classes = vec![false; m.max(1) as usize];
         let mut n_classes = 0usize;
-        for t in 0..per_day {
+        // Only the times with u0 - t divisible by a can be reached, so the
+        // walk visits those alone (build step 3b; the others were skipped
+        // by a remainder test inside the loop before).
+        for t in (u0.rem_euclid(a)..per_day).step_by(a as usize) {
+            if !steps.step() {
+                return true;
+            }
             let diff = u0 - t;
-            if diff.rem_euclid(a) != 0 || !self.time_of_day_passes(t * unit) {
+            if !self.time_of_day_passes(t * unit) {
                 continue;
             }
             let c = if m > 1 {
@@ -367,6 +526,9 @@ impl Plan {
         }
         let z0 = s.start.date.days();
         for z in z0..z0 + DAYS_PER_CYCLE {
+            if !steps.step() {
+                return true;
+            }
             let day_ok = if weekday_only {
                 let wd = crate::civil::Weekday::from_index(z + 3);
                 s.by_day.iter().any(|e| e.weekday == wd)
@@ -374,9 +536,11 @@ impl Plan {
                 s.sub_daily_day_passes(z) != Ok(false)
             };
             if classes[z.rem_euclid(m.max(1)) as usize] && day_ok {
-                return false;
+                // A spent budget wins over the answer: the cursor stops.
+                return !steps.flush();
             }
         }
+        steps.flush();
         true
     }
 
@@ -417,15 +581,6 @@ impl Plan {
                 Occurrence::Zoned(r.zoned)
             }
         }))
-    }
-
-    /// Lower bound on the key of any occurrence generated from a civil time
-    /// at or after `civil_seconds` (ADR-0011).
-    pub fn key_floor(&self, civil_seconds: i64) -> i64 {
-        match &self.kind {
-            Kind::Zoned(tz) => tz::key_floor(tz, civil_seconds),
-            _ => civil_seconds,
-        }
     }
 
     /// Upper bound on the key of any occurrence generated from a civil time
@@ -476,11 +631,17 @@ fn check_calendar_ranges(rule: &Rule, cal: &dyn Calendar) -> Result<(), Error> {
         )));
     }
     let yd = cal.max_days_in_year() as i16;
-    if rule.by_year_day.iter().any(|n| n.abs() > yd)
-        || rule.by_set_pos.iter().any(|n| n.abs() > 999)
-    {
+    if rule.by_year_day.iter().any(|n| n.abs() > yd) {
         return Err(Error::rule(format!(
             "BYYEARDAY out of range for {}",
+            cal.cldr_name()
+        )));
+    }
+    // ADR-0029 (amended): a BYSETPOS value out of range is reported as
+    // BYSETPOS, not as BYYEARDAY. The parser already bounds it at 999.
+    if rule.by_set_pos.iter().any(|n| n.abs() > 999) {
+        return Err(Error::rule(format!(
+            "BYSETPOS out of range for {}",
             cal.cldr_name()
         )));
     }
@@ -489,6 +650,39 @@ fn check_calendar_ranges(rule: &Rule, cal: &dyn Calendar) -> Result<(), Error> {
 
 /// Days in one 400-year Gregorian cycle.
 const DAYS_PER_CYCLE: i64 = 146_097;
+
+/// Batched metering for a loop (end state, build step 3b): one step per
+/// iteration, charged to the meter every [`Charge::BATCH`] iterations and
+/// at [`Charge::flush`].
+struct Charge<'a> {
+    meter: &'a crate::steps::Meter,
+    pending: u64,
+}
+
+impl<'a> Charge<'a> {
+    const BATCH: u64 = 1024;
+
+    fn new(meter: &'a crate::steps::Meter) -> Charge<'a> {
+        Charge { meter, pending: 0 }
+    }
+
+    /// Count one iteration. `false` once the budget is spent.
+    fn step(&mut self) -> bool {
+        self.pending += 1;
+        if self.pending >= Self::BATCH {
+            self.flush()
+        } else {
+            true
+        }
+    }
+
+    /// Charge the iterations not charged yet. `false` once the budget is
+    /// spent.
+    fn flush(&mut self) -> bool {
+        let k = core::mem::take(&mut self.pending);
+        self.meter.charge(k)
+    }
+}
 
 /// Seconds per FREQ unit and units per day, for sub-daily frequencies.
 fn sub_daily_unit(freq: Freq) -> Option<(i64, i64)> {

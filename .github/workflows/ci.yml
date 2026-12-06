@@ -92,7 +92,7 @@ jobs:
         run: |
           if command -v python3 >/dev/null 2>&1; then echo "PYTHON=python3" >> "$GITHUB_ENV"; else echo "PYTHON=python" >> "$GITHUB_ENV"; fi
       - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
-      - run: $PYTHON -m pip install pytest
+      - run: $PYTHON -m pip install pytest python-dateutil mypy icalendar==7.3.2
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
       - run: sh scripts/py_test.sh                  # reads $PYTHON
       - run: sh scripts/wasm_test.sh                # native path for Node via `pwd -W` on Windows
@@ -119,8 +119,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
       - run: python3 -m pip install pytest shellcheck-py
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
-      - run: cargo install --locked mdbook
-      - run: brew install lychee
+      - run: cargo install --locked mdbook --version 0.5.4
+      - run: cargo install --locked lychee --version 0.24.2
       - run: ls -l /bin/sh && sed --version 2>&1 | head -n 1 || true   # BSD sed has no --version
       # /bin/sh runs the gate and every script it calls (they are invoked as
       # `sh scripts/...`). The report goes to a scratch file; the committed
@@ -148,7 +148,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy $OFFLINE --workspace --all-targets --all-features -- -D warnings
       - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
-      - run: python3 -m pip install shellcheck-py && shellcheck -s sh -S warning scripts/conformance.sh scripts/range_repros.sh scripts/check_links.sh scripts/build_book.sh scripts/c_smoke.sh scripts/py_test.sh scripts/wasm_test.sh scripts/msrv_run.sh scripts/fuzz_run.sh scripts/kani_run.sh scripts/vendor.sh
+      - run: python3 -m pip install shellcheck-py && find . -name '*.sh' -not -path './target/*' -not -path './vendor/*' -print0 | xargs -0 shellcheck -S warning   # every script; dialect from each shebang or directive
   links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
     runs-on: ubuntu-latest
     steps:
@@ -159,7 +159,7 @@ jobs:
           curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: cargo install --locked mdbook
+      - run: cargo install --locked mdbook --version 0.5.4
       - run: sh scripts/build_book.sh
       - run: sh scripts/check_links.sh
   test:
@@ -192,6 +192,7 @@ jobs:
       - run: sh scripts/vendor.sh
       - run: cargo +1.88 build $OFFLINE -p occur
       - run: cargo +1.88 build $OFFLINE -p occur --no-default-features --features alloc
+      - run: cargo +1.88 build $OFFLINE -p occur-icu --no-default-features
       - run: cargo +1.88 test $OFFLINE --workspace --all-features
   no-std:                                          # Linux-only: thumbv7em target check uses the Linux runner (ADR-0040)
     runs-on: ubuntu-latest
@@ -200,6 +201,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
       - run: sh scripts/vendor.sh
       - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
+      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
+      - run: cargo build $OFFLINE -p occur-icu --no-default-features --target thumbv7em-none-eabihf
   bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
     runs-on: ubuntu-latest
     steps:
@@ -209,16 +212,41 @@ jobs:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
-      - run: python3 -m pip install pytest
+      - uses: actions/setup-python@v5             # end state, build step 6: the requires-python floor
+        with:
+          python-version: '3.9'
+      - run: python3 -m pip install pytest python-dateutil mypy maturin icalendar==7.3.2
       - run: sh scripts/vendor.sh
-      - run: sh scripts/c_smoke.sh
+      - name: C ABI tools for the header gate and Valgrind (end state, build step 8)
+        run: cargo install --locked cbindgen --version 0.29.2 && sudo apt-get install -y valgrind
+      - run: sh scripts/gen_c_header.sh --check     # the checked-in occur.h is what cbindgen generates
+      - run: sh scripts/c_smoke.sh                  # static + shared, ASan/UBSan, Valgrind, pkg-config, CMake
+      - name: conformance/v1 through the C ABI
+        run: python3 conformance/v1/runner.py --impl "python3 conformance/v1/adapters/occur_cli.py --bin target/c/occur_c_cli" --presets strict,libical,dateutil,rust-rrule,rrule-js,shipmonk,rfc8984 --require A:strict,C:strict
       - run: sh scripts/py_test.sh
-      - run: sh scripts/wasm_test.sh
+      - name: JavaScript test packages (end state, build step 7; test-only, never bundled)
+        run: mkdir -p "$RUNNER_TEMP/js" && cd "$RUNNER_TEMP/js" && npm install --no-save --no-audit --no-fund rrule@2.8.1 typescript@5.9.3 temporal-polyfill@1.0.9
+      - run: sh scripts/wasm_test.sh                # tsc, the Temporal round trip and the rrule.js comparison run here
+        env:
+          NODE_PATH: ${{ runner.temp }}/js/node_modules
+          OCCUR_TSC: ${{ runner.temp }}/js/node_modules/.bin/tsc
+      - name: Build the abi3 wheel and the sdist (local only; nothing is uploaded)
+        run: cd crates/occur-py && maturin build --release --out ../../target/wheels && maturin sdist --out ../../target/wheels
+  python-free-threaded:                            # end state, build step 6: CPython 3.13t (no abi3 there; a version-specific build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13t'
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: python3 -m pip install pytest python-dateutil
+      - run: sh scripts/py_test.sh
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --locked kani-verifier && cargo kani setup
+      - run: cargo install --locked kani-verifier --version 0.68.0 && cargo kani setup
       - run: sh scripts/kani_run.sh                  # exits 1 on a failed or missing proof
   fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
     runs-on: ubuntu-latest

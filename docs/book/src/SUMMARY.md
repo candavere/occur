@@ -2,11 +2,49 @@
 
 [Introduction](index.md)
 
-- [How this is tested](testing.md)
-- [Design and RFC quotes](DESIGN.md)
-- [Conformance report](CONFORMANCE.md)
-- [Benchmarks](BENCHMARKS.md)
-- [Third-party licenses](THIRD_PARTY_LICENSES.md)
+
+# User guide
+
+- [Common tasks](common-tasks.md)
+- [Guide](guide.md)
+- [Cookbook](cookbook.md)
+- [Ecosystem recipes](recipes/index.md)
+  - [Rust: with a calendar parser](recipes/rust-calendar-parsers.md)
+  - [Rust: expanding an .ics file](recipes/ics-files.md)
+  - [Python: with icalendar](recipes/python-icalendar.md)
+  - [JavaScript: with Temporal](recipes/js-temporal.md)
+  - [C: next to libical](recipes/c-libical.md)
+  - [Incompatibilities and FAQ](incompatibilities.md)
+- [Packages](packages/index.md)
+  - [Command line](packages/cli.md)
+  - [Python](packages/python.md)
+  - [JavaScript (WebAssembly)](packages/javascript.md)
+  - [C ABI](packages/c.md)
+  - [RSCALE calendars (occur-icu)](packages/icu.md)
+
+# Migration guides
+
+- [From the rrule crate](migration/rust-rrule.md)
+- [From python-dateutil](migration/python-dateutil.md)
+- [From rrule.js or rrule-temporal](migration/rrule-js.md)
+- [From libical](migration/libical.md)
+- [From JSCalendar (RFC 8984)](migration/rfc8984.md)
+
+# Reference
+
+- [Reference](reference/index.md)
+  - [API layers](reference/api-layers.md)
+  - [Conformance report](CONFORMANCE.md)
+  - [How this is tested](testing.md)
+  - [Design and RFC quotes](DESIGN.md)
+  - [Compatibility presets](reference/compat.md)
+  - [Benchmarks](reference/benchmarks.md)
+  - [Benchmark report](BENCHMARKS.md)
+  - [Occur against the rrule crate](reference/benchmark-rrule.md)
+  - [Security](reference/security.md)
+  - [Third-party licenses](THIRD_PARTY_LICENSES.md)
+  - [Contributing](reference/contributing.md)
+  - [Changelog](reference/changelog.md)
 - [Architecture decisions](adr/index.md)
   - [ADR template](adr/0000-template.md)
   - [ADR-0001: Scope of Occur and what is cut](adr/0001-scope-and-cuts.md)

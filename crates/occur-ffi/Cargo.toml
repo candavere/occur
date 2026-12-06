@@ -3,11 +3,11 @@
 [package]
 name = "occur-ffi"
 authors = ["Deep Mehta"]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
-description = "Stable C ABI for the Occur recurrence engine"
+description = "C ABI for the Occur recurrence engine (experimental, unpublished)"
 repository = "https://github.com/candavere/occur"
 keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "ffi"]
 categories = ["api-bindings", "date-and-time"]
@@ -18,5 +18,6 @@ name = "occur_ffi"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-occur = { path = "../..", features = ["std"] }
-occur-icu = { path = "../occur-icu" }
+# End state, build step 8: every call goes through the shared binding layer
+# (as the Python and JavaScript packages do); no engine logic here.
+occur-bindings-core = { version = "0.2.0", path = "../occur-bindings-core" }

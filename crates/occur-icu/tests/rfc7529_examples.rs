@@ -7,7 +7,7 @@
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 
-use occur::Options;
+use occur::options::Options;
 use occur_icu::IcuCalendars;
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ fn check(i: usize, title: &str) {
         .iter()
         .map(|r| r.split(' ').nth(1).unwrap().to_string())
         .collect();
-    let opts = Options::default().with_calendars(Arc::new(IcuCalendars));
+    let opts = Options::default().with_calendars(Arc::new(IcuCalendars::new()));
     let got = common::agree_opts(&e.lines.join("\n"), &opts, want.len());
     assert_eq!(got, want, "{title}");
 }

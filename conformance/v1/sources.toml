@@ -1,0 +1,356 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# conformance/v1 sources (README.md, "Sources and licences"). Every vendored
+# input is MIT, BSD-3-Clause or Apache-2.0 and keeps its NOTICE beside it.
+# MPL-2.0 sets are never vendored: fetch_mpl.py downloads them into the
+# gitignored .cache/ and checks the pinned hashes in [[mpl]] below.
+# build.py --check verifies every sha256 in this file.
+
+suite = "occur-conformance"
+version = 1
+# [[file]] paths are relative to this directory unless they start with
+# conformance/ (and LICENSE, the repository licence).
+corpus = "crates/occur-icu/tests/corpus/shipmonk"
+vendored_from = "shipmonk/rrule at 7d02138af277eefe95f8751228997f43efb90184 (https://github.com/shipmonk-rnd/rrule); vendored by tools/shipmonk-corpus/freeze.py"
+
+[[source]]
+name = "rfc5545-examples"
+tier = "A"
+license = "BSD-3-Clause"
+upstream = "RFC 5545 section 3.8.5.3, https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.3"
+notice = "rfc5545-examples/NOTICE"
+
+[[source]]
+name = "rfc7529-examples"
+tier = "A"
+license = "BSD-3-Clause"
+upstream = "RFC 7529 section 4.3, https://www.rfc-editor.org/rfc/rfc7529#section-4.3"
+notice = "rfc7529-examples/NOTICE"
+
+[[source]]
+name = "dateutil"
+tier = "B"
+license = "Apache-2.0 AND BSD-3-Clause"
+upstream = "https://github.com/dateutil/dateutil tests/test_rrule.py at a78cbd81d5d03b5f126eb36edb92bca78972c804"
+notice = "dateutil/NOTICE"
+
+[[source]]
+name = "ical.net"
+tier = "B"
+license = "MIT"
+upstream = "https://github.com/ical-org/ical.net RecurrenceTestCases.txt at b7cd9063576825fd52b26839d1e16f7187d2e023"
+notice = "ical.net/NOTICE"
+
+[[source]]
+name = "pycalendar"
+tier = "B"
+license = "Apache-2.0"
+upstream = "https://github.com/apple/ccs-pycalendar rrule_examples.json at a12dd4e1ce8822b022d4abf2cfe6cc93902ff03f"
+notice = "pycalendar/NOTICE"
+
+[[source]]
+name = "rust-rrule"
+tier = "B"
+license = "MIT"
+upstream = "https://github.com/fmeringdal/rust-rrule at 1c3420ede20e6190040804121e1b5e1eddac6493"
+notice = "rust-rrule/NOTICE"
+
+[[source]]
+name = "sabre"
+tier = "B"
+license = "BSD-3-Clause"
+upstream = "https://github.com/sabre-io/vobject RRuleIteratorTest.php at 5e2f338811916c03927398bb24e527989de63194"
+notice = "sabre/NOTICE"
+
+[[source]]
+name = "lib-recur"
+tier = "C"
+license = "Apache-2.0"
+upstream = "https://github.com/dmfs/lib-recur InvalidRuleTest.java at 5ba0c83529d47e8020fa3b6411689841edca6242"
+notice = "lib-recur/NOTICE"
+
+[[source]]
+name = "php-rrule"
+tier = "C"
+license = "MIT"
+upstream = "https://github.com/rlanvin/php-rrule tests/RRuleTest.php at 93a083db12dcb6f58e4840392a22e158ce96f1ff"
+notice = "php-rrule/NOTICE"
+
+[[source]]
+name = "jscalendar-reference"
+tier = "B"
+license = "MIT"
+upstream = "shipmonk/rrule at 7d02138af277eefe95f8751228997f43efb90184 (https://github.com/shipmonk-rnd/rrule) tests/Reference/data/naive-snapshot.json"
+notice = "LICENSE-shipmonk-rrule.md"
+
+[[source]]
+name = "libical-known-bugs"
+tier = "B"
+license = "MIT"
+upstream = "shipmonk/rrule at 7d02138af277eefe95f8751228997f43efb90184 (https://github.com/shipmonk-rnd/rrule) tests/Differential/LibicalKnownBugsTest.php"
+notice = "LICENSE-shipmonk-rrule.md"
+
+[[file]]
+source = "rfc5545-examples"
+path = "rfc5545-examples/cases.json"
+role = "input"
+sha256 = "986235bc14fab37c81082f34330a822a10fe6e16d363cc3575d057cdbca1a26d"
+
+[[file]]
+source = "rfc5545-examples"
+path = "rfc5545-examples/NOTICE"
+role = "notice"
+sha256 = "3591f46cc586a6909583e90a23dd659513e144b710d6a3fd246045023cd01d4a"
+
+[[file]]
+source = "rfc7529-examples"
+path = "rfc7529-examples/cases.json"
+role = "input"
+sha256 = "bb95e17876bd73f7e612db6285446a96c0e690409ef4d7117503ef94980dc89a"
+
+[[file]]
+source = "rfc7529-examples"
+path = "rfc7529-examples/NOTICE"
+role = "notice"
+sha256 = "b90d6c3be0773d5ede45d941317bb6884a7f4c0cf1d8fd7e06a1ffb8a98fa92b"
+
+[[file]]
+source = "dateutil"
+path = "dateutil/cases.json"
+role = "input"
+sha256 = "dcf5736ce19edcdbed887eb1bd24a123fb64bb4fb24880fafaf0f0084966e91c"
+
+[[file]]
+source = "dateutil"
+path = "dateutil/invalid.json"
+role = "input"
+sha256 = "94da3c6e4d9a48a91ff17308a20419cbf0880efbcac78212f266a3efcd9e5112"
+
+[[file]]
+source = "dateutil"
+path = "dateutil/NOTICE"
+role = "notice"
+sha256 = "8fd59a3b01c7d652ffb56f013c23ffd7c8d292eba552eacb8c979a1c92bd64ac"
+
+[[file]]
+source = "ical.net"
+path = "ical.net/cases.json"
+role = "input"
+sha256 = "0f815fe092b18efa3cb296cf768d8393d5f0f0bd7ec869248baca7156cca2ca3"
+
+[[file]]
+source = "ical.net"
+path = "ical.net/invalid.json"
+role = "input"
+sha256 = "af283c931df091014280bd7b79ef1cd97aa62d2e1700aa0b0a9349102578f212"
+
+[[file]]
+source = "ical.net"
+path = "ical.net/NOTICE"
+role = "notice"
+sha256 = "4415a2fad80af32b1c4b45429d22a440248533c6bdcac25830bbd60f10fe61a1"
+
+[[file]]
+source = "pycalendar"
+path = "pycalendar/cases.json"
+role = "input"
+sha256 = "c665d812c833641fed5021e12850c2393c1d108a35d5cf420ac927fb47ccbeb6"
+
+[[file]]
+source = "pycalendar"
+path = "pycalendar/NOTICE"
+role = "notice"
+sha256 = "ab041cb0a45fb34ef24bccfbe48fae6092a7fbed9374a8c2f945870a8106b9aa"
+
+[[file]]
+source = "rust-rrule"
+path = "rust-rrule/cases.json"
+role = "input"
+sha256 = "a423f4a9f777d927bb909ba3050865172f8dec6e290e5222186b862dbf1215fc"
+
+[[file]]
+source = "rust-rrule"
+path = "rust-rrule/NOTICE"
+role = "notice"
+sha256 = "808a71657cd203c8c537790799d91d6cb13ba7d916a4f5841b99fdcbe523538b"
+
+[[file]]
+source = "sabre"
+path = "sabre/cases.json"
+role = "input"
+sha256 = "c3c8f6bd32dd568338e970be733279376c6288a963bdcf2763026a70ddc6c061"
+
+[[file]]
+source = "sabre"
+path = "sabre/NOTICE"
+role = "notice"
+sha256 = "76ba33f7e7fa1e8785aa9ace3d3c4105709bffbbf8d338b3df011ee37fc09731"
+
+[[file]]
+source = "lib-recur"
+path = "lib-recur/invalid.json"
+role = "input"
+sha256 = "ade27001595a3258276f5fd06bcffd75c980df329199c68bef3bada778ef4cbb"
+
+[[file]]
+source = "lib-recur"
+path = "lib-recur/NOTICE"
+role = "notice"
+sha256 = "e2d7ff0aad0b77ba5e9e5df8f627afd3db127b638c15700ea7a2235a60999119"
+
+[[file]]
+source = "php-rrule"
+path = "php-rrule/invalid.json"
+role = "input"
+sha256 = "4adddbe9185f8260302c6ca870804a9df37dbbb50ce30519044e10f042b7fa0b"
+
+[[file]]
+source = "php-rrule"
+path = "php-rrule/NOTICE"
+role = "notice"
+sha256 = "35a71802c8fac29a836873038ce7515b155a2bf37a38349a9f68b7874266631c"
+
+[[file]]
+source = "jscalendar-reference"
+path = "jscalendar-reference/naive-snapshot.json"
+role = "input"
+sha256 = "9ec50f215406d0a97cce8abe9fa14927b47dfc567d5e2a8afa716461b21ab72b"
+
+[[file]]
+source = "jscalendar-reference"
+path = "LICENSE-shipmonk-rrule.md"
+role = "notice"
+sha256 = "e9163700ffc6714d039983c36bbf3ff06ce475faec43c01246a405cd4d853293"
+
+[[file]]
+source = "libical-known-bugs"
+path = "libical-known-bugs/cases.json"
+role = "input"
+sha256 = "05ece523468877aac0db05a8185f64bf301d719d9153cb67da998408bf5d9a58"
+
+[[file]]
+source = "libical-known-bugs"
+path = "LICENSE-shipmonk-rrule.md"
+role = "notice"
+sha256 = "e9163700ffc6714d039983c36bbf3ff06ce475faec43c01246a405cd4d853293"
+
+[[source]]
+name = "occur"
+tier = "A, C"
+license = "Apache-2.0"
+upstream = "this repository; each case cites the RFC 5545 section or erratum it follows"
+notice = "LICENSE"
+
+[[file]]
+source = "occur"
+path = "conformance/v1/cases/occur.jsonl"
+role = "own"
+sha256 = "4e6325563ed9de5fe26a92f974072180c81f67030c8707904c3aa61a847c94c7"
+
+[[file]]
+source = "dateutil"
+path = "conformance/v1/cases/dateutil.jsonl"
+role = "generated"
+sha256 = "f496a29bcbcb2fd4947c95fb8eac0ee22e5d6225fdc6201a59289930a3575536"
+
+[[file]]
+source = "dateutil"
+path = "conformance/v1/cases/dateutil-invalid.jsonl"
+role = "generated"
+sha256 = "ed07439e315a794b19198ee2e44faf65038d40d18ad985096ca7484c253d3b0e"
+
+[[file]]
+source = "ical.net"
+path = "conformance/v1/cases/ical.net.jsonl"
+role = "generated"
+sha256 = "939c6b3ac2ef9182232345ecf8b9d016e5ca09e0c1482dfc01aa4b54be04cc6f"
+
+[[file]]
+source = "ical.net"
+path = "conformance/v1/cases/ical.net-invalid.jsonl"
+role = "generated"
+sha256 = "ae2307e60782c2fd9bea14fbdf4645224fa10874cd12d54b966ec3d6f54ce0a1"
+
+[[file]]
+source = "jscalendar-reference"
+path = "conformance/v1/cases/jscalendar-reference.jsonl"
+role = "generated"
+sha256 = "6a2c02677be3e726623f851e6a4bf6c952ddd65f10ecdb3dbcc678410a42d4b9"
+
+[[file]]
+source = "lib-recur"
+path = "conformance/v1/cases/lib-recur-invalid.jsonl"
+role = "generated"
+sha256 = "e7901f56b6e9bc3464729174bdf55b81d981b43bd29c5f5da781267a616ffd2d"
+
+[[file]]
+source = "libical-known-bugs"
+path = "conformance/v1/cases/libical-known-bugs.jsonl"
+role = "generated"
+sha256 = "ea4154e43dfdd7d90b266fc9cc04043dc48bf2473f30e7b0cc251097b7f5f508"
+
+[[file]]
+source = "php-rrule"
+path = "conformance/v1/cases/php-rrule-invalid.jsonl"
+role = "generated"
+sha256 = "b2b8d8732192e9130b6f8d380b11d33ff7f74b7ada95c90dd34d7d4619430b1b"
+
+[[file]]
+source = "pycalendar"
+path = "conformance/v1/cases/pycalendar.jsonl"
+role = "generated"
+sha256 = "3f13e2ced56416c22d7df20cfc8a76fb1782258a55a61cb82afe4d4be0453962"
+
+[[file]]
+source = "rfc5545-examples"
+path = "conformance/v1/cases/rfc5545-examples.jsonl"
+role = "generated"
+sha256 = "a47820edb2d5fa44029aa86e00988ac9bdd88ca94bd30e5a166a0b56366890d3"
+
+[[file]]
+source = "rfc7529-examples"
+path = "conformance/v1/cases/rfc7529-examples.jsonl"
+role = "generated"
+sha256 = "3d7dc5222e56d25a36b4eaca3b8c5f79c47be181f3fe93098f95552a07084f0b"
+
+[[file]]
+source = "rust-rrule"
+path = "conformance/v1/cases/rust-rrule.jsonl"
+role = "generated"
+sha256 = "83d6486b81ffdd32f9cc5456af5924cb99c25f6d894baaab5ba9d520aef9c667"
+
+[[file]]
+source = "sabre"
+path = "conformance/v1/cases/sabre.jsonl"
+role = "generated"
+sha256 = "84b1e7cc4b1c41227ffaf410e8248830f206b32ea0d2d3dbd81317eb26a23c7a"
+
+[[mpl]]
+name = "libical"
+license = "MPL-2.0"
+tier = "B"
+base = "https://raw.githubusercontent.com/shipmonk-rnd/rrule"
+commit = "7d02138af277eefe95f8751228997f43efb90184"
+file = "tests/Corpus/data/libical/cases.json"
+sha256 = "e88807a69bb9e764bdd4bc29cfe291a6c8defe6a449bf8b6b09f048440fb64b8"
+cases = 191
+
+[[mpl]]
+name = "mozilla"
+license = "MPL-2.0"
+tier = "B"
+base = "https://raw.githubusercontent.com/shipmonk-rnd/rrule"
+commit = "7d02138af277eefe95f8751228997f43efb90184"
+file = "tests/Corpus/data/mozilla/cases.json"
+sha256 = "d1fccb54da7eb6232c53fc920e13ee4c7e3111daa1ddc503b1c23ace3064973b"
+cases = 35
+
+[[mpl]]
+name = "ical.js"
+license = "MPL-2.0"
+tier = "B"
+base = "https://raw.githubusercontent.com/shipmonk-rnd/rrule"
+commit = "7d02138af277eefe95f8751228997f43efb90184"
+file = "tests/Corpus/data/ical.js/cases.json"
+sha256 = "27c785c2a5f80374b9e051852b48fb5d261572d2c84ef68ad2ac9f232ba74f87"
+cases = 115

@@ -1,0 +1,12 @@
+{
+  "include": [
+    "python/occur",
+    "tests/typecheck_sample.py"
+  ],
+  "extraPaths": [
+    "python"
+  ],
+  "typeCheckingMode": "standard",
+  "pythonVersion": "3.9",
+  "reportMissingModuleSource": false
+}

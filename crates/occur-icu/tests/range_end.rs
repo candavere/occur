@@ -8,14 +8,18 @@
 #[path = "../../../tests/common/mod.rs"]
 mod common;
 
-use occur::calendar::{CalDate, CalResult, Calendar, CalendarProvider, MonthId};
-use occur::{EndReason, Nth, Occurrence, Options, RecurrenceSet};
+use occur::Occurrence;
+use occur::builder::MonthId;
+use occur::options::Options;
+use occur::query::{EndReason, Nth};
+use occur::sets::RecurrenceSet;
+use occur::spec::calendar::{CalDate, CalResult, Calendar, CalendarProvider};
 use occur_icu::IcuCalendars;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 fn opts() -> Options {
-    Options::default().with_calendars(Arc::new(IcuCalendars))
+    Options::default().with_calendars(Arc::new(IcuCalendars::new()))
 }
 
 fn parse(dtstart: &str, rule: &str) -> RecurrenceSet {
@@ -128,9 +132,9 @@ fn agree_to_range_end(dtstart: &str, rule: &str) -> Vec<Occurrence> {
     let set = parse(dtstart, rule);
     let mut it = set.iter().unwrap();
     let cursor: Vec<Occurrence> = it.by_ref().collect();
-    let horizon = occur::range::MAX_CIVIL;
+    let horizon = occur::spec::range::MAX_CIVIL;
     let oracle = set
-        .expand(occur::Strategy::Oracle, horizon, usize::MAX)
+        .expand(occur::__internal::Strategy::Oracle, horizon, usize::MAX)
         .unwrap();
     assert_eq!(cursor, oracle, "{dtstart} {rule}");
     cursor
@@ -253,7 +257,7 @@ struct CountingProvider(Arc<AtomicU64>);
 
 impl CalendarProvider for CountingProvider {
     fn calendar(&self, cldr_name: &str) -> Option<Arc<dyn Calendar>> {
-        let inner = IcuCalendars.calendar(cldr_name)?;
+        let inner = IcuCalendars::new().calendar(cldr_name)?;
         Some(Arc::new(Counting {
             inner,
             calls: self.0.clone(),
@@ -321,7 +325,11 @@ fn skip_forward_day_ruled_out_by_byday_does_not_end_the_rule() {
     assert_eq!(why, EndReason::RangeEnd);
     let set = parse("VALUE=DATE:45070826", rule);
     let oracle: Vec<String> = set
-        .expand(occur::Strategy::Oracle, occur::range::MAX_CIVIL, usize::MAX)
+        .expand(
+            occur::__internal::Strategy::Oracle,
+            occur::spec::range::MAX_CIVIL,
+            usize::MAX,
+        )
         .unwrap()
         .iter()
         .map(|o| o.to_string())
@@ -347,17 +355,17 @@ fn huge_nth_without_a_closed_form_takes_bounded_steps() {
          RRULE:FREQ=MINUTELY;UNTIL=20260102T000000",
     ];
     for text in cases {
-        let o = opts().with_multiple_rrules(occur::MultipleRrules::Union);
+        let o = opts().with_multiple_rrules(occur::options::MultipleRrules::Union);
         let set = common::set_opts(text, &o);
         for n in [u64::MAX, 1 << 63, (1 << 63) - 1] {
-            occur::steps::reset(10_000);
+            occur::__internal::steps::reset(10_000);
             let got = set.nth_or_end(n).unwrap();
-            let steps = occur::steps::steps();
+            let steps = occur::__internal::steps::steps();
             assert_eq!(got, Nth::End(EndReason::RangeEnd), "{text}");
             assert!(steps < 10_000, "{steps} steps: {text}");
         }
     }
-    occur::steps::reset(u64::MAX);
+    occur::__internal::steps::reset(u64::MAX);
 }
 
 /// S6: the range end is found when DTSTART lies past it. Before 0.1.0 the

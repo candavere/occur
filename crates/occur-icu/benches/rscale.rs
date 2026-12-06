@@ -6,7 +6,8 @@
 //! MONTHLY leap-month rule took more than 120 s before ADR-0055.
 //! Run with `cargo bench -p occur-icu --bench rscale`.
 
-use occur::{Options, RecurrenceSet};
+use occur::options::Options;
+use occur::sets::RecurrenceSet;
 use occur_icu::IcuCalendars;
 use std::hint::black_box;
 use std::sync::Arc;
@@ -16,7 +17,7 @@ const RUNS: usize = 15;
 
 fn main() {
     println!("occur-icu benches: {RUNS} timed runs per scenario after one warm-up");
-    let opts = Options::default().with_calendars(Arc::new(IcuCalendars));
+    let opts = Options::default().with_calendars(Arc::new(IcuCalendars::new()));
     let scenarios: &[(&str, &str)] = &[
         (
             "to range end RSCALE=CHINESE MONTHLY;BYMONTH=11L",

@@ -5,7 +5,8 @@
 
 mod common;
 use occur::civil::{Date, DateTime};
-use occur::{MultipleRrules, Options, Override, Range, RecurrenceSet, Stamp};
+use occur::options::{MultipleRrules, Options};
+use occur::sets::{Override, Range, RecurrenceSet, Stamp};
 
 fn ny(y: i32, m: u8, d: u8, h: u8, mi: u8) -> Stamp {
     let tz = occur::tz::lookup("America/New_York").unwrap();
@@ -44,7 +45,7 @@ fn single_override() {
     );
     let inst: Vec<_> = set.instances().unwrap().collect();
     assert_eq!(
-        common::short(&inst[2].recurrence_id),
+        common::short(inst[2].recurrence_id()),
         "2025-01-03T09:00:00-05:00"
     );
 }

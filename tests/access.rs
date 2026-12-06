@@ -4,14 +4,15 @@
 //! `iter_rev_from` must agree with forward iteration on the same window.
 
 mod common;
+use occur::Occurrence;
 use occur::civil::DateTime;
-use occur::{Occurrence, RecurrenceSet, Stamp};
+use occur::sets::{RecurrenceSet, Stamp};
 use proptest::prelude::*;
 
 /// A query value of the set's kind for an occurrence's key.
 fn stamp_at(o: &Occurrence, key: i64) -> Stamp {
     match o {
-        Occurrence::Date(_) => Stamp::Date(DateTime::from_civil_seconds(key).date),
+        Occurrence::Date(_) => Stamp::Date(DateTime::from_civil_seconds(key).date()),
         Occurrence::Floating(_) => Stamp::Floating(DateTime::from_civil_seconds(key)),
         Occurrence::Utc(_) | Occurrence::Zoned(_) => Stamp::Utc(DateTime::from_civil_seconds(key)),
         other => unreachable!("new Occurrence kind {other:?}"),
@@ -212,7 +213,12 @@ fn rule_text() -> impl Strategy<Value = String> {
                     let z = if z == ZONES.len() { "" } else { "Z" };
                     format!(
                         ";UNTIL={:04}{:02}{:02}T{:02}{:02}{:02}{z}",
-                        u.date.year, u.date.month, u.date.day, u.hour, u.minute, u.second
+                        u.date().year(),
+                        u.date().month(),
+                        u.date().day(),
+                        u.hour(),
+                        u.minute(),
+                        u.second()
                     )
                 }
                 None => count,
@@ -331,11 +337,140 @@ fn nth_closed_form() {
             "DTSTART;VALUE=DATE:20250101\nRRULE:FREQ=WEEKLY;BYDAY=TU,FR;COUNT=40",
             true,
         ),
+        // End state, build step 3: DAILY with a plain BYDAY (U3).
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=DAILY;BYDAY=MO,WE,FR",
+            true,
+        ),
+        (
+            "DTSTART:20250104T090000\nRRULE:FREQ=DAILY;INTERVAL=3;BYDAY=TU,SA",
+            true,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250301T023000\nRRULE:FREQ=DAILY;INTERVAL=5;BYDAY=SU,MO,TH",
+            true,
+        ),
+        (
+            "DTSTART;TZID=Pacific/Apia:20111220T190000\nRRULE:FREQ=DAILY;BYDAY=FR,SA,SU",
+            true,
+        ),
+        (
+            "DTSTART:20250101T090000Z\nRRULE:FREQ=DAILY;INTERVAL=14;BYDAY=WE,TH",
+            true,
+        ),
+        (
+            "DTSTART;VALUE=DATE:20250102\nRRULE:FREQ=DAILY;INTERVAL=2;BYDAY=SA;COUNT=30",
+            true,
+        ),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=DAILY;INTERVAL=7;BYDAY=TH",
+            false,
+        ),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=DAILY;BYDAY=MO;BYMONTH=3",
+            false,
+        ),
         (
             "DTSTART;TZID=America/New_York:20250101T023000\nRRULE:FREQ=HOURLY",
             false,
         ),
         ("DTSTART:20250131T000000\nRRULE:FREQ=MONTHLY", false),
+        // End state, build step 3b: MONTHLY with days 1..=28 (U4).
+        ("DTSTART:20250115T090000\nRRULE:FREQ=MONTHLY", true),
+        (
+            "DTSTART:20250110T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,10,28,5;INTERVAL=5",
+            true,
+        ),
+        (
+            "DTSTART:20250131T083000Z\nRRULE:FREQ=MONTHLY;BYMONTHDAY=3,17",
+            true,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250309T023000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=9,2,20;INTERVAL=7",
+            true,
+        ),
+        (
+            "DTSTART;TZID=Pacific/Apia:20111102T190000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=30,1",
+            false,
+        ),
+        (
+            "DTSTART;TZID=Pacific/Apia:20111105T190000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,28",
+            true,
+        ),
+        (
+            "DTSTART;VALUE=DATE:20250120\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,21,22;COUNT=50",
+            true,
+        ),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,15;BYMONTH=3",
+            false,
+        ),
+        // Not U4, but the build step 3c period form (T1-MONTHLY): every
+        // month has a last day.
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
+            true,
+        ),
+        // End state, build step 3c: MONTHLY BYDAY with a constant count per
+        // month (T1-MONTHLY), and shapes that must not claim it.
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYDAY=1MO,-1FR",
+            true,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250110T020000\nRRULE:FREQ=MONTHLY;INTERVAL=3;BYDAY=2SU,-4SA",
+            true,
+        ),
+        (
+            "DTSTART;VALUE=DATE:20250131\nRRULE:FREQ=MONTHLY;BYDAY=4TH;COUNT=30",
+            true,
+        ),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYDAY=5MO",
+            false,
+        ),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYDAY=MO",
+            false,
+        ),
+        (
+            "DTSTART:20250113T090000\nRRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13",
+            false,
+        ),
+        // End state, build step 3c: MONTHLY BYSETPOS (T1-MONTHLY-SETPOS).
+        (
+            "DTSTART:20250101T170000\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+            true,
+        ),
+        (
+            "DTSTART;TZID=Europe/London:20250105T010000\nRRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=SA,SU;BYSETPOS=1,-1",
+            true,
+        ),
+        (
+            "DTSTART:20250101T170000\nRRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=5",
+            false,
+        ),
+        // End state, build step 3c: fixed YEARLY (T1-YEARLY) and YEARLY
+        // BYYEARDAY (T1-YEARDAY).
+        ("DTSTART:20250315T090000\nRRULE:FREQ=YEARLY", true),
+        (
+            "DTSTART;TZID=America/New_York:20251127T090000\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;INTERVAL=2",
+            true,
+        ),
+        (
+            "DTSTART;VALUE=DATE:20250101\nRRULE:FREQ=YEARLY;BYYEARDAY=1,-1,200;COUNT=40",
+            true,
+        ),
+        ("DTSTART:20240229T090000\nRRULE:FREQ=YEARLY", false),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=YEARLY;BYYEARDAY=366",
+            false,
+        ),
+        ("DTSTART:20250101T090000\nRRULE:FREQ=YEARLY;BYDAY=MO", false),
+        (
+            "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,15;BYHOUR=9,10",
+            false,
+        ),
         (
             "DTSTART:20250101T000000\nRRULE:FREQ=DAILY;BYHOUR=1,2",
             false,
@@ -356,7 +491,7 @@ fn nth_closed_form() {
     let skip =
         RecurrenceSet::parse("DTSTART;TZID=America/New_York:20250101T023000\nRRULE:FREQ=DAILY")
             .unwrap()
-            .with_gap_policy(occur::GapPolicy::Skip);
+            .with_gap_policy(occur::tz::GapPolicy::Skip);
     assert!(!skip.nth_is_closed_form());
 }
 
@@ -440,7 +575,7 @@ fn fold_instants_are_distinct() {
 #[test]
 fn access_with_overrides() {
     use occur::civil::Date;
-    use occur::{Override, Range};
+    use occur::sets::{Override, Range};
     let tz = occur::tz::lookup("America/New_York").unwrap();
     let ny = |d: u8, h: u8| {
         Stamp::Zoned(

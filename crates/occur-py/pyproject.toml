@@ -1,17 +1,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# Python packaging metadata for the PyO3 module (ADR-0041, ADR-0022).
+# Python packaging metadata for the PyO3 module (ADR-0041, ADR-0022; end
+# state, build step 6). Experimental and unpublished.
+#
 # Build a wheel with `maturin build --release` from this directory; the
-# tests run without it through scripts/py_test.sh.
+# tests run through scripts/py_test.sh. The package name is the one setting
+# `name` below: PyPI's /pypi/occur/json returned 404 when last checked
+# (read-only; nothing is registered).
 [build-system]
-requires = ["maturin>=1.0,<2.0"]
+requires = ["maturin>=1.9,<2.0"]
 build-backend = "maturin"
 
 [project]
 name = "occur"
-version = "0.1.0"
+# The version comes from crates/occur-py/Cargo.toml, so the wheel, the sdist
+# and the crate cannot disagree.
+dynamic = ["version"]
 description = "RFC 5545 recurrence-set expansion (Python bindings for the Occur Rust library)"
-requires-python = ">=3.8"
+readme = "README.md"
+requires-python = ">=3.9"
 # ADR-0022. maturin adds LICENSE (a byte-identical copy in this
 # directory, checked by scripts/check_license.py) to the sdist and wheel
 # by default; listing it again in license-files makes maturin reject the
@@ -19,13 +26,17 @@ requires-python = ">=3.8"
 license = "Apache-2.0"
 authors = [{ name = "Deep Mehta" }]
 keywords = ["rrule", "icalendar", "recurrence", "rfc5545", "rfc7529", "calendar"]
+# zoneinfo reads the system tz database; Windows has none, so it needs the
+# tzdata package there.
+dependencies = ["tzdata; sys_platform == 'win32'"]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3",
     "Topic :: Office/Business :: Scheduling",
-    # Not published (version 0.1.0, publish = false in Cargo.toml); PyPI
-    # rejects uploads that carry this classifier.
+    "Typing :: Typed",
+    # Not published (publish = false in Cargo.toml); PyPI rejects uploads
+    # that carry this classifier.
     "Private :: Do Not Upload",
 ]
 
@@ -33,8 +44,11 @@ classifiers = [
 Repository = "https://github.com/candavere/occur"
 
 [project.optional-dependencies]
-test = ["pytest"]
+test = ["pytest", "python-dateutil"]
 
 [tool.maturin]
-module-name = "occur"
+# Mixed layout: the Python half in python/occur/, the compiled half is the
+# submodule occur._occur.
+python-source = "python"
+module-name = "occur._occur"
 features = ["pyo3/extension-module"]

@@ -7,7 +7,7 @@
 
 mod common;
 use common::{agree, agree_with, strs};
-use occur::GapPolicy;
+use occur::tz::GapPolicy;
 
 /// dateutil #1588 (https://github.com/dateutil/dateutil/issues/1588):
 /// BYDAY=MO,1FR must be a union (ADR-0004).
@@ -181,7 +181,7 @@ fn rrule_js_556_synchronised() {
     let got = common::agree_set(&set, 10);
     let wds: Vec<_> = got
         .iter()
-        .map(|o| o.local().date.weekday().code())
+        .map(|o| o.local().date().weekday().code())
         .collect();
     assert_eq!(wds, ["MO", "WE", "TH"]);
     assert_eq!(

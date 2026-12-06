@@ -19,6 +19,10 @@ Period k's month is reached from the last visited period (`Gen::last_month`), no
 
 The unbounded 11L rule reaches the range end in about 0.07 s in a release build (`scripts/range_repros.sh`). The test bound is a count of calendar operations, not a time: `monthly_leap_month_rule_reaches_the_range_end_in_linear_steps` in `crates/occur-icu/tests/range_end.rs` counts them through a wrapping `Calendar` (404,143 from 2026 to the range end, about 4 per month) and fails above 1,250,000, so it cannot fail on a slow runner. A BENCHMARKS.md row times it.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: the 0.07 s figure above was measured on the Linux aarch64 VM the maintainer retired; it records the fix, it is not a performance claim. The test bound is the count of calendar operations.
+
 ## Tests
 
 - [`crates/occur-icu/tests/range_end.rs`](https://github.com/candavere/occur/blob/main/crates/occur-icu/tests/range_end.rs)

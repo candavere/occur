@@ -5,8 +5,10 @@
 //! of instances so runs can be checked against each other. No criterion.
 //! Run with `cargo bench --offline --bench expand`.
 
-use occur::value::{parse_date_time_raw, parse_dtstart};
-use occur::{RecurrenceSet, Strategy};
+use occur::__internal::Strategy;
+use occur::sets::RecurrenceSet;
+use occur::sets::parse_dtstart;
+use occur::spec::value::parse_date_time_raw;
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 

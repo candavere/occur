@@ -19,6 +19,10 @@ For a Gregorian rule, an unbounded rule stops after an empty span of one full 40
 
 A rule whose BYSETPOS values all exceed the most candidates one period can hold (one per MINUTELY period without BYSECOND, for example) yields only DTSTART and stops at once; cargo-fuzz found the timeout that motivated this check. The plan-time proof was added after review: DTSTART;TZID=Asia/Kolkata:20140717T051512 with FREQ=SECONDLY;INTERVAL=2;BYSECOND=59;BYMONTHDAY=15 (even seconds only) walked the whole empty span before it, with or without BYDAY=MO, and the time-budget sweep in `tests/slow_rules.rs` then found rules of a joint kind, such as FREQ=MINUTELY;INTERVAL=7;BYHOUR=6,14,16;BYMINUTE=55,57;BYDAY=FR from some DTSTARTs: every passing time of day is reachable, but only on days of one residue class, none of which is a Friday. `tests/termination.rs` keeps the review rule and one joint rule (`minutely_time_of_day_and_weekday_jointly_unreachable`); timings are not recorded here because they depend on the machine. Rules with no instances terminate with the end reason EmptySpan (ADR-0052). Non-Gregorian RSCALE calendars skip the joint check (their cycle is not 146097 days) and, since the review that found leap-month gaps of more than 400 years, run to the end of the supported range instead of using the span limit (ADR-0054).
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): Build step 3b: the sub-daily emptiness analysis is charged to the call's step budget, one step per time of day and per day it examines, and stops when the budget is spent (the metered call then returns `StepBudgetExceeded`). It now visits only the reachable times of day (those congruent to DTSTART's unit modulo the gcd it computes), which it used to visit and discard; the verdicts are unchanged (`empty_verdicts_match_the_oracle`, tests/slow_rules.rs).
+
 ## Tests
 
 - [`tests/termination.rs`](../../tests/termination.rs)

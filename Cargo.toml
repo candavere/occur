@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 [workspace]
-members = [".", "crates/occur-icu", "crates/occur-cli", "crates/occur-ffi", "crates/occur-py", "crates/occur-wasm", "crates/occur-bench"]
+members = [".", "crates/occur-icu", "crates/occur-cli", "crates/occur-ffi", "crates/occur-bindings-core", "crates/occur-py", "crates/occur-wasm", "crates/occur-bench"]
 exclude = ["fuzz"]
 resolver = "3"
 
 [package]
 name = "occur"
 authors = ["Deep Mehta"]
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 # One MSRV for every crate, forced by proptest 1.12 and icu_calendar 2.4
 # (both publish rust-version 1.88).
@@ -42,23 +42,44 @@ name = "expand"
 harness = false
 
 [features]
-default = ["std"]
+default = ["std", "bundled-tzdb"]
 # ADR-0040: `alloc` alone builds the Gregorian core without std.
 alloc = []
-std = ["alloc", "jiff/std"]
+# ADR-0002 (amended): `std` always brings the bundled tzdb, so no std build
+# can end up without one. Only a no_std build can leave it out.
+std = ["alloc", "jiff/std", "bundled-tzdb"]
+# ADR-0002 (amended): jiff's bundled copy of the IANA tz database and
+# `occur::tz::tzdb_version()`. Without it (no_std builds that opt out to save
+# about 200 KB) IANA TZIDs are only found in a database passed with
+# `Options::with_tzdb`; UTC, floating and VTIMEZONE zones work unchanged.
+bundled-tzdb = ["alloc", "jiff/tzdb-bundle-always", "dep:jiff-tzdb"]
+# ADR-0039 (amended): `Serialize` / `Deserialize` for `Rule`, `Freq`,
+# `Weekday`, `ByDay`, `MonthId`, `civil::Date`, `civil::DateTime` and
+# `Stamp`, each as one string.
+serde = ["dep:serde"]
+# ADR-0002 (amended): conversions between Occur's civil and DTSTART values
+# and chrono's or time's types.
+chrono = ["dep:chrono"]
+time = ["dep:time"]
 # ADR-0061: per-thread step counting with a budget, for cost bounds in
 # tests and fuzz targets. Not part of the public API.
 step-count = ["std"]
 
 [dependencies]
 # ADR-0002: bundled tzdb only, never the host's zoneinfo.
-jiff = { version = "1.0.3", default-features = false, features = ["alloc", "tzdb-bundle-always"] }
-# ADR-0053: the bundled tzdb's version string for `occur::tzdb_version()`.
+jiff = { version = "1.0.3", default-features = false, features = ["alloc"] }
+# ADR-0053: the bundled tzdb's version string for `occur::tz::tzdb_version()`.
 # Already in Cargo.lock as jiff's own dependency. A caret requirement, so a
 # downstream lock file can take a newer 1.x tzdb.
-jiff-tzdb = "1.0"
+jiff-tzdb = { version = "1.0", optional = true }
+# Optional interop (the features of the same names); none of them needs std.
+serde = { version = "1.0.229", optional = true, default-features = false, features = ["alloc"] }
+chrono = { version = "0.4.45", optional = true, default-features = false }
+time = { version = "0.3.55", optional = true, default-features = false }
 
 [dev-dependencies]
+# Round-trip tests of the `serde` feature (tests/interop.rs).
+serde_json = "1.0.154"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 # The .ics recipe (examples/ics_expand.rs) only; Occur itself does not parse
 # .ics files.

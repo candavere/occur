@@ -72,13 +72,28 @@ fn matches_signed(n: i64, value: i64, total: i64) -> bool {
     }
 }
 
+/// Month and year bounds found by scanning, memoised for one walk. The
+/// scans are pure functions of the calendar and the day's year or month,
+/// and a period walk asks for the same bounds again for every candidate
+/// day it tests (a YEARLY grid tests each day of the year, and each test
+/// rescanned the whole year). Keeping the bounds found earlier in the
+/// walk removes those rescans; the bounds returned are the same.
+#[derive(Default)]
+struct ScanCache {
+    years: BTreeMap<i32, (i64, i64)>,
+    months: BTreeMap<(i32, MonthId), (i64, i64)>,
+}
+
 /// First and one-past-last day of the calendar month holding day `z`,
 /// found by scanning.
 /// A day outside the calendar's range belongs to no month, so the scans
 /// stop there (ADR-0052); a month cut by the range is reported as out of
 /// range by the caller's next calendar operation.
-fn scan_month(cal: &dyn Calendar, z: i64) -> CalResult<(i64, i64)> {
+fn scan_month(cal: &dyn Calendar, z: i64, cache: &mut ScanCache) -> CalResult<(i64, i64)> {
     let cd = cal.date_from_days(z)?;
+    if let Some(bounds) = cache.months.get(&(cd.year, cd.month)) {
+        return Ok(*bounds);
+    }
     let same =
         |x: i64| matches!(cal.date_from_days(x), Ok(d) if d.month == cd.month && d.year == cd.year);
     let mut lo = z;
@@ -97,13 +112,17 @@ fn scan_month(cal: &dyn Calendar, z: i64) -> CalResult<(i64, i64)> {
     if !complete {
         return Err(OutOfRange);
     }
+    cache.months.insert((cd.year, cd.month), (lo, hi));
     Ok((lo, hi))
 }
 
 /// First and one-past-last day of the calendar year holding day `z`,
 /// found by scanning day by day.
-fn scan_year(cal: &dyn Calendar, z: i64) -> CalResult<(i64, i64)> {
+fn scan_year(cal: &dyn Calendar, z: i64, cache: &mut ScanCache) -> CalResult<(i64, i64)> {
     let y = cal.date_from_days(z)?.year;
+    if let Some(bounds) = cache.years.get(&y) {
+        return Ok(*bounds);
+    }
     let same = |x: i64| matches!(cal.date_from_days(x), Ok(d) if d.year == y);
     let mut lo = z;
     while same(lo - 1) {
@@ -117,14 +136,15 @@ fn scan_year(cal: &dyn Calendar, z: i64) -> CalResult<(i64, i64)> {
     if cal.year_start(y)? != lo || cal.year_len(y)? != hi - lo {
         return Err(OutOfRange);
     }
+    cache.years.insert(y, (lo, hi));
     Ok((lo, hi))
 }
 
 /// Predicates that do not depend on how the day was produced.
-fn day_ok_common(s: &Spec, z: i64) -> CalResult<bool> {
+fn day_ok_common(s: &Spec, z: i64, cache: &mut ScanCache) -> CalResult<bool> {
     let cal = s.cal.as_ref();
     if !s.by_year_day.is_empty() {
-        let (lo, hi) = scan_year(cal, z)?;
+        let (lo, hi) = scan_year(cal, z, cache)?;
         if !s
             .by_year_day
             .iter()
@@ -164,9 +184,9 @@ fn day_ok_common(s: &Spec, z: i64) -> CalResult<bool> {
                     // Scope: the month for MONTHLY, or for YEARLY with
                     // BYMONTH; otherwise the year (erratum 3779).
                     let (lo, hi) = if s.freq == Freq::Monthly || !s.by_month.is_empty() {
-                        scan_month(cal, z)?
+                        scan_month(cal, z, cache)?
                     } else {
-                        scan_year(cal, z)?
+                        scan_year(cal, z, cache)?
                     };
                     let same: Vec<i64> = (lo..hi).filter(|&x| weekday(x) == wd).collect();
                     // `z` is in `lo..hi` with weekday `wd`, so it is in `same`.
@@ -185,7 +205,7 @@ fn day_ok_common(s: &Spec, z: i64) -> CalResult<bool> {
 }
 
 /// All predicates for a real day reached by scanning (WEEKLY and finer).
-fn day_ok_scan(s: &Spec, z: i64) -> CalResult<bool> {
+fn day_ok_scan(s: &Spec, z: i64, cache: &mut ScanCache) -> CalResult<bool> {
     let cal = s.cal.as_ref();
     // The weekday test needs no calendar: a day of a WEEKLY period past the
     // calendar's range that BYDAY rules out is not a candidate, so it cannot
@@ -198,7 +218,7 @@ fn day_ok_scan(s: &Spec, z: i64) -> CalResult<bool> {
         return Ok(false);
     }
     if !s.by_month_day.is_empty() {
-        let (lo, hi) = scan_month(cal, z)?;
+        let (lo, hi) = scan_month(cal, z, cache)?;
         if !s
             .by_month_day
             .iter()
@@ -207,7 +227,7 @@ fn day_ok_scan(s: &Spec, z: i64) -> CalResult<bool> {
             return Ok(false);
         }
     }
-    day_ok_common(s, z)
+    day_ok_common(s, z, cache)
 }
 
 /// The real month a (possibly missing) month id maps to in year `y`, or
@@ -238,7 +258,12 @@ fn oracle_month(s: &Spec, y: i32, vm: MonthId) -> CalResult<Option<(i32, MonthId
 
 /// Candidate days of one YEARLY or MONTHLY period, scanned as a virtual
 /// (month, day-position) grid.
-fn grid_days(s: &Spec, y: i32, only_month: Option<MonthId>) -> CalResult<BTreeSet<i64>> {
+fn grid_days(
+    s: &Spec,
+    y: i32,
+    only_month: Option<MonthId>,
+    cache: &mut ScanCache,
+) -> CalResult<BTreeSet<i64>> {
     let cal = s.cal.as_ref();
     let mut out = BTreeSet::new();
     let expands = s.freq == Freq::Monthly
@@ -288,7 +313,7 @@ fn grid_days(s: &Spec, y: i32, only_month: Option<MonthId>) -> CalResult<BTreeSe
                     (Skip::Backward, false) => first - 1,
                 }
             };
-            if day_ok_common(s, z)? {
+            if day_ok_common(s, z, cache)? {
                 out.insert(z);
             }
         }
@@ -363,7 +388,9 @@ fn by_set_pos(all: Vec<DateTime>, pos: &[i16]) -> Vec<DateTime> {
 /// `Exhausted` when the horizon did.
 pub(crate) fn expand(plan: &Plan, horizon: DateTime) -> (Vec<Occurrence>, EndReason) {
     let mut found: BTreeMap<i64, Occurrence> = BTreeMap::new();
-    found.insert(plan.dtstart_key, plan.dtstart.clone());
+    if plan.dtstart_always {
+        found.insert(plan.dtstart_key, plan.dtstart.clone());
+    }
     let range_end = plan.start_out_of_range || walk(plan, horizon, &mut found).is_err();
 
     let mut out = Vec::new();
@@ -373,7 +400,7 @@ pub(crate) fn expand(plan: &Plan, horizon: DateTime) -> (Vec<Occurrence>, EndRea
         EndReason::Exhausted
     };
     for (k, o) in found {
-        if k != plan.dtstart_key && plan.until_key.is_some_and(|u| k > u) {
+        if !plan.until_exempt(k) && plan.until_key.is_some_and(|u| k > u) {
             why = EndReason::Until;
             break;
         }
@@ -402,16 +429,31 @@ pub(crate) fn expand(plan: &Plan, horizon: DateTime) -> (Vec<Occurrence>, EndRea
 /// The period walk. Returns `Err` when it stopped at the supported range.
 fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -> CalResult<()> {
     let s = &plan.spec;
+    // End state, build step 4: no candidate can match.
+    if s.never {
+        return Ok(());
+    }
     let cal = s.cal.as_ref();
     let i = s.interval;
     let st = s.start;
     let limit = horizon.civil_seconds();
 
-    // Period walkers for the oracle's expansion strategy.
-    let mut year = s.start_cal.year;
+    // Period walkers for the oracle's expansion strategy. Under
+    // WeekPolicy::WeekNumberingYear a YEARLY period is a week-numbering
+    // year, found here by scanning week starts.
+    let mut year = if s.week_years {
+        let mut wy = st.date.year + 1;
+        while scan_week1(wy, s.wkst) > st.date.days() {
+            wy -= 1;
+        }
+        wy
+    } else {
+        s.start_cal.year
+    };
+    let mut cache = ScanCache::default();
     let mut month_day = {
         // Day 1 of DTSTART's calendar month, by scanning.
-        scan_month(cal, st.date.days())?.0
+        scan_month(cal, st.date.days(), &mut cache)?.0
     };
     let mut week = st.date.days();
     while weekday(week) != s.wkst {
@@ -436,6 +478,23 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
             return Ok(());
         }
         let (ps, pe, days): (i64, i64, BTreeSet<i64>) = match s.freq {
+            Freq::Yearly if s.week_years => {
+                let (lo, hi) = (scan_week1(year, s.wkst), scan_week1(year + 1, s.wkst));
+                if lo * 86_400 > limit {
+                    return Ok(());
+                }
+                let mut d = BTreeSet::new();
+                for z in lo..hi {
+                    if day_ok_scan(s, z, &mut cache)? {
+                        d.insert(z);
+                    }
+                }
+                match i32::try_from(i).ok().and_then(|i| year.checked_add(i)) {
+                    Some(ny) => year = ny,
+                    None => last = true,
+                }
+                (lo * 86_400, hi * 86_400, d)
+            }
             Freq::Yearly => {
                 // The year's first day: scan back from a day inside it.
                 let inside = if year == s.start_cal.year {
@@ -443,11 +502,11 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
                 } else {
                     cal.year_start(year)?
                 };
-                let (lo, hi) = scan_year(cal, inside)?;
+                let (lo, hi) = scan_year(cal, inside, &mut cache)?;
                 if lo * 86_400 > limit {
                     return Ok(());
                 }
-                let d = grid_days(s, year, None)?;
+                let d = grid_days(s, year, None, &mut cache)?;
                 // ADR-0061 (B1): the next year is computed after this one is
                 // built, with checked arithmetic. A step past i32 ends the
                 // walk after this period, not before it.
@@ -458,18 +517,18 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
                 (lo * 86_400, hi * 86_400, d)
             }
             Freq::Monthly => {
-                let (lo, hi) = scan_month(cal, month_day)?;
+                let (lo, hi) = scan_month(cal, month_day, &mut cache)?;
                 if lo * 86_400 > limit {
                     return Ok(());
                 }
                 let cd = cal.date_from_days(lo)?;
-                let d = grid_days(s, cd.year, Some(cd.month))?;
+                let d = grid_days(s, cd.year, Some(cd.month), &mut cache)?;
                 // Step INTERVAL months ahead. A step that leaves the range
                 // ends the walk after this period, not before it (F1): the
                 // next loop's scan_month reports the range end.
                 let mut next = hi;
                 for _ in 1..i {
-                    match scan_month(cal, next) {
+                    match scan_month(cal, next, &mut cache) {
                         Ok((_, h)) => next = h,
                         Err(OutOfRange) => break,
                     }
@@ -480,7 +539,7 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
             Freq::Weekly => {
                 let mut d = BTreeSet::new();
                 for z in week..week + 7 {
-                    if day_ok_scan(s, z)? {
+                    if day_ok_scan(s, z, &mut cache)? {
                         d.insert(z);
                     }
                 }
@@ -490,7 +549,7 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
             }
             Freq::Daily => {
                 let mut d = BTreeSet::new();
-                if day_ok_scan(s, day)? {
+                if day_ok_scan(s, day, &mut cache)? {
                     d.insert(day);
                 }
                 let r = (day * 86_400, (day + 1) * 86_400, d);
@@ -500,7 +559,7 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
             _ => {
                 let z = sub.div_euclid(86_400);
                 let mut d = BTreeSet::new();
-                if day_ok_scan(s, z)? {
+                if day_ok_scan(s, z, &mut cache)? {
                     d.insert(z);
                 }
                 let r = (sub, sub + unit, d);
@@ -536,6 +595,11 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
                 Ok(Some(o)) => {
                     let k = o.key();
                     if k >= plan.dtstart_key {
+                        let o = if k == plan.dtstart_key {
+                            plan.dtstart.clone()
+                        } else {
+                            o
+                        };
                         found.entry(k).or_insert(o);
                     }
                 }

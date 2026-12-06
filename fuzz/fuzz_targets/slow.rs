@@ -6,7 +6,7 @@
 //! the budget measures the library, not the instrumentation.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use occur::RecurrenceSet;
+use occur::sets::RecurrenceSet;
 use std::time::{Duration, Instant};
 
 const BUDGET: Duration = Duration::from_secs(1);

@@ -1,4 +1,4 @@
-libical differential, started 2026-11-30T18:27:06Z, Linux 6.12.110+ aarch64, libical 3.0.20
+libical differential, started 2026-12-06T11:16:08Z, Darwin 27.0.0 arm64, libical 3.0.20
 600 random floating rules, seed 7, first 12 instances each; every non-agreeing case, classified by ADR, in docs/verification/libical-diff.txt
 {"cases": 600, "agree": 146, "first_only": 347, "differ": 28, "occur_error": 19, "libical_error": 60}
   differ -> ADR-0023 (checked): 1
@@ -9,3 +9,4 @@ libical differential, started 2026-11-30T18:27:06Z, Linux 6.12.110+ aarch64, lib
   first_only -> ADR-0009 (checked): 347
   libical_error -> ADR-0042 (libical exit code and message): 60
   occur_error -> ADR-0029 (error message): 19
+Run on macOS aarch64.

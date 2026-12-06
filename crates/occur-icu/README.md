@@ -8,10 +8,11 @@ Dangi, Hebrew, Ethiopic, Coptic, Persian, Indian, Buddhist, Japanese, ROC
 and the tabular and Umm al-Qura Hijri calendars.
 
 ```rust
-use occur::{Options, RecurrenceSet};
+use occur::options::Options;
+use occur::sets::RecurrenceSet;
 use std::sync::Arc;
 
-let opts = Options::default().with_calendars(Arc::new(occur_icu::IcuCalendars));
+let opts = Options::default().with_calendars(Arc::new(occur_icu::IcuCalendars::new()));
 let set = RecurrenceSet::parse_with(
     "DTSTART;VALUE=DATE:20260217\nRRULE:RSCALE=CHINESE;FREQ=YEARLY;COUNT=3",
     &opts,

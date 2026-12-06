@@ -11,6 +11,8 @@
 /docs/FREEZE.md
 /.github/ABOUT.md
 /tools/libical-diff/last-run.json
+# tools/diff: the standalone rust-rrule wrapper crate, if built in place
+/tools/diff/rust-rrule/target/
 # Fuzz corpora and crash artifacts grow on every run; fixed reproducers are
 # kept in fuzz/seeds/ instead
 /fuzz/corpus/
@@ -19,8 +21,15 @@
 # release source tarball, never committed
 /vendor/
 /dist/
+# conformance/v1/fetch_mpl.py: MPL-2.0 case sets are downloaded here and
+# never committed
+/conformance/v1/.cache/
 # Bindings
 /crates/occur-wasm/pkg/
+# `maturin develop` puts the compiled module next to the Python half
+/crates/occur-py/python/occur/_occur*.so
+/crates/occur-py/python/occur/_occur*.pyd
+.mypy_cache/
 __pycache__/
 *.pyc
 .venv/

@@ -19,6 +19,10 @@ CONFORMANCE.md is written by `scripts/conformance.sh` from command output (test 
 
 Numbers are specific to the machine that ran them. Output paths are made repo-relative before they are written (`scripts/relpaths.py`, ADR-0050), so the reports name no directory of that machine.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: docs/CONFORMANCE.md no longer embeds the retired benchmark run (`scripts/conformance.sh` dropped `bench-rrule` from its list of recorded files, and docs/verification/bench-rrule.txt is deleted). docs/BENCHMARKS.md holds a pending notice until `scripts/bench_report.sh` is run on the Mac.
+
 ## Tests
 
 - [`tests/repo_policy.rs`](https://github.com/candavere/occur/blob/main/tests/repo_policy.rs)

@@ -39,6 +39,27 @@ pub enum Kind {
     Zoned(TimeZone),
 }
 
+// `Hash` for the two types holding a jiff `TimeZone`, which has `Eq` but
+// not `Hash`. jiff's zone equality resolves IANA aliases (`US/Eastern`
+// equals `America/New_York` when the data match), so no zone property that
+// is cheap to read is a safe hash input; the zone is left out. Equal values
+// still hash equally; values that differ only in their zone collide.
+impl core::hash::Hash for Stamp {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        core::mem::discriminant(self).hash(state);
+        match self {
+            Stamp::Date(d) => d.hash(state),
+            Stamp::Floating(dt) | Stamp::Utc(dt) | Stamp::Zoned(dt, _) => dt.hash(state),
+        }
+    }
+}
+
+impl core::hash::Hash for Kind {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        core::mem::discriminant(self).hash(state);
+    }
+}
+
 impl Kind {
     /// Same value type in the sense of RFC 5545 §3.8.5 (ADR-0013): DATE
     /// with DATE, floating with floating, UTC or zoned with UTC or zoned.
@@ -89,7 +110,10 @@ impl Stamp {
 }
 
 /// One member of a recurrence set.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// `Eq` and `Hash` follow jiff for a zoned value: two zoned occurrences are
+/// equal when they are the same instant, whatever their zones.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Occurrence {
     Date(Date),
@@ -219,7 +243,32 @@ pub fn parse_date_time_raw(s: &str) -> Result<(DateTime, bool), Error> {
     Ok((dt, utc))
 }
 
-/// A content line split into name, parameters and value.
+/// One content line for a DATE / DATE-TIME property (`NAME;VALUE=DATE:..`,
+/// `NAME:..`, `NAME:..Z`, `NAME;TZID=..:..`), for
+/// [`RecurrenceSet::to_ics_lines`](crate::sets::RecurrenceSet::to_ics_lines).
+pub(crate) fn content_line(name: &str, v: &Stamp) -> Result<String, Error> {
+    let compact = |dt: &DateTime| dt.to_string().replace(['-', ':'], "");
+    Ok(match v {
+        Stamp::Date(d) => format!("{name};VALUE=DATE:{}", d.to_string().replace('-', "")),
+        Stamp::Floating(dt) => format!("{name}:{}", compact(dt)),
+        Stamp::Utc(dt) => format!("{name}:{}Z", compact(dt)),
+        Stamp::Zoned(dt, tz) => {
+            let id = tz.iana_name().ok_or_else(|| {
+                Error::unsupported(format!("{name}: the zone has no name to write as a TZID"))
+            })?;
+            // A TZID with ';', ':' or ',' is quoted (RFC 5545 §3.1).
+            if id.contains([';', ':', ',']) {
+                format!("{name};TZID=\"{id}\":{}", compact(dt))
+            } else {
+                format!("{name};TZID={id}:{}", compact(dt))
+            }
+        }
+    })
+}
+
+/// A content line split into name, parameters and value. Internal: reached
+/// as `occur::__internal::ContentLine`, not part of the stable API.
+#[doc(hidden)]
 pub struct ContentLine {
     pub name: String,
     pub params: Vec<(String, String)>,
@@ -336,7 +385,16 @@ pub(crate) fn parse_date_list_in(
         .unwrap_or("DATE-TIME")
         .to_ascii_uppercase();
     let mut out = Vec::new();
-    for token in cl.value.split(',').map(str::trim).filter(|t| !t.is_empty()) {
+    for token in cl.value.split(',').map(str::trim) {
+        // ADR-0029 (amended): RFC 5545 §3.8.5.1/§3.8.5.2 values are
+        // `value *("," value)`; an empty token (`a,,b`, a leading or trailing
+        // ',', or an empty value) is malformed, not skipped.
+        if token.is_empty() {
+            return Err(Error::value(format!(
+                "{name}: empty value in the list ('{}')",
+                cl.value
+            )));
+        }
         if vt == "PERIOD" {
             if name != "RDATE" {
                 return Err(Error::value("VALUE=PERIOD is only defined for RDATE"));

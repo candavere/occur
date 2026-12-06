@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# CMake package configuration of the Occur C ABI (experimental,
+# unpublished; end state, build step 8). scripts/c_install.sh fills in the
+# @...@ values and installs it as <prefix>/lib/cmake/Occur/OccurConfig.cmake.
+#
+#   find_package(Occur CONFIG REQUIRED)
+#   target_link_libraries(app PRIVATE Occur::occur)         # shared library
+#   target_link_libraries(app PRIVATE Occur::occur_static)  # static library
+#
+# The layout is the Unix one (lib/, include/); Windows is not covered yet.
+get_filename_component(_occur_prefix "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+set(Occur_VERSION "@VERSION@")
+set(Occur_INCLUDE_DIR "${_occur_prefix}/include")
+if(NOT TARGET Occur::occur)
+  add_library(Occur::occur SHARED IMPORTED)
+  set_target_properties(Occur::occur PROPERTIES
+    IMPORTED_LOCATION "${_occur_prefix}/lib/${CMAKE_SHARED_LIBRARY_PREFIX}occur_ffi${CMAKE_SHARED_LIBRARY_SUFFIX}"
+    INTERFACE_INCLUDE_DIRECTORIES "${Occur_INCLUDE_DIR}")
+endif()
+if(NOT TARGET Occur::occur_static)
+  add_library(Occur::occur_static STATIC IMPORTED)
+  set_target_properties(Occur::occur_static PROPERTIES
+    IMPORTED_LOCATION "${_occur_prefix}/lib/${CMAKE_STATIC_LIBRARY_PREFIX}occur_ffi${CMAKE_STATIC_LIBRARY_SUFFIX}"
+    INTERFACE_INCLUDE_DIRECTORIES "${Occur_INCLUDE_DIR}"
+    INTERFACE_LINK_LIBRARIES "@NATIVE_LIBS_CMAKE@")
+endif()
+unset(_occur_prefix)
+set(Occur_FOUND TRUE)

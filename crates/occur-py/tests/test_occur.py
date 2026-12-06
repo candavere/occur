@@ -1,164 +1,279 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-"""pytest suite for the PyO3 module (ADR-0041); run by scripts/py_test.sh.
-Expected values are the same hand-derived instants the Rust suites use."""
+"""pytest suite of the Python package (ADR-0041; end state, build step 6);
+run by scripts/py_test.sh. Expected values are hand-derived, as in the
+Rust suites."""
+import datetime as dt
+import threading
+from zoneinfo import ZoneInfo
+
 import pytest
 
 import occur
 
+NY = ZoneInfo("America/New_York")
+UTC = dt.timezone.utc
 NY_DAILY = "DTSTART;TZID=America/New_York:20250307T023000\nRRULE:FREQ=DAILY;COUNT=5"
 
 
-@pytest.fixture
-def daily():
-    return occur.RecurrenceSet(NY_DAILY)
+def test_layer1_parse_with_a_string_start():
+    got = list(occur.parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "TZID=Europe/Berlin:20260105T090000"))
+    berlin = ZoneInfo("Europe/Berlin")
+    assert got == [
+        dt.datetime(2026, 1, 5, 9, tzinfo=berlin),
+        dt.datetime(2026, 1, 7, 9, tzinfo=berlin),
+        dt.datetime(2026, 1, 12, 9, tzinfo=berlin),
+        dt.datetime(2026, 1, 14, 9, tzinfo=berlin),
+    ]
+    assert all(t.tzinfo is berlin for t in got)
 
 
-def test_list_shifts_the_dst_gap_instance(daily):
-    # ADR-0005: 2025-03-09 02:30 does not exist in New York; Shift keeps it
-    # at the offset before the gap, which reads as 03:30 EDT.
-    assert daily.list() == [
-        "2025-03-07T02:30:00-05:00[America/New_York]",
-        "2025-03-08T02:30:00-05:00[America/New_York]",
-        "2025-03-09T03:30:00-04:00[America/New_York]",
-        "2025-03-10T02:30:00-04:00[America/New_York]",
-        "2025-03-11T02:30:00-04:00[America/New_York]",
+def test_layer1_start_forms():
+    floating = list(occur.parse("FREQ=DAILY;COUNT=2", dt.datetime(2026, 1, 5, 9)))
+    assert floating == [dt.datetime(2026, 1, 5, 9), dt.datetime(2026, 1, 6, 9)]
+    assert floating[0].tzinfo is None
+    utc = list(occur.parse("FREQ=HOURLY;COUNT=2", dt.datetime(2026, 1, 5, 9, tzinfo=UTC)))
+    assert utc == [dt.datetime(2026, 1, 5, 9, tzinfo=UTC), dt.datetime(2026, 1, 5, 10, tzinfo=UTC)]
+    assert utc[0].tzinfo is UTC
+    zoned = list(occur.parse("FREQ=DAILY;COUNT=1", dt.datetime(2026, 1, 5, 9, tzinfo=NY)))
+    assert zoned[0].tzinfo is NY
+    dates = list(occur.parse("FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3", dt.date(2026, 1, 31)))
+    assert dates == [dt.date(2026, 1, 31), dt.date(2026, 2, 28), dt.date(2026, 3, 31)]
+    assert type(dates[0]) is dt.date
+    assert list(occur.parse("RRULE:FREQ=YEARLY;COUNT=1", "DTSTART:20260105T090000")) == [
+        dt.datetime(2026, 1, 5, 9)
     ]
 
 
-def test_skip_gap_policy_drops_the_gap_instance():
-    # ADR-0005, ADR-0008: a skipped gap instance is not counted, so COUNT=5
-    # reaches March 12.
-    s = occur.RecurrenceSet(NY_DAILY, gap="skip")
-    assert [t[:10] for t in s.list()] == ["2025-03-07", "2025-03-08", "2025-03-10", "2025-03-11", "2025-03-12"]
+def test_dtstart_is_required():
+    with pytest.raises(TypeError):
+        occur.parse("FREQ=DAILY")  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        occur.parse("FREQ=DAILY", None)  # type: ignore[arg-type]
+    with pytest.raises(occur.UsageError):
+        occur.parse("FREQ=DAILY", dt.datetime(2026, 1, 5, tzinfo=dt.timezone(dt.timedelta(hours=2))))
 
 
-def test_unknown_gap_policy_is_rejected():
-    with pytest.raises(ValueError, match="gap policy"):
+def test_gap_shift_and_skip():
+    # ADR-0005: 2025-03-09 02:30 does not exist in New York; shifted to
+    # 03:30 EDT by default, dropped (and not counted) with gap="skip".
+    s = occur.RecurrenceSet(NY_DAILY)
+    got = list(s)
+    assert got[2] == dt.datetime(2025, 3, 9, 3, 30, tzinfo=NY)
+    assert got[2].utcoffset() == dt.timedelta(hours=-4)
+    assert got[0].utcoffset() == dt.timedelta(hours=-5)
+    skip = occur.RecurrenceSet(NY_DAILY, gap="skip")
+    assert [t.day for t in skip] == [7, 8, 10, 11, 12]
+    with pytest.raises(occur.UsageError, match="gap policy"):
         occur.RecurrenceSet(NY_DAILY, gap="fold")
 
 
-def test_limit(daily):
-    assert len(daily.list(2)) == 2
-    assert daily.list(0) == []
-    assert len(daily.instances(3)) == 3
+def test_fold_second_pass_has_fold_1():
+    # 2026-11-01 01:30 happens twice in New York: 05:30Z (EDT) and 06:30Z
+    # (EST, Python's fold=1). The conversion picks the fold whose offset is
+    # Occur's.
+    first = occur._value((1793511000, "zoned", 2026, 11, 1, 1, 30, 0, -4 * 3600, "America/New_York"))
+    second = occur._value((1793514600, "zoned", 2026, 11, 1, 1, 30, 0, -5 * 3600, "America/New_York"))
+    assert (first.fold, second.fold) == (0, 1)
+    assert second.timestamp() - first.timestamp() == 3600
+    assert first.timestamp() == 1793511000
+    # An RDATE given in UTC stays a UTC value in a zoned set.
+    s = occur.RecurrenceSet("DTSTART;TZID=America/New_York:20261101T003000\nRDATE:20261101T063000Z")
+    got = list(s)
+    assert got[1] == dt.datetime(2026, 11, 1, 6, 30, tzinfo=UTC)
+    # PEP 495: an inter-zone == with a fold=1 time is always False, so
+    # compare instants.
+    assert got[1].timestamp() == second.timestamp()
+    assert got[1].tzinfo is UTC
 
 
-def test_keys_are_unix_seconds_for_zoned_sets(daily):
-    key, text = daily.instances(1)[0]
-    # 2025-03-07T02:30-05:00 is 2025-03-07T07:30Z.
-    assert key == 1741332600
-    assert text.startswith("2025-03-07T02:30:00-05:00")
+def test_zone_without_iana_name_gets_a_fixed_offset():
+    v = occur._value((0, "zoned", 1970, 1, 1, 1, 0, 0, 3600, None))
+    assert v.utcoffset() == dt.timedelta(hours=1) and v.timestamp() == 0
 
 
-def test_floating_keys_are_civil_seconds():
-    s = occur.RecurrenceSet("DTSTART:19700102T000000\nRRULE:FREQ=DAILY;COUNT=2")
-    assert s.instances() == [(86400, "1970-01-02T00:00:00"), (172800, "1970-01-03T00:00:00")]
+def test_errors_are_one_line_with_details():
+    with pytest.raises(occur.RuleError) as e:
+        occur.parse("FREQ=DAILY;;COUNT=3", "20260105T090000")
+    err = e.value
+    assert str(err) == "invalid RRULE: empty part (two semicolons in a row?)"
+    assert isinstance(err, occur.OccurError) and isinstance(err, ValueError)
+    assert err.kind == "rule"
+    d = err.details()
+    assert d["property"] == "RRULE"
+    assert d["position"] == 2
+    assert d["rfc"] == "RFC 5545 \u00a73.3.10"
+    assert d["message"]
+    with pytest.raises(occur.InvalidValueError):
+        occur.parse("FREQ=DAILY", "2026-01-05")
+    with pytest.raises(occur.UsageError, match="unknown compat preset"):
+        occur.parse("FREQ=DAILY", "20260105T090000", compat="nope")
 
 
-def test_nth_matches_iteration_and_ends_with_none(daily):
-    inst = daily.instances()
-    for i, pair in enumerate(inst):
-        assert daily.nth(i) == pair
-    assert daily.nth(len(inst)) is None
+def test_iteration_rev_nth():
+    s = occur.RecurrenceSet("DTSTART:20260105T090000\nRRULE:FREQ=DAILY;COUNT=3")
+    fwd = list(s)
+    assert list(s.iter_rev()) == fwd[::-1]
+    assert s.nth(1) == fwd[1]
+    assert s.nth(3) is None
+    assert s.nth_or_end(3) == (None, "count")
+    assert s.nth_or_end(0) == (fwd[0], None)
+    assert s.end_reason() == "count"
+    with pytest.raises(occur.UnboundedError):
+        list(occur.parse("FREQ=DAILY", "20260105T090000").iter_rev())
 
 
-def test_between_is_half_open(daily):
-    inst = daily.instances()
-    assert daily.between(inst[1][0], inst[4][0]) == inst[1:4]
-    assert daily.between(inst[1][0], inst[1][0]) == []
-    assert daily.between(inst[4][0], inst[4][0] + 1) == [inst[4]]
+def test_long_iteration_crosses_batches():
+    s = occur.parse("FREQ=MINUTELY;COUNT=1000", "20260105T000000Z")
+    got = list(s)
+    assert len(got) == 1000
+    assert got[-1] == dt.datetime(2026, 1, 5, 16, 39, tzinfo=UTC)
+    assert list(s.iter_rev())[0] == got[-1]
 
 
-def test_contains_exact_key_only(daily):
-    k = daily.instances()[3][0]
-    assert daily.contains(k)
-    assert not daily.contains(k + 1)
-    assert not daily.contains(k - 1)
+def test_after_before_between_follow_dateutil():
+    s = occur.parse("FREQ=DAILY", "20260105T090000")
+    t = dt.datetime(2026, 1, 7, 9)
+    assert s.after(t) == dt.datetime(2026, 1, 8, 9)
+    assert s.after(t, inc=True) == t
+    assert s.before(t) == dt.datetime(2026, 1, 6, 9)
+    assert s.before(t, inc=True) == t
+    assert s.before(dt.datetime(2026, 1, 5, 9)) is None
+    lo, hi = dt.datetime(2026, 1, 6, 9), dt.datetime(2026, 1, 9, 9)
+    assert s.between(lo, hi) == [dt.datetime(2026, 1, 7, 9), dt.datetime(2026, 1, 8, 9)]
+    assert len(s.between(lo, hi, inc=True)) == 4
+    # A fraction of a second: inclusive or not makes no difference.
+    half = dt.datetime(2026, 1, 7, 9, 0, 0, 500000)
+    assert s.after(half) == s.after(half, inc=True) == dt.datetime(2026, 1, 8, 9)
+    assert s.before(half) == s.before(half, inc=True) == t
+    assert s.between(half, dt.datetime(2026, 1, 9, 9, 0, 0, 1), inc=False) == [
+        dt.datetime(2026, 1, 8, 9),
+        dt.datetime(2026, 1, 9, 9),
+    ]
+    with pytest.raises(TypeError):
+        s.after(dt.datetime(2026, 1, 7, tzinfo=UTC))
 
 
-def test_rdate_and_exdate():
-    s = occur.RecurrenceSet(
-        "DTSTART:20250101T090000\nRRULE:FREQ=DAILY;COUNT=3\n"
-        "RDATE:20250110T090000\nEXDATE:20250102T090000"
+def test_zoned_queries_take_any_aware_datetime():
+    s = occur.RecurrenceSet(NY_DAILY)
+    t = dt.datetime(2025, 3, 9, 7, 30, tzinfo=UTC)  # 03:30 EDT
+    assert s.after(t, inc=True) == dt.datetime(2025, 3, 9, 3, 30, tzinfo=NY)
+    assert t in s
+    assert dt.datetime(2025, 3, 9, 7, 31, tzinfo=UTC) not in s
+    assert dt.datetime(2025, 3, 9, 3, 30) not in s  # naive against a zoned set
+    with pytest.raises(TypeError):
+        s.between(dt.datetime(2025, 3, 1), dt.datetime(2025, 4, 1))
+
+
+def test_date_sets_take_dates():
+    s = occur.parse("FREQ=DAILY", dt.date(2026, 1, 5))
+    assert s.after(dt.date(2026, 1, 6)) == dt.date(2026, 1, 7)
+    assert s.before(dt.date(2026, 1, 6), inc=True) == dt.date(2026, 1, 6)
+    assert dt.date(2026, 1, 9) in s
+    assert dt.datetime(2026, 1, 9) in s
+    assert dt.datetime(2026, 1, 9, 1) not in s
+    assert len(s.between(dt.date(2026, 1, 5), dt.date(2026, 2, 5))) == 30
+
+
+def test_between_stops_at_the_limit():
+    assert occur.DEFAULT_COLLECTION_LIMIT == 100_000
+    s = occur.parse("FREQ=DAILY", "20260105T090000", limit=3)
+    assert s.limit == 3
+    with pytest.raises(occur.LimitExceeded, match="more than 3 instances"):
+        s.between(dt.datetime(2026, 1, 1), dt.datetime(2027, 1, 1))
+    assert len(s.between(dt.datetime(2026, 1, 5, 9), dt.datetime(2026, 1, 7, 9), inc=True)) == 3
+    d = occur.parse("FREQ=SECONDLY", "20260105T000000Z")
+    assert d.limit == occur.DEFAULT_COLLECTION_LIMIT
+    with pytest.raises(occur.LimitExceeded) as e:
+        d.between(dt.datetime(2026, 1, 5, tzinfo=UTC), dt.datetime(2026, 1, 7, tzinfo=UTC))
+    assert e.value.kind == "limit-exceeded"
+
+
+def test_step_budget():
+    s = occur.parse("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30", "20260105T090000", step_budget=5)
+    assert s.step_budget == 5
+    with pytest.raises(occur.StepBudgetExceeded):
+        s.nth(3)
+    assert occur.parse("FREQ=DAILY", "20260105T090000").step_budget == occur.DEFAULT_STEP_BUDGET
+
+
+def test_compat_presets():
+    assert "dateutil" in occur.COMPAT_PRESETS and "strict" in occur.COMPAT_PRESETS
+    rule = "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=2"
+    strict = occur.parse(rule, "20260105T090000")
+    du = occur.parse(rule, "20260105T090000", compat="dateutil")
+    assert strict.compat == "strict" and du.compat == "dateutil"
+    # RFC 5545: DTSTART is the first instance; dateutil drops a DTSTART
+    # the rule does not match.
+    assert list(strict)[0] == dt.datetime(2026, 1, 5, 9)
+    assert list(du) == [dt.datetime(2026, 1, 15, 9), dt.datetime(2026, 2, 15, 9)]
+
+
+def test_overrides_and_instances():
+    s = occur.RecurrenceSet("DTSTART:20260105T090000\nRRULE:FREQ=DAILY;COUNT=3")
+    s2 = s.with_override("20260106T090000", dt.datetime(2026, 1, 6, 15)).with_override(
+        dt.datetime(2026, 1, 7, 9)
     )
-    assert s.list() == ["2025-01-01T09:00:00", "2025-01-03T09:00:00", "2025-01-10T09:00:00"]
+    assert s.overrides == []
+    o = s2.overrides
+    assert o[0] == occur.Override(dt.datetime(2026, 1, 6, 9), dt.datetime(2026, 1, 6, 15), False)
+    assert o[1].start is None
+    inst = list(s2.instances())
+    assert inst == [
+        occur.Instance(dt.datetime(2026, 1, 5, 9), dt.datetime(2026, 1, 5, 9)),
+        occur.Instance(dt.datetime(2026, 1, 6, 15), dt.datetime(2026, 1, 6, 9)),
+    ]
+    assert list(s2) == [i.start for i in inst]
 
 
-def test_unbounded_set_with_limit():
-    s = occur.RecurrenceSet("DTSTART:20250101T000000Z\nRRULE:FREQ=WEEKLY")
-    assert s.list(3) == ["2025-01-01T00:00:00Z", "2025-01-08T00:00:00Z", "2025-01-15T00:00:00Z"]
-
-
-def test_rscale_chinese_via_icu():
-    s = occur.RecurrenceSet("DTSTART;VALUE=DATE:20130210\nRRULE:RSCALE=CHINESE;FREQ=YEARLY;COUNT=2")
-    assert s.list() == ["2013-02-10", "2014-01-31"]
-
-
-def test_empty_secondly_rule_returns_quickly():
-    # Review item 1: provably empty beyond DTSTART.
-    s = occur.RecurrenceSet(
-        "DTSTART;TZID=Asia/Kolkata:20140717T051512\n"
-        "RRULE:FREQ=SECONDLY;INTERVAL=2;BYSECOND=59;BYMONTHDAY=15"
+def test_rdate_exdate_and_ics():
+    text = (
+        "DTSTART;TZID=America/New_York:20250307T090000\n"
+        "RRULE:FREQ=DAILY;COUNT=3\n"
+        "RDATE;TZID=America/New_York:20250320T090000\n"
+        "EXDATE;TZID=America/New_York:20250308T090000"
     )
-    assert s.list() == ["2014-07-17T05:15:12+05:30[Asia/Kolkata]"]
+    s = occur.RecurrenceSet(text)
+    assert [t.day for t in s] == [7, 9, 20]
+    assert s.to_ics().splitlines()[0] == "DTSTART;TZID=America/New_York:20250307T090000"
+    assert s.dtstart == dt.datetime(2025, 3, 7, 9, tzinfo=NY)
+    assert "occur.RecurrenceSet(" in repr(s)
 
 
-@pytest.mark.parametrize("text, message", [
-    ("RRULE:FREQ=DAILY", "DTSTART"),
-    ("DTSTART:20250101T000000\nRRULE:FREQ=DAILY;BYMONTHDAY=32", "BYMONTHDAY"),
-    ("DTSTART:20250101T000000\nRRULE:FREQ=DAILY;UNTIL=20250105T000000Z", "UNTIL"),
-])
-def test_invalid_input_raises_value_error(text, message):
-    with pytest.raises(ValueError, match=message):
-        occur.RecurrenceSet(text)
+def test_text_and_codecs():
+    s = occur.parse("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=10", "20260105T090000")
+    assert s.to_text() == occur.rule_to_text("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,TH;COUNT=10")
+    assert s.to_text().startswith("every 2 weeks")
+    j = occur.to_jcal("FREQ=WEEKLY;BYDAY=MO,WE")
+    assert occur.from_jcal(j) == "FREQ=WEEKLY;BYDAY=MO,WE"
+    x = occur.to_xcal("FREQ=WEEKLY;BYDAY=MO,WE")
+    assert occur.from_xcal(x) == "FREQ=WEEKLY;BYDAY=MO,WE"
+    assert occur.tzdb_version()
 
 
-def test_jcal_round_trip():
-    assert occur.to_jcal("FREQ=YEARLY;BYMONTH=10") == '{"freq":"YEARLY","bymonth":10}'
-    assert occur.from_jcal('{"freq":"YEARLY","bymonth":10}') == "FREQ=YEARLY;BYMONTH=10"
+def test_rscale():
+    s = occur.parse("RSCALE=CHINESE;FREQ=YEARLY;COUNT=2", dt.date(2026, 2, 17))
+    assert list(s)[0] == dt.date(2026, 2, 17)
+    assert len(list(s)) == 2
 
 
-def test_xcal_round_trip():
-    assert occur.from_xcal("<recur><freq>DAILY</freq></recur>") == "FREQ=DAILY"
-    assert occur.from_xcal(occur.to_xcal("FREQ=WEEKLY;BYDAY=MO,FR")) == "FREQ=WEEKLY;BYDAY=MO,FR"
+def test_threads_share_a_set():
+    s = occur.parse("FREQ=MINUTELY;COUNT=5000", "TZID=Europe/Berlin:20260105T090000")
+    want = list(s)
+    out = [None] * 4
+    errors = []
 
+    def work(i):
+        try:
+            out[i] = list(s)
+        except Exception as e:  # pragma: no cover - reported below
+            errors.append(e)
 
-def test_codec_errors_raise():
-    with pytest.raises(ValueError):
-        occur.from_jcal("not json")
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors
+    assert all(o == want for o in out)
 
-
-def test_license_attribute():
-    assert occur.__license__ == "Apache-2.0"
-
-
-def test_end_reason_count_and_range_end(daily):
-    # ADR-0052: the reason the set ended, or None when the limit cut it.
-    assert daily.expand(10) == (daily.list(), "count")
-    assert daily.expand(2)[1] is None
-    s = occur.RecurrenceSet("DTSTART:99991230T000000\nRRULE:FREQ=DAILY")
-    values, why = s.expand(10)
-    assert len(values) == 2 and why == "range-end"
-    assert s.nth_or_end(2) == (None, "range-end")
-    assert daily.nth_or_end(9) == (None, "count")
-    assert daily.nth_or_end(0)[1] is None
-
-
-def test_tzdb_version_is_reported():
-    # ADR-0053.
-    v = occur.tzdb_version()
-    assert len(v) == 5 and v[:4].isdigit()
-
-
-def test_huge_nth_is_the_range_end():
-    # F2: before the fix the WEEKLY case panicked inside the library.
-    for rule in ["FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=DAILY", "FREQ=SECONDLY"]:
-        s = occur.RecurrenceSet("DTSTART:20260101T090000\nRRULE:" + rule)
-        for n in [2**63 - 1, 2**63, 2**64 - 1, 5567833553318]:
-            assert s.nth(n) is None, (rule, n)
-            assert s.nth_or_end(n) == (None, "range-end"), (rule, n)
-    with pytest.raises(OverflowError):
-        s.nth(2**64)
-    with pytest.raises(OverflowError):
-        s.nth(-1)

@@ -19,6 +19,12 @@ Only the RECUR value is encoded. jCal keys are lowercase; freq and wkst keep cas
 
 No VCALENDAR is produced or read.
 
+## Amendments
+
+- End state (unreleased, version to be chosen by the maintainer): The optional `serde` feature adds `Serialize` and `Deserialize` for `Rule`, `Freq`, `Weekday`, `ByDay`, `MonthId`, `civil::Date`, `civil::DateTime` and `value::Stamp`, each as one string in the form Occur already prints and parses (a `Rule` is its canonical RRULE value, a `Stamp` its DTSTART value with parameters, such as `TZID=America/New_York:19970902T090000`). This is not the jCal form, which stays in `codec::jcal`. Deserializing runs the parser's checks. A zoned `Stamp` serializes only when its zone is the bundled IANA zone of that name, since deserializing looks the TZID up in the bundled tzdb; a VTIMEZONE zone, a zone from `Options::with_tzdb`, and a year outside 0000..=9999 are refused. Hand-written impls, so serde_derive is not a dependency.
+- End state (unreleased, version to be chosen by the maintainer): Build step 4: `occur::spec::codec::jscal` (Layer 3) converts one RFC 8984 §4.3.3 RecurrenceRule object to and from an RRULE value, checked by the strict parser both ways; it reads no JSCalendar Event, Task or Group. `until` is a LocalDateTime, so `to_jscal` rejects a UTC UNTIL and writes a DATE UNTIL as midnight; a `skip` without `rscale` becomes `RSCALE=GREGORIAN`; members whose name contains ':' are ignored, other unknown members are errors. CLI: `--to-jscal` and `--from-jscal`.
+- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 19:49 IST: `to_jscal` writes a UTC UNTIL as the local time of that instant in DTSTART's zone when it is given the DTSTART line (or through `to_jscal_json_for`), since RFC 8984 §4.3.3 reads `until` in the event's timeZone; a UTC DTSTART keeps the digits (`Etc/UTC`). A UTC UNTIL is rejected only when there is no time zone: a floating or DATE DTSTART, or no DTSTART. An UNTIL in the second pass of a repeated hour has the local time both passes share and reads back as the first pass (RFC 5545 §3.3.5).
+
 ## Tests
 
 - [`tests/codecs.rs`](https://github.com/candavere/occur/blob/main/tests/codecs.rs)

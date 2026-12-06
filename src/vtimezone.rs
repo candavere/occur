@@ -28,28 +28,65 @@ use alloc::vec::Vec;
 use jiff::tz::TimeZone;
 
 /// One STANDARD or DAYLIGHT sub-component, built by
-/// [`VTimeZone::parse_lines`].
+/// [`VTimeZone::parse_lines`]. Read-only: the fields are private, with a
+/// getter each.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct Observance {
-    pub daylight: bool,
-    pub dtstart: DateTime,
-    pub offset_from: i32,
-    pub offset_to: i32,
-    pub rrule: Option<Rule>,
-    pub rdates: Vec<DateTime>,
+    daylight: bool,
+    dtstart: DateTime,
+    offset_from: i32,
+    offset_to: i32,
+    rrule: Option<Rule>,
+    rdates: Vec<DateTime>,
     /// EXDATE local times. RFC 5545 §3.8.5.1 allows EXDATE in STANDARD and
     /// DAYLIGHT ("Conformance: ... as well as in the "STANDARD" and
     /// "DAYLIGHT" sub-components"), though the §3.6.5 ABNF omits it
     /// (erratum 8398, Reported, not applied; the conformance text suffices).
-    pub exdates: Vec<DateTime>,
-    pub tzname: Option<String>,
+    exdates: Vec<DateTime>,
+    tzname: Option<String>,
 }
 
-/// A parsed VTIMEZONE, built by [`VTimeZone::parse_lines`].
+impl Observance {
+    /// True for DAYLIGHT, false for STANDARD.
+    pub fn is_daylight(&self) -> bool {
+        self.daylight
+    }
+    /// The onset as a local time in the offset before it (TZOFFSETFROM).
+    pub fn dtstart(&self) -> DateTime {
+        self.dtstart
+    }
+    /// TZOFFSETFROM in seconds.
+    pub fn offset_from(&self) -> i32 {
+        self.offset_from
+    }
+    /// TZOFFSETTO in seconds.
+    pub fn offset_to(&self) -> i32 {
+        self.offset_to
+    }
+    pub fn rrule(&self) -> Option<&Rule> {
+        self.rrule.as_ref()
+    }
+    /// RDATE local times.
+    pub fn rdates(&self) -> &[DateTime] {
+        &self.rdates
+    }
+    /// EXDATE local times.
+    pub fn exdates(&self) -> &[DateTime] {
+        &self.exdates
+    }
+    pub fn tzname(&self) -> Option<&str> {
+        self.tzname.as_deref()
+    }
+}
+
+/// A parsed VTIMEZONE, built by [`VTimeZone::parse_lines`]. Read-only: the
+/// fields are private, with a getter each.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct VTimeZone {
-    pub tzid: String,
-    pub observances: Vec<Observance>,
+    tzid: String,
+    observances: Vec<Observance>,
 }
 
 /// `-0500`, `+0530`, `+053000` (RFC 5545 §3.3.14 UTC-OFFSET).
@@ -81,6 +118,16 @@ fn parse_offset(s: &str) -> Result<i32, Error> {
 }
 
 impl VTimeZone {
+    /// The TZID (never empty).
+    pub fn tzid(&self) -> &str {
+        &self.tzid
+    }
+
+    /// The STANDARD and DAYLIGHT sub-components, in the order written.
+    pub fn observances(&self) -> &[Observance] {
+        &self.observances
+    }
+
     /// Parse the unfolded content lines between `BEGIN:VTIMEZONE` and
     /// `END:VTIMEZONE` (exclusive).
     pub fn parse_lines(lines: &[String]) -> Result<VTimeZone, Error> {
@@ -110,7 +157,17 @@ impl VTimeZone {
                     None => {
                         let cl = ContentLine::parse(l)?;
                         match cl.name.as_str() {
-                            "TZID" => tzid = Some(cl.value.clone()),
+                            "TZID" => {
+                                // ADR-0029 (amended): an empty TZID names no
+                                // zone, and a second TZID is ambiguous.
+                                if cl.value.is_empty() {
+                                    return Err(Error::value("VTIMEZONE TZID is empty"));
+                                }
+                                if tzid.is_some() {
+                                    return Err(Error::value("VTIMEZONE has more than one TZID"));
+                                }
+                                tzid = Some(cl.value.clone())
+                            }
                             // Informational properties of the VTIMEZONE.
                             "LAST-MODIFIED" | "TZURL" => {}
                             n if n.starts_with("X-") => {}
@@ -143,7 +200,23 @@ impl VTimeZone {
     /// ADR-0063 (B3): an observance RRULE finer than DAILY is rejected, and
     /// at most [`MAX_ONSETS`] onsets are collected, so memory is bounded
     /// whatever the input.
+    ///
+    /// The observance rules are walked under one step budget of
+    /// [`DEFAULT_STEP_BUDGET`](crate::options::DEFAULT_STEP_BUDGET) steps for
+    /// the whole VTIMEZONE (end state, build step 3b; SECURITY.md); a
+    /// VTIMEZONE that needs more returns
+    /// [`Error::StepBudgetExceeded`](crate::Error::StepBudgetExceeded).
+    /// A VTIMEZONE read by
+    /// [`RecurrenceSet::parse_with`](crate::sets::RecurrenceSet::parse_with)
+    /// gets that call's
+    /// [`Options::step_budget`](crate::options::Options::step_budget) instead.
     pub fn onsets(&self) -> Result<Vec<(i64, usize)>, Error> {
+        self.onsets_within(crate::steps::DEFAULT_STEP_BUDGET)
+    }
+
+    /// [`VTimeZone::onsets`] under a step budget of `budget` steps.
+    pub(crate) fn onsets_within(&self, budget: u64) -> Result<Vec<(i64, usize)>, Error> {
+        let meter = crate::steps::Meter::with_budget(budget);
         let mut all: BTreeSet<(i64, usize)> = BTreeSet::new();
         let too_many = || {
             Error::unsupported(format!(
@@ -179,12 +252,13 @@ impl VTimeZone {
                 };
                 let mut r = rule.clone();
                 r.until = None;
-                let plan = Plan::new(
+                let mut plan = Plan::new(
                     &r,
                     &Stamp::Floating(o.dtstart),
                     GapPolicy::Shift,
                     Arc::new(Gregorian),
                 )?;
+                plan.meter = meter.clone();
                 for occ in Cursor::new(plan) {
                     // INVARIANT: the plan's DTSTART is floating, so every
                     // occurrence the cursor yields is floating.
@@ -203,6 +277,13 @@ impl VTimeZone {
                     }
                     out.push((utc, idx));
                 }
+                // A spent budget ends the cursor early; report it rather
+                // than compile a zone from a partial list.
+                if meter.exceeded() {
+                    return Err(Error::StepBudgetExceeded {
+                        steps: meter.budget(),
+                    });
+                }
             }
             let ex: BTreeSet<i64> = o.exdates.iter().map(|e| e.civil_seconds() - from).collect();
             all.extend(out.into_iter().filter(|(t, _)| !ex.contains(t)));
@@ -218,9 +299,15 @@ impl VTimeZone {
         Ok(out)
     }
 
-    /// Compile into a jiff `TimeZone` (via a TZif v2 blob).
+    /// Compile into a jiff `TimeZone` (via a TZif v2 blob), under the step
+    /// budget described at [`VTimeZone::onsets`].
     pub fn compile(&self) -> Result<TimeZone, Error> {
-        let onsets = self.onsets()?;
+        self.compile_within(crate::steps::DEFAULT_STEP_BUDGET)
+    }
+
+    /// [`VTimeZone::compile`] under a step budget of `budget` steps.
+    pub(crate) fn compile_within(&self, budget: u64) -> Result<TimeZone, Error> {
+        let onsets = self.onsets_within(budget)?;
         let tzif = self.tzif(&onsets)?;
         TimeZone::tzif(&self.tzid, &tzif)
             .map_err(|e| Error::value(format!("VTIMEZONE {}: {e}", self.tzid)))
@@ -339,6 +426,28 @@ fn designation(offset: i32, tzname: Option<&str>) -> String {
     format!("{sign}{:02}{:02}", a / 3600, a % 3600 / 60)
 }
 
+/// ADR-0029 (amended): an observance RDATE or EXDATE is a list of local
+/// DATE-TIME values (RFC 5545 §3.6.5: onsets are "a date with local time"),
+/// so the only parameter with a meaning is `VALUE=DATE-TIME`. `TZID` (the
+/// observance defines the zone), `VALUE=DATE` and `VALUE=PERIOD`, and any
+/// other parameter that is not an `X-` name are rejected rather than
+/// ignored.
+fn check_observance_list_params(cl: &ContentLine, name: &str) -> Result<(), Error> {
+    for (k, v) in &cl.params {
+        match k.as_str() {
+            "VALUE" if v.eq_ignore_ascii_case("DATE-TIME") => {}
+            x if x.starts_with("X-") => {}
+            _ => {
+                return Err(Error::value(format!(
+                    "observance {name} parameter {k}={v} is not allowed \
+                     (local DATE-TIME values only, §3.6.5)"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Observance {
     fn parse(daylight: bool, body: &[&String]) -> Result<Observance, Error> {
         let mut dtstart = None;
@@ -371,6 +480,7 @@ impl Observance {
                     rrule = Some(Rule::parse(&cl.value)?);
                 }
                 "RDATE" => {
+                    check_observance_list_params(&cl, "RDATE")?;
                     for tok in cl.value.split(',') {
                         let (dt, utc) = parse_date_time_raw(tok.trim())?;
                         if utc {
@@ -380,6 +490,7 @@ impl Observance {
                     }
                 }
                 "EXDATE" => {
+                    check_observance_list_params(&cl, "EXDATE")?;
                     for tok in cl.value.split(',') {
                         let (dt, utc) = parse_date_time_raw(tok.trim())?;
                         if utc {

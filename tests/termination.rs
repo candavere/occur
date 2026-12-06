@@ -166,13 +166,13 @@ fn empty_time_of_day(text: &str) -> Vec<String> {
     let t = Instant::now();
     let fwd: Vec<String> = s.iter().unwrap().map(|o| common::short(&o)).collect();
     // Query values must have DTSTART's value type.
-    let z = if matches!(s.dtstart(), occur::Stamp::Floating(_)) {
+    let z = if matches!(s.dtstart(), occur::sets::Stamp::Floating(_)) {
         ""
     } else {
         "Z"
     };
-    let lo = occur::value::parse_dtstart(&format!("DTSTART:20200101T000000{z}")).unwrap();
-    let hi = occur::value::parse_dtstart(&format!("DTSTART:20300101T000000{z}")).unwrap();
+    let lo = occur::sets::parse_dtstart(&format!("DTSTART:20200101T000000{z}")).unwrap();
+    let hi = occur::sets::parse_dtstart(&format!("DTSTART:20300101T000000{z}")).unwrap();
     // No COUNT or UNTIL, so reverse iteration needs an upper bound.
     let rev: Vec<String> = s
         .iter_rev_from(&hi)

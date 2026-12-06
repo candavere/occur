@@ -1,32 +1,53 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# Build the PyO3 extension module and run its pytest suite (ADR-0041).
+# Build the Python package (PyO3 extension module occur._occur plus the
+# Python half in crates/occur-py/python/occur), run its pytest suite, and
+# type-check the stubs with mypy and pyright when they are installed
+# (ADR-0041; end state, build step 6). maturin is not needed: cargo builds
+# the module and this script lays the package out as a wheel would.
 set -eu
 cd "$(dirname "$0")/.."
 . scripts/lib.sh
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 PYTHON="${PYTHON:-python3}"
-# The cdylib is named differently on each OS, and Python loads occur.so on
-# Unix but occur.pyd on Windows (ADR-0051). A macOS framework Python needs
+# The cdylib is named differently on each OS, and Python loads _occur.so on
+# Unix but _occur.pyd on Windows (ADR-0051). A macOS framework Python needs
 # dynamic_lookup for the PyO3 symbols.
 case "$(uname -s)" in
   Darwin)
-    LIB=liboccur.dylib
-    MOD=occur.so
+    LIB=lib_occur.dylib
+    MOD=_occur.so
     export RUSTFLAGS="${RUSTFLAGS:-} -C link-arg=-undefined -C link-arg=dynamic_lookup"
     ;;
   MINGW*|MSYS*|CYGWIN*)
-    LIB=occur.dll
-    MOD=occur.pyd
+    LIB=_occur.dll
+    MOD=_occur.pyd
     ;;
   *)
-    LIB=liboccur.so
-    MOD=occur.so
+    LIB=lib_occur.so
+    MOD=_occur.so
     ;;
 esac
-PYO3_PYTHON="$PYTHON" cargo build $OFFLINE --release -p occur-py
+# Built as an extension module (no libpython link), as maturin builds it.
+PYO3_BUILD_EXTENSION_MODULE=1 PYO3_PYTHON="$PYTHON" cargo build $OFFLINE --release -p occur-py
 OUT="$TARGET_DIR/py"
+rm -rf "$OUT/occur"
 mkdir -p "$OUT"
-cp "$TARGET_DIR/release/$LIB" "$OUT/$MOD"
+cp -R crates/occur-py/python/occur "$OUT/occur"
+cp "$TARGET_DIR/release/$LIB" "$OUT/occur/$MOD"
 PYTHONPATH="$OUT" "$PYTHON" -m pytest -q -p no:cacheprovider crates/occur-py/tests
+# The stubs: the package itself and a sample program, under mypy --strict.
+if "$PYTHON" -m mypy --version >/dev/null 2>&1; then
+  MYPYPATH=crates/occur-py/python "$PYTHON" -m mypy --strict --no-incremental \
+    --cache-dir "$OUT/.mypy_cache" -p occur
+  MYPYPATH=crates/occur-py/python "$PYTHON" -m mypy --strict --no-incremental \
+    --cache-dir "$OUT/.mypy_cache" crates/occur-py/tests/typecheck_sample.py
+else
+  echo "py_test: mypy not installed; stubs not type-checked"
+fi
+if command -v pyright >/dev/null 2>&1; then
+  pyright --pythonpath "$(command -v "$PYTHON")" -p crates/occur-py/pyrightconfig.json
+else
+  echo "py_test: pyright not installed; stubs not checked with it"
+fi

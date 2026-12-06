@@ -32,7 +32,7 @@ if "--fetch" in sys.argv:
 # Each crate directory carries byte-identical copies, because a packaged crate
 # (and the Python sdist, PEP 639) can only include files inside its own
 # directory.
-for crate in ("occur-cli", "occur-ffi", "occur-icu", "occur-py", "occur-wasm"):
+for crate in ("occur-bindings-core", "occur-cli", "occur-ffi", "occur-icu", "occur-py", "occur-wasm"):
     copy = ROOT / "crates" / crate / "LICENSE"
     if not copy.exists() or copy.read_bytes() != apache:
         sys.exit(f"crates/{crate}/LICENSE is missing or differs from LICENSE")
