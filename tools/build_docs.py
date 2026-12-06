@@ -7,6 +7,7 @@ tools/quotes.py; a missing anchor stops the build."""
 import posixpath
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -256,15 +257,32 @@ BOOK_ORDER = [
 # book and the ADRs (added below), and every crate README.
 
 
+def tracked_pages():
+    """Tracked repository files, or None when git is unavailable. Local
+    gitignored notes (docs/FREEZE.md and docs/ROADMAP.md) are not book pages.
+    """
+    try:
+        raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return set(raw.decode("utf-8").split("\0")) - {""}
+
+
 def required_pages():
     out = set()
+    tracked = tracked_pages()
     for p in (ROOT / "docs").rglob("*.md"):
         rel = p.relative_to(ROOT).as_posix()
         if rel.startswith(("docs/book/", "docs/adr/")):
             continue
+        if tracked is not None and rel not in tracked:
+            continue
         out.add(rel)
     for p in (ROOT / "crates").glob("*/README.md"):
-        out.add(p.relative_to(ROOT).as_posix())
+        rel = p.relative_to(ROOT).as_posix()
+        if tracked is not None and rel not in tracked:
+            continue
+        out.add(rel)
     return out
 
 
@@ -302,7 +320,9 @@ def rewrite_links(text, repo_file, book_file):
             mapped = book_path(path)
             if mapped is None:
                 return target
-            return posixpath.relpath(mapped, book_base or ".") + ("#" + anchor if anchor else "")
+            return posixpath.relpath(mapped, book_base or ".") + (
+                "#" + anchor if anchor else ""
+            )
         if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("#"):
             return target
         path, _, anchor = target.partition("#")
@@ -372,10 +392,14 @@ def main():
     listed = {name for _, name in BOOK_ORDER if name}
     missing = sorted(required_pages() - listed)
     if missing:
-        raise SystemExit(f"pages missing from the book (tools/build_docs.py BOOK_PAGES/BOOK_ORDER): {missing}")
+        raise SystemExit(
+            f"pages missing from the book (tools/build_docs.py BOOK_PAGES/BOOK_ORDER): {missing}"
+        )
     unmapped = sorted(listed - set(BOOK_PAGES))
     if unmapped or set(BOOK_PAGES) - listed - {"README.md"}:
-        raise SystemExit(f"BOOK_PAGES and BOOK_ORDER disagree: {unmapped or sorted(set(BOOK_PAGES) - listed)}")
+        raise SystemExit(
+            f"BOOK_PAGES and BOOK_ORDER disagree: {unmapped or sorted(set(BOOK_PAGES) - listed)}"
+        )
     for title, name in BOOK_ORDER:
         if title.startswith("# "):
             summary.extend(["", title, ""])

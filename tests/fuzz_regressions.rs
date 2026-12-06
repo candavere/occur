@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 //! Inputs found by cargo-fuzz, replayed on stable (ADR-0042, ADR-0029).
-//! Every file under fuzz/seeds/<target>/ and fuzz/corpus/<target>/ is run
-//! through the same checks as the fuzz target of that name, so a fixed
-//! reproducer stays covered. Fresh crashes land in fuzz/artifacts/ (ignored)
-//! until they are fixed and copied into the seeds. A few inputs that crashed
-//! earlier versions are also listed inline.
+//! Every committed file under fuzz/seeds/<target>/ is run through the same
+//! checks as the fuzz target of that name, so a fixed reproducer stays
+//! covered. fuzz/corpus/ and fuzz/artifacts/ are generated and gitignored:
+//! fuzz_run.sh repopulates the corpus from the seeds on every run, and the
+//! replay tests must give the same result whether it ran first or not.
+//! A few inputs that crashed earlier versions are also listed inline.
 
 use occur::__internal::Strategy;
 use occur::builder::Rule;
@@ -83,18 +84,16 @@ fn check_codec(s: &str) {
 fn replay(target: &str, check: fn(&str)) -> usize {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fuzz");
     let mut n = 0;
-    for sub in ["seeds", "corpus"] {
-        let Ok(dir) = fs::read_dir(root.join(sub).join(target)) else {
-            continue;
-        };
-        for e in dir {
-            let p = e.unwrap().path();
-            let bytes = fs::read(&p).unwrap();
-            if let Ok(s) = std::str::from_utf8(&bytes) {
-                check(s);
-            }
-            n += 1;
+    let Ok(dir) = fs::read_dir(root.join("seeds").join(target)) else {
+        return 0;
+    };
+    for e in dir {
+        let p = e.unwrap().path();
+        let bytes = fs::read(&p).unwrap();
+        if let Ok(s) = std::str::from_utf8(&bytes) {
+            check(s);
         }
+        n += 1;
     }
     n
 }
@@ -130,19 +129,19 @@ fn codec_inputs() {
     replay("codec", check_codec);
 }
 
-/// Every committed seed of a byte-input target, with its file name.
+/// Every committed seed of a byte-input target, with its file name. The
+/// gitignored fuzz/corpus/ is deliberately not read: its presence after
+/// fuzz_run.sh must not change this test's result.
 fn seed_bytes(target: &str) -> Vec<(String, Vec<u8>)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("fuzz");
     let mut out = Vec::new();
-    for sub in ["seeds", "corpus"] {
-        let Ok(dir) = fs::read_dir(root.join(sub).join(target)) else {
-            continue;
-        };
-        for e in dir {
-            let p = e.unwrap().path();
-            let name = p.file_name().unwrap().to_string_lossy().into_owned();
-            out.push((name, fs::read(&p).unwrap()));
-        }
+    let Ok(dir) = fs::read_dir(root.join("seeds").join(target)) else {
+        return out;
+    };
+    for e in dir {
+        let p = e.unwrap().path();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        out.push((name, fs::read(&p).unwrap()));
     }
     out.sort();
     out

@@ -5,7 +5,7 @@
 Occur is pre-1.0: a 0.x minor version may break the API, and every break is
 listed here. Decisions are recorded here instead of in new ADRs.
 
-## 0.2.0 (2026-12-05)
+## 0.2.0 (2026-12-06)
 
 Build step 1 of the end state: parser strictness and the API cleanup. This
 is a breaking release for `occur` and `occur-icu`. `occur`, `occur-icu`
@@ -951,9 +951,29 @@ the strict column of the per-preset corpus count check this).
   with `BYYEARDAY=-1` near the range end (seed
   `timeout-3c45a54fa5aa2e475baad464d1a5ced7e3499524`, regression test
   `chinese_yearly_byyearend_timeout_regression`). Expansion results and
-  the step budget are unchanged. `scripts/c_smoke.sh` asks ASan for leak
-  detection only where LeakSanitizer exists (not macOS, where it is
-  unsupported and the runtime exits 1 after the tests pass).
+  the step budget are unchanged.
+
+### CI and replay fixes (2026-12-06)
+
+- `scripts/c_smoke.sh` asks ASan for leak detection only where LeakSanitizer
+  exists. On macOS the runtime reports that detect_leaks is unsupported and
+  exits 1 after every check has passed; Linux and other platforms keep
+  leak detection at 1. The C ABI suite itself is unchanged.
+- The `test-cross` workflow step that compares the CLI DST-gap example read
+  README.md, which has no `dst-gap` generated block, so it failed with an
+  AttributeError on macOS and Windows. It now reads docs/guide.md, where
+  `scripts/gen_readme_examples.py` actually writes the block.
+- The `bindings` job pinned Python 3.9 while running on ubuntu-latest, which
+  moved to Ubuntu 26.04; setup-python has no 3.9 build for 26.04. The job is
+  pinned to ubuntu-24.04 so the requires-python floor is still tested.
+- The stable replay tests in tests/fuzz_regressions.rs read only the
+  committed fuzz/seeds/ files. They used to also walk the gitignored
+  fuzz/corpus/ directory, so `compat_inputs` changed its exact expected
+  count whenever fuzz_run.sh had run first. The expected value is unchanged;
+  the tests now give the same result with or without a generated corpus.
+- `tools/build_docs.py` required every Markdown file under docs/ to be a
+  book page, including local gitignored notes. It now checks only tracked
+  files, so restoring the developer notes does not fail the docs build.
 
 ### Decisions
 

@@ -55,13 +55,13 @@ jobs:
       - run: $PY tools/build_docs.py
       - run: git diff --exit-code -- docs
       - run: $PY scripts/check_license.py           # ADR-0022: SHA-256 proves .gitattributes keeps LICENSE-* byte-identical
-      - name: CLI DST-gap example matches README
+      - name: CLI DST-gap example matches the generated docs
         run: |
           cargo build --release -p occur-cli
           "$PY" - <<'PY'
           import pathlib, re, subprocess
-          readme = pathlib.Path("README.md").read_text(encoding="utf-8")
-          block = re.search(r"<!-- BEGIN GENERATED: dst-gap -->\n(.*?)<!-- END GENERATED: dst-gap -->", readme, re.S).group(1)
+          guide = pathlib.Path("docs/guide.md").read_text(encoding="utf-8")
+          block = re.search(r"<!-- BEGIN GENERATED: dst-gap -->\n(.*?)<!-- END GENERATED: dst-gap -->", guide, re.S).group(1)
           expected = [line for line in block.splitlines() if line.startswith("20")]
           exe = "target/release/occur" + __import__("os").environ.get("EXE", "")
           args = ["--dtstart", "TZID=America/New_York:20260307T023000", "--rrule", "FREQ=DAILY;COUNT=4"]
@@ -204,7 +204,10 @@ jobs:
       - run: cargo build $OFFLINE -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
       - run: cargo build $OFFLINE -p occur-icu --no-default-features --target thumbv7em-none-eabihf
   bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
-    runs-on: ubuntu-latest
+    # Python 3.9 is the requires-python floor and the pyright target, so keep
+    # testing it. The setup-python manifest has no 3.9 build for Ubuntu 26.04;
+    # 24.04 does carry it. ubuntu-latest moved to 26.04 in December 2026.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
