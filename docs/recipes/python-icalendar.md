@@ -7,8 +7,9 @@ The [`icalendar`](https://pypi.org/project/icalendar/) package reads
 package `occur` is **experimental and unpublished**
 ([crates/occur-py/README.md](../../crates/occur-py/README.md)). The Python
 block on this page runs in the package's test suite
-(`crates/occur-py/tests/test_docs.py`, checked with icalendar 7.3.2; the
-page is skipped when icalendar is not installed).
+(`crates/occur-py/tests/test_docs.py`, checked with icalendar 7.3.2 on newer
+Python and 6.3.2 on the Python 3.9 floor; the page is skipped when
+icalendar is not installed).
 
 `icalendar` writes a property back as a content line with
 `content_line`, so the recurrence set is the event's `DTSTART`, `RRULE`,

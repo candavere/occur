@@ -974,6 +974,9 @@ the strict column of the per-preset corpus count check this).
 - `tools/build_docs.py` required every Markdown file under docs/ to be a
   book page, including local gitignored notes. It now checks only tracked
   files, so restoring the developer notes does not fail the docs build.
+- The Python 3.9 floor job installs icalendar 6.3.2: 7.3.2 requires Python
+  3.10 or newer and cannot be installed at the declared floor. The other
+  jobs keep 7.3.2, and the docs page was checked with both versions.
 
 ### Decisions
 
