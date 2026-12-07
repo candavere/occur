@@ -16,8 +16,9 @@ explained in docs/incompatibilities.md, section "python-dateutil drop-in
 import datetime as dt
 import itertools
 import json
+import multiprocessing as mp
 import random
-import signal
+import time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -204,33 +205,94 @@ class _Timeout(Exception):
     pass
 
 
-def _alarm(_signum, _frame):
-    raise _Timeout()
+# The cap is a wall-clock deadline on a child process, not SIGALRM: Windows
+# has no SIGALRM. _last_timed_out records the last outcome for diagnostics.
+_last_timed_out = False
+_CTX = mp.get_context("spawn")
+_WORKERS = {}
 
 
-def _run(rrulestr, text, n):
+def _dateutil_worker(conn, kind):
+    """One long-lived process per implementation. It streams normalized
+    instances back over a pipe, so a terminated run still has a partial
+    answer, and it survives ordinary rejects for reuse on the next case."""
+    rrulestr = du.rrulestr if kind == "dateutil" else od.rrulestr
+    try:
+        while True:
+            try:
+                msg = conn.recv()
+            except EOFError:
+                return
+            if msg is None:
+                return
+            text, n = msg
+            try:
+                for v in itertools.islice(rrulestr(text, forceset=True), n):
+                    conn.send(("instance", _norm(v)))
+                conn.send(("done", None))
+            except OSError:
+                return  # the parent hit the cap and closed its end
+            except Exception as e:  # noqa: BLE001 - every failure is an outcome here
+                try:
+                    conn.send(
+                        ("reject", f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+                    )
+                except OSError:
+                    return
+    finally:
+        conn.close()
+
+
+def _kill_worker(kind):
+    worker, conn = _WORKERS.pop(kind, (None, None))
+    if conn is not None:
+        conn.close()
+    if worker is not None:
+        if worker.is_alive():
+            worker.terminate()
+        worker.join()
+
+
+def _run(kind, text, n):
     """("ok", first n instances) or ("reject", reason). python-dateutil can
     search for a long time for a rule with no further instance (until year
     9999), so a run is stopped after TIMEOUT seconds and its answer is the
     instances it gave until then: the outcome is then the same whether the
-    search ends just before or just after the timeout, on any machine. The
-    timeout needs signal.SIGALRM, so it is not applied on Windows."""
-    old = signal.signal(signal.SIGALRM, _alarm) if hasattr(signal, "SIGALRM") else None
-    if old is not None:
-        signal.alarm(TIMEOUT)
+    search ends just before or just after the timeout, on any machine. A
+    worker is spawned only once per implementation and restarted only after
+    a timeout killed it."""
+    global _last_timed_out
+    if kind not in _WORKERS:
+        parent, child = _CTX.Pipe(duplex=True)
+        worker = _CTX.Process(target=_dateutil_worker, args=(child, kind), daemon=True)
+        worker.start()
+        child.close()
+        _WORKERS[kind] = (worker, parent)
+    worker, conn = _WORKERS[kind]
     got = []
     try:
-        for v in itertools.islice(rrulestr(text, forceset=True), n):
-            got.append(_norm(v))
-        return "ok", got
+        conn.send((text, n))
+        deadline = time.monotonic() + TIMEOUT
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not conn.poll(remaining):
+                raise _Timeout()
+            tag, payload = conn.recv()
+            if tag == "instance":
+                got.append(payload)
+            elif tag == "done":
+                return "ok", got
+            elif tag == "reject":
+                return "reject", payload
+            else:
+                raise RuntimeError(f"unexpected worker message: {tag}")
     except _Timeout:
+        _last_timed_out = True
+        _kill_worker(kind)
         return "ok", got
-    except Exception as e:  # noqa: BLE001 - every failure is an outcome here
-        return "reject", f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"
-    finally:
-        if old is not None:
-            signal.alarm(0)
-            signal.signal(signal.SIGALRM, old)
+    except (EOFError, OSError) as e:
+        _kill_worker(kind)
+        raise RuntimeError(f"dateutil worker died: {e}") from e
 
 
 # The classes, each explained in docs/incompatibilities.md, section
@@ -288,8 +350,8 @@ def compare_corpus():
     for c in cases:
         exp = c["expect"]
         n = min(MAX_INSTANCES, max(1, len(exp.get("instances", [])) or MAX_INSTANCES))
-        a = _run(du.rrulestr, c["input"], n)
-        b = _run(od.rrulestr, c["input"], n)
+        a = _run("dateutil", c["input"], n)
+        b = _run("occur", c["input"], n)
         if a[0] == "reject" and b[0] == "reject":
             continue
         if a == b:
