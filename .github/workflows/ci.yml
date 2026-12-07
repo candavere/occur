@@ -136,9 +136,18 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook@0.5.4
-      - uses: taiki-e/cache-cargo-install-action@v3
-        with:
-          tool: lychee@0.24.2
+      - name: install lychee 0.24.2 (macOS asset for the runner arch)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          case "$(uname -m)" in
+            arm64|aarch64) asset=lychee-aarch64-apple-darwin ;;
+            x86_64) asset=lychee-x86_64-apple-darwin ;;
+            *) echo "unsupported macOS arch: $(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -sSfL "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${asset}.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 "$asset/lychee"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: lychee --version
       - run: ls -l /bin/sh && sed --version 2>&1 | head -n 1 || true   # BSD sed has no --version
       # /bin/sh runs the gate and every script it calls (they are invoked as
       # `sh scripts/...`). The report goes to a scratch file; the committed
@@ -191,6 +200,7 @@ jobs:
           curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: lychee --version
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook@0.5.4
