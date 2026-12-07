@@ -1,4 +1,4 @@
-tools/calendar_crosscheck.py, started 2026-11-30T18:19:37Z, Linux aarch64, exit 0
+tools/calendar_crosscheck.py, exit 0
 sxtwl 2.0.7
 convertdate 2.5.1
 pyluach 2.3.0

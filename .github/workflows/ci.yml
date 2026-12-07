@@ -20,13 +20,11 @@ name: ci
 on:
   push:
   pull_request:
-  release:
-    types: [published]
+  workflow_dispatch:
 concurrency:
+  # Only superseded pull requests may be cancelled. Main and tag runs always finish.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  OFFLINE: --config .cargo/config.vendored.toml --offline
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test-cross:                                      # ADR-0051: paths and byte-exact checks on macOS/Windows
     timeout-minutes: 25
@@ -136,25 +134,53 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook@0.5.4
-      - uses: taiki-e/cache-cargo-install-action@v3
-        with:
-          tool: lychee@0.24.2
+      - name: install lychee 0.24.2 (macOS asset for the runner arch)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          case "$(uname -m)" in
+            arm64|aarch64) asset=lychee-aarch64-apple-darwin ;;
+            x86_64) asset=lychee-x86_64-apple-darwin ;;
+            *) echo "unsupported macOS arch: $(uname -m)" >&2; exit 1 ;;
+          esac
+          curl -sSfL "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/${asset}.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 "$asset/lychee"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: lychee --version
       - run: ls -l /bin/sh && sed --version 2>&1 | head -n 1 || true   # BSD sed has no --version
       # /bin/sh runs the gate and every script it calls (they are invoked as
       # `sh scripts/...`). The report goes to a scratch file; the committed
       # one is Linux's.
       - run: /bin/sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
+        env:
+          CONFORMANCE_LOG_DIR: ${{ runner.temp }}/conformance-logs
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: conformance-macos
           path: ${{ runner.temp }}/CONFORMANCE.md
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-macos-evidence
+          path: |
+            ${{ runner.temp }}/CONFORMANCE.md
+            ${{ runner.temp }}/conformance-logs/
+          if-no-files-found: warn
   checks:
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: install actionlint 1.7.12 (pinned, checksum verified)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
+          tar xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$HOME/.local/bin" actionlint
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: actionlint -version
+      - run: actionlint
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
       - run: python3 scripts/check_license.py --fetch  # ADR-0022: LICENSE against the canonical text
       - run: python3 scripts/check_spdx.py             # ADR-0022
@@ -166,7 +192,7 @@ jobs:
       - run: sh scripts/vendor.sh
       - run: python3 scripts/third_party_licenses.py --check THIRD_PARTY_LICENSES.md
       - run: cargo fmt --all --check
-      - run: cargo clippy $OFFLINE --workspace --all-targets --all-features -- -D warnings
+      - run: cargo clippy --config .cargo/config.vendored.toml --offline --workspace --all-targets --all-features -- -D warnings
       - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
       - run: python3 -m pip install shellcheck-py && find . -name '*.sh' -not -path './target/*' -not -path './vendor/*' -print0 | xargs -0 shellcheck -S warning   # every script; dialect from each shebang or directive
   links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
@@ -181,6 +207,7 @@ jobs:
           curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: lychee --version
       - uses: taiki-e/install-action@v2
         with:
           tool: mdbook@0.5.4
@@ -194,7 +221,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo test $OFFLINE --workspace --all-features
+      - run: cargo test --config .cargo/config.vendored.toml --offline --workspace --all-features
   access-heavy:                                    # Linux-only: the 128-case oracle sweep is a Linux CI budget (ADR-0036)
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -203,7 +230,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo test $OFFLINE --release --test access -- --include-ignored
+      - run: cargo test --config .cargo/config.vendored.toml --offline --release --test access -- --include-ignored
         env:
           PROPTEST_CASES: "128"
   fresh-clone:                                     # ADR-0020: plain cargo, no vendor/
@@ -222,10 +249,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install 1.88 --profile minimal
       - run: sh scripts/vendor.sh
-      - run: cargo +1.88 build $OFFLINE -p occur
-      - run: cargo +1.88 build $OFFLINE -p occur --no-default-features --features alloc
-      - run: cargo +1.88 build $OFFLINE -p occur-icu --no-default-features
-      - run: cargo +1.88 test $OFFLINE --workspace --all-features
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur-icu --no-default-features
+      - run: cargo +1.88 test --config .cargo/config.vendored.toml --offline --workspace --all-features
   no-std:                                          # Linux-only: thumbv7em target check uses the Linux runner (ADR-0040)
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -234,9 +261,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
-      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
-      - run: cargo build $OFFLINE -p occur-icu --no-default-features --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur-icu --no-default-features --target thumbv7em-none-eabihf
   bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
     timeout-minutes: 20
     # Python 3.9 is the requires-python floor and the pyright target, so keep
@@ -294,34 +321,94 @@ jobs:
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
-    timeout-minutes: 60
+    # Four shards, every one of the 25 harnesses on every push and PR. The
+    # split uses the largest wall time seen for each harness in ci runs 14,
+    # 15 and 18: 680, 679, 713 and 703 s per shard; timeouts are about 2x.
+    timeout-minutes: ${{ matrix.timeout }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            timeout: 23
+            harnesses: >-
+              civil_seconds_round_trip_non_negative_weakened
+              civil_day_round_trip_and_cycle_part01
+              civil_day_round_trip_and_cycle_part11
+              civil_day_round_trip_and_cycle_part12
+              empty_limit_spans_whole_cycles
+              time_of_day_cycle_is_bounded
+          - shard: 2
+            timeout: 23
+            harnesses: >-
+              arithmetic_set_pos_product_split_max_radices_weakened
+              civil_day_round_trip_and_cycle_part04
+              civil_day_round_trip_and_cycle_part08
+              civil_day_round_trip_and_cycle_part10
+              arithmetic_set_pos_product_split_small_radices_weakened
+              valid_dates_have_days_in_range
+              month_index_round_trips
+              skip_day_lands_in_month_or_neighbour
+              arithmetic_set_pos_is_exact_set_pos_index_part
+          - shard: 3
+            timeout: 24
+            harnesses: >-
+              weekly_closed_form_is_exact_small_weakened
+              civil_day_round_trip_and_cycle_part09
+              civil_day_round_trip_and_cycle_part07
+              time_of_day_cycle_is_minimal
+              civil_day_round_trip_and_cycle_part13
+          - shard: 4
+            timeout: 24
+            harnesses: >-
+              civil_day_round_trip_and_cycle_part06
+              civil_day_round_trip_and_cycle_part03
+              civil_day_round_trip_and_cycle_part05
+              civil_day_round_trip_and_cycle_part02
+              weekly_closed_form_is_exact_fixed_rule_weakened
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/cache-cargo-install-action@v3
         with:
           tool: kani-verifier@0.68.0
+      # cargo kani setup downloads CBMC and the pinned nightly into these
+      # directories (kani-verifier 0.68.0 src/setup.rs). All shards share one
+      # cache key so a warm run skips the download.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-2026-08-21-*
+          key: kani-setup-${{ runner.os }}-0.68.0
       - run: cargo kani setup
-      - run: sh scripts/kani_run.sh                  # exits 1 on a failed or missing proof
+      - run: sh scripts/kani_run.sh ${{ matrix.harnesses }}  # exits 1 on a failed or missing proof
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kani-shard-${{ matrix.shard }}
+          path: docs/verification/kani-run.txt
   fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
     timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal
-      - run: cargo install --locked cargo-fuzz
-      - run: sh scripts/fuzz_run.sh 60 120 120      # the recorded local run uses 600 s or more for range_end and limits
-  release-tarball:                                 # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
-    timeout-minutes: 20
-    if: github.event_name == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-      - run: bash scripts/release_tarball.sh "${GITHUB_REF_NAME}"
-      - run: gh release upload "${GITHUB_REF_NAME}" dist/*-vendored-src.tar.gz dist/*-vendored-src.tar.gz.sha256
+      - run: rustup toolchain install nightly-2026-12-07 --profile minimal
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cargo-fuzz@0.13.2
+      - run: sh scripts/fuzz_run.sh                 # deterministic: fixed seed and per-target run counts (see script)
         env:
-          GH_TOKEN: ${{ github.token }}
+          FUZZ_TOOLCHAIN: nightly-2026-12-07
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-smoke-evidence
+          path: |
+            docs/verification/fuzz-run.txt
+            fuzz/smoke-logs/
+            fuzz/failures/
+            fuzz/artifacts/
+          if-no-files-found: warn

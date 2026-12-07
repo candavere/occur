@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 Deep Mehta
+# Nightly fuzzing (ADR-0042, ADR-0061). The ci fuzz-smoke job is deterministic
+# and fast; this job does the random, time-boxed fuzzing and reports crashes.
+# Linux-only: nightly cargo-fuzz, like the smoke job. One artifact bundle per
+# run holds the logs and any crashers when something fails.
+name: fuzz-nightly
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+    inputs:
+      time_secs:
+        description: 'Seconds per fuzz target'
+        type: number
+        required: true
+        default: 600
+      seed:
+        description: 'Seed (empty picks a random one)'
+        type: string
+        required: false
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: fuzz-nightly
+  cancel-in-progress: false
+jobs:
+  fuzz:
+    timeout-minutes: 180
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cargo-fuzz@0.13.2
+      - name: Fuzz all targets
+        env:
+          FUZZ_MODE: time
+          FUZZ_TIME_SECS: ${{ inputs.time_secs || 600 }}
+          FUZZ_SEED: ${{ inputs.seed }}
+        run: sh scripts/fuzz_run.sh
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-nightly-evidence
+          path: |
+            docs/verification/fuzz-run.txt
+            fuzz/smoke-logs/
+            fuzz/failures/
+            fuzz/artifacts/
+          if-no-files-found: warn

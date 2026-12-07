@@ -17,6 +17,7 @@ Both separators and both drive-letter cases are accepted, and each prefix is
 registered in its literal and its resolved spelling (ADR-0051). URLs that
 happen to contain the same characters are left alone. scripts/leak_scan.py
 checks that nothing absolute is left."""
+
 import os
 import re
 import sys
@@ -32,7 +33,9 @@ def prefix_pattern(s):
     parts = []
     for ch in s:
         parts.append(r"[\\/]" if ch in "/\\" else re.escape(ch))
-    return re.compile(r"(?<![A-Za-z0-9+.:/\\])" + "".join(parts) + r"(?=[\\/]|\b|$)", re.I)
+    return re.compile(
+        r"(?<![A-Za-z0-9+.:/\\])" + "".join(parts) + r"(?=[\\/]|\b|$)", re.I
+    )
 
 
 def rules():
@@ -42,7 +45,9 @@ def rules():
     pairs.append((ROOT, "."))
     home = Path.home()
     pairs.append((Path(os.environ.get("CARGO_HOME", home / ".cargo")), "$CARGO_HOME"))
-    pairs.append((Path(os.environ.get("RUSTUP_HOME", home / ".rustup")), "$RUSTUP_HOME"))
+    pairs.append(
+        (Path(os.environ.get("RUSTUP_HOME", home / ".rustup")), "$RUSTUP_HOME")
+    )
     pairs.append((home, "~"))
     pairs.append((Path(tempfile.gettempdir()), "$TMPDIR"))
     # Register both spellings of each prefix: on macOS a temp path resolves
@@ -64,8 +69,24 @@ def rules():
     return out
 
 
+# Values that change from run to run are normalised to a fixed token so a
+# regenerated report is byte-identical to the committed one (ADR-0043). Times
+# and machine descriptors carry no evidence about the result.
+VOLATILE = [
+    (re.compile(r"finished in [0-9]+(\.[0-9]+)?s(ec)?\b"), "finished in <time>"),
+    (re.compile(r"\bin (?:[0-9]+h )?(?:[0-9]+m )?[0-9]+(?:\.[0-9]+)?s(?:\s*\([0-9]+:[0-9]{2}:[0-9]{2}\))?"), "in <time>"),
+    (re.compile(r"(instances, )[0-9]+ ms\b"), r"\1<time>"),
+    (re.compile(r"\(in [0-9]+(\.[0-9]+)?m?s\)"), "(in <time>)"),
+    (re.compile(r"in [0-9]+ second\(s\)"), "in <time>"),
+    (re.compile(r"^.*, started [0-9]{4}-[0-9]{2}-[0-9]{2}T[^\n]*\n?", re.M), ""),
+    (re.compile(r"^Run on [^\n]*\n?", re.M), ""),
+]
+
+
 def rewrite(text, rs=None):
     for pat, rep in rs or rules():
+        text = pat.sub(rep, text)
+    for pat, rep in VOLATILE:
         text = pat.sub(rep, text)
     return text
 

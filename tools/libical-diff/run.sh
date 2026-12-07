@@ -12,13 +12,12 @@ SEED=${2:-7}
 # shellcheck disable=SC2046 # pkg-config prints several flags that must split into separate words
 gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical)
 cargo build $OFFLINE --release -p occur-cli
-UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 mkdir -p tools/libical-diff
 RES=$(python3 tools/libical-diff/compare.py "$TARGET_DIR/release/occur" "$TARGET_DIR/libical_expand" "$CASES" "$SEED" tools/libical-diff/last-run.json)
 mkdir -p docs/verification
 {
-  echo "libical differential, started $UTC, $(uname -srm), libical $(pkg-config --modversion libical)"
-  echo "$CASES random floating rules, seed $SEED, first 12 instances each; every non-agreeing case, classified by ADR, in docs/verification/libical-diff.txt"
+  echo "libical differential, seed $SEED, $CASES random floating rules, first 12 instances each"
+  echo "Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt."
   echo "$RES"
 } > docs/verification/libical-diff.txt
 python3 scripts/relpaths.py <docs/verification/libical-diff.txt >docs/verification/libical-diff.txt.tmp && mv docs/verification/libical-diff.txt.tmp docs/verification/libical-diff.txt

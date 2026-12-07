@@ -234,7 +234,9 @@ def kani_summary(kani):
     else:
         raise SystemExit("kani-run.txt: no summary line")
     if len(verdict) != total or sum(verdict.values()) != ok:
-        raise SystemExit("kani-run.txt: per-harness verdicts do not match the summary line")
+        raise SystemExit(
+            "kani-run.txt: per-harness verdicts do not match the summary line"
+        )
     weakened = [n for n in verdict if n.endswith("_weakened")]
     weak_ok = sum(verdict[n] for n in weakened)
     m = re.search(r"^Not in this run \([^)]*\): (.*)\.$", kani, re.M)
@@ -258,7 +260,9 @@ def kani_summary(kani):
         )
     other = n - proven - len(unbounded)
     if other:
-        text += f"; {other} with a full-domain harness that did not verify in this record"
+        text += (
+            f"; {other} with a full-domain harness that did not verify in this record"
+        )
     text += f"; {gate}"
     if weakened:
         text += (
@@ -294,7 +298,9 @@ def block_verification(_exe):
 
     # pytest prints "31 passed in 2.1s" or, with warnings,
     # "31 passed, 4 warnings in 2.1s".
-    py = re.search(r"(\d+) passed(?:, \d+ \w+)* in", section(conf, "py_test", optional=True))
+    py = re.search(
+        r"(\d+) passed(?:, \d+ \w+)* in", section(conf, "py_test", optional=True)
+    )
     # TAP ("# pass 12") and Node's spec reporter ("\u2139 pass 12") forms.
     wasm = section(conf, "wasm_test", optional=True)
     node = re.search(r"^(?:#|\u2139) pass (\d+)$", wasm, re.M)
@@ -303,15 +309,16 @@ def block_verification(_exe):
     c_counts = re.findall(r"^C ABI tests: (\d+) checks, (\d+) failed$", c_tests, re.M)
     c_ran = re.search(r"^C tests passed; ran: (.*); skipped: (.*)$", c_tests, re.M)
     kani = read_text(ROOT / "docs/verification/kani-run.txt")
-    kani_link = f"([docs/verification/kani-run.txt]({REPO}docs/verification/kani-run.txt))"
+    kani_link = (
+        f"([docs/verification/kani-run.txt]({REPO}docs/verification/kani-run.txt))"
+    )
     kani_line = f"- Kani: {kani_summary(kani)} {kani_link}."
     fuzz = read_text(ROOT / "docs/verification/fuzz-run.txt")
     targets = re.findall(
-        r"^== (\w+) \(exit (\d+)\)\n.*?Done (\d+) runs in (\d+) second",
+        r"^== (\w+) \(.*fresh exit (\d+)\)\n(?:.*\n)*?Done (\d+) runs in <time>$",
         fuzz,
-        re.S | re.M,
+        re.M,
     )
-    fuzz_head = fuzz.splitlines()[0]
     lib = read_text(ROOT / "docs/verification/libical-diff.txt")
     counts = json.loads(next(l for l in lib.splitlines() if l.startswith("{")))
 
@@ -331,9 +338,8 @@ def block_verification(_exe):
         for p in (ROOT / "docs/adr").glob("[0-9][0-9][0-9][0-9]-*.md")
         if not p.name.startswith("0000")
     )
-    run_line = re.search(r"^- Run \(UTC\): (.*)$", conf, re.M).group(1)
     lines = [
-        f"From the last recorded runs (conformance run {run_line}):",
+        "From the last recorded runs (see docs/CONFORMANCE.md and docs/verification/):",
         "",
         f"- `scripts/conformance.sh`: {ok} of {len(ran)} steps run exited 0"
         + (
@@ -345,7 +351,11 @@ def block_verification(_exe):
         f"- Rust: {passed} tests passed, {failed} failed, {ignored} ignored (opt-in, run with `--ignored`) across {len(results)} test binaries and doc-test runs, "
         f"including {suite('tests/rfc_examples.rs')} RFC 5545 §3.8.5.3 example tests and {suite('tests/rfc7529_examples.rs')} RFC 7529 §4.3 example tests.",
         "- Python bindings: "
-        + (f"{py.group(1)} pytest tests passed" if py else "not run in this conformance run")
+        + (
+            f"{py.group(1)} pytest tests passed"
+            if py
+            else "not run in this conformance run"
+        )
         + "; WebAssembly bindings: "
         + (
             f"{node.group(1)} `node:test` tests passed, {node_fail.group(1) if node_fail else '?'} failed."
@@ -360,7 +370,7 @@ def block_verification(_exe):
         ),
         kani_line,
         f"- cargo-fuzz (robustness evidence, not correctness evidence): {len(targets)} targets, "
-        + ", ".join(f"`{t}` {int(n):,} runs (exit {rc})" for t, rc, n, _ in targets)
+        + ", ".join(f"`{t}` {int(n):,} runs (exit {rc})" for t, rc, n in targets)
         + f", recorded on the maintainer's machine ([docs/verification/fuzz-run.txt]({REPO}docs/verification/fuzz-run.txt)).",
         f"- libical differential ({counts['cases']} random rules): agrees with libical except for known libical behaviour "
         f"(libical drops a DTSTART that doesn't match the rule; {counts['first_only']} cases): {agree_known} of {both} rules where both produced output. "
@@ -406,7 +416,9 @@ def python_output():
         env["PYTHONPATH"] = env["OCCUR_PYTHONPATH"]
     py = env.get("OCCUR_PYTHON", sys.executable)
     try:
-        r = subprocess.run([py, "-c", PY_QUICK], cwd=ROOT, capture_output=True, text=True, env=env)
+        r = subprocess.run(
+            [py, "-c", PY_QUICK], cwd=ROOT, capture_output=True, text=True, env=env
+        )
     except OSError:
         return None
     return r.stdout if r.returncode == 0 else None
@@ -421,9 +433,14 @@ def block_python_quickstart(_exe):
             re.S,
         )
         if not m:
-            sys.exit("README.md python-quickstart: the occur Python package is not importable and the README has no output to keep")
+            sys.exit(
+                "README.md python-quickstart: the occur Python package is not importable and the README has no output to keep"
+            )
         out = m.group(1)
-        print("note: README Python quickstart output kept (occur Python package not importable)", file=sys.stderr)
+        print(
+            "note: README Python quickstart output kept (occur Python package not importable)",
+            file=sys.stderr,
+        )
     return f"```python\n{PY_QUICK}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
@@ -456,9 +473,16 @@ def js_output():
     if not (WASM_DIR / "pkg" / "node" / "occur_wasm.js").exists():
         return None
     entry = (WASM_DIR / "js" / "node.mjs").as_uri()
-    code = js_quick().replace(f'from "{js_package_name()}"', f"from {json.dumps(entry)}")
+    code = js_quick().replace(
+        f'from "{js_package_name()}"', f"from {json.dumps(entry)}"
+    )
     try:
-        r = subprocess.run(["node", "--input-type=module", "-e", code], cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run(
+            ["node", "--input-type=module", "-e", code],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
     except OSError:
         return None
     return r.stdout if r.returncode == 0 else None
@@ -473,9 +497,14 @@ def block_js_quickstart(_exe):
             re.S,
         )
         if not m:
-            sys.exit("README.md js-quickstart: the JavaScript package is not built and the README has no output to keep")
+            sys.exit(
+                "README.md js-quickstart: the JavaScript package is not built and the README has no output to keep"
+            )
         out = m.group(1)
-        print("note: README JavaScript quickstart output kept (crates/occur-wasm/pkg/node not built or Node missing)", file=sys.stderr)
+        print(
+            "note: README JavaScript quickstart output kept (crates/occur-wasm/pkg/node not built or Node missing)",
+            file=sys.stderr,
+        )
     return f"```js\n{js_quick()}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
@@ -491,7 +520,9 @@ C_QUICK_FILE = ROOT / "crates" / "occur-ffi" / "tests" / "c" / "quickstart.c"
 
 def c_quick():
     lines = read_text(C_QUICK_FILE).splitlines(True)
-    assert lines[0].startswith("/* SPDX-License-Identifier") and lines[1].startswith("/* Copyright")
+    assert lines[0].startswith("/* SPDX-License-Identifier") and lines[1].startswith(
+        "/* Copyright"
+    )
     return "".join(lines[2:])
 
 
@@ -509,8 +540,19 @@ def c_output():
     with tempfile.TemporaryDirectory() as tmp:
         exe = Path(tmp) / "quickstart"
         built = subprocess.run(
-            [cc, "-std=c99", "-I", str(ROOT / "crates/occur-ffi/include"), str(C_QUICK_FILE), str(lib),
-             "-lpthread", "-ldl", "-lm", "-o", str(exe)],
+            [
+                cc,
+                "-std=c99",
+                "-I",
+                str(ROOT / "crates/occur-ffi/include"),
+                str(C_QUICK_FILE),
+                str(lib),
+                "-lpthread",
+                "-ldl",
+                "-lm",
+                "-o",
+                str(exe),
+            ],
             capture_output=True,
             text=True,
         )
@@ -529,9 +571,14 @@ def block_c_quickstart(_exe):
             re.S,
         )
         if not m:
-            sys.exit("README.md c-quickstart: no C compiler or static library, and the README has no output to keep")
+            sys.exit(
+                "README.md c-quickstart: no C compiler or static library, and the README has no output to keep"
+            )
         out = m.group(1)
-        print("note: README C quickstart output kept (no C compiler or liboccur_ffi.a not built)", file=sys.stderr)
+        print(
+            "note: README C quickstart output kept (no C compiler or liboccur_ffi.a not built)",
+            file=sys.stderr,
+        )
     return f"```c\n{c_quick()}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
@@ -544,7 +591,9 @@ C_LIBICAL_FILE = ROOT / "examples" / "c" / "libical_migration.c"
 
 def block_c_libical(_exe):
     lines = read_text(C_LIBICAL_FILE).splitlines(True)
-    assert lines[0].startswith("/* SPDX-License-Identifier") and lines[1].startswith("/* Copyright")
+    assert lines[0].startswith("/* SPDX-License-Identifier") and lines[1].startswith(
+        "/* Copyright"
+    )
     return f"```c\n{''.join(lines[2:])}```\n"
 
 
@@ -642,7 +691,9 @@ def main(argv):
                 file=sys.stderr,
             )
             return 1
-        print("README.md, docs/common-tasks.md, docs/guide.md, docs/testing.md, docs/recipes/c-libical.md and docs/ics-recipe.md generated blocks are up to date")
+        print(
+            "README.md, docs/common-tasks.md, docs/guide.md, docs/testing.md, docs/recipes/c-libical.md and docs/ics-recipe.md generated blocks are up to date"
+        )
     return 0
 
 
