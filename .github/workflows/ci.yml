@@ -394,9 +394,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal
-      - run: cargo install --locked cargo-fuzz
-      - run: sh scripts/fuzz_run.sh 60 120 120      # the recorded local run uses 600 s or more for range_end and limits
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install nightly-2026-12-07 --profile minimal
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cargo-fuzz@0.13.2
+      - run: sh scripts/fuzz_run.sh                 # deterministic: fixed seed and per-target run counts (see script)
+        env:
+          FUZZ_TOOLCHAIN: nightly-2026-12-07
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
