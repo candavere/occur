@@ -19,8 +19,18 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 . scripts/lib.sh
 OUT=${1:-docs/CONFORMANCE.md}
-LOG=$(mktemp -d)
-trap 'rm -rf "$LOG"' EXIT
+# CI points CONFORMANCE_LOG_DIR at a scratch directory so the per-step logs
+# survive a red job and can be uploaded as an artifact. A local run still
+# uses a temporary directory that is removed on exit.
+KEEP_LOG=0
+if [ -n "${CONFORMANCE_LOG_DIR:-}" ]; then
+  LOG=$CONFORMANCE_LOG_DIR
+  mkdir -p "$LOG"
+  KEEP_LOG=1
+else
+  LOG=$(mktemp -d)
+fi
+trap 'if [ "$KEEP_LOG" = 0 ]; then rm -rf "$LOG"; fi' EXIT
 STEPS=""
 
 run() { # name, command...
@@ -176,6 +186,8 @@ fi
 for n in $STEPS; do
   if [ "$(cat "$LOG/$n.rc")" != 0 ]; then
     echo "conformance: step $n exited $(cat "$LOG/$n.rc")" >&2
+    echo "conformance: last 60 lines of $n:" >&2
+    tail -n 60 "$LOG/$n.txt" >&2
     STATUS=1
   fi
 done

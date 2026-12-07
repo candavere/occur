@@ -144,11 +144,21 @@ jobs:
       # `sh scripts/...`). The report goes to a scratch file; the committed
       # one is Linux's.
       - run: /bin/sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
+        env:
+          CONFORMANCE_LOG_DIR: ${{ runner.temp }}/conformance-logs
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: conformance-macos
           path: ${{ runner.temp }}/CONFORMANCE.md
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-macos-evidence
+          path: |
+            ${{ runner.temp }}/CONFORMANCE.md
+            ${{ runner.temp }}/conformance-logs/
+          if-no-files-found: warn
   checks:
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -312,6 +322,16 @@ jobs:
       - run: rustup toolchain install nightly --profile minimal
       - run: cargo install --locked cargo-fuzz
       - run: sh scripts/fuzz_run.sh 60 120 120      # the recorded local run uses 600 s or more for range_end and limits
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-smoke-evidence
+          path: |
+            docs/verification/fuzz-run.txt
+            fuzz/smoke-logs/
+            fuzz/failures/
+            fuzz/artifacts/
+          if-no-files-found: warn
   release-tarball:                                 # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
     timeout-minutes: 20
     if: github.event_name == 'release'

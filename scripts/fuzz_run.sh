@@ -24,6 +24,9 @@ RANGE_SECS=${2:-$(( SECS > 600 ? SECS : 600 ))}
 LIMITS_SECS=${3:-$(( SECS > 600 ? SECS : 600 ))}
 OUT=docs/verification/fuzz-run.txt
 mkdir -p docs/verification
+# Keep the full log of every target: CI uploads this directory on failure.
+LOGDIR=${FUZZ_LOG_DIR:-fuzz/smoke-logs}
+mkdir -p "$LOGDIR"
 UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 {
   echo "cargo-fuzz, ${SECS}s per target (range_end ${RANGE_SECS}s, limits ${LIMITS_SECS}s), started $UTC, $(uname -srm)"
@@ -41,7 +44,7 @@ for t in parse expand codec slow range_end limits cursor_parity compat cartesian
   t_secs=$SECS
   [ "$t" = range_end ] && t_secs=$RANGE_SECS
   [ "$t" = limits ] && t_secs=$LIMITS_SECS
-  log=$(mktemp)
+  log="$LOGDIR/$t.log"
   # The time-budget targets run uninstrumented by a sanitizer (ADR-0010):
   # slow and cartesian_dos assert wall-clock bounds.
   san=address
@@ -57,13 +60,22 @@ for t in parse expand codec slow range_end limits cursor_parity compat cartesian
   (cd fuzz && cargo +nightly fuzz run --sanitizer "$san" "$t" "corpus/$t" -- \
       -max_total_time="$t_secs" -max_len=512 -timeout="$per_input" -rss_limit_mb=2048) >"$log" 2>&1
   rc=$?
-  [ "$rc" -ne 0 ] && FAILED="$FAILED $t"
+  if [ "$rc" -ne 0 ]; then
+    FAILED="$FAILED $t"
+    # Evidence first: the log was kept, and a crash is copied out of the
+    # gitignored artifact directory so CI can upload it.
+    echo "fuzz_run.sh: $t exited $rc; last 80 lines of $log:" >&2
+    tail -n 80 "$log" >&2 || true
+    if [ -d "fuzz/artifacts/$t" ]; then
+      mkdir -p "fuzz/failures/$t"
+      cp -R "fuzz/artifacts/$t/." "fuzz/failures/$t/" || true
+    fi
+  fi
   {
     echo
     echo "== $t (exit $rc)"
     grep -E "^(Done [0-9]+ runs|==[0-9]+== ERROR|SUMMARY|Test unit written|error)" "$log" || true
   } >>"$OUT"
-  rm -f "$log"
 done
 # ADR-0050: no machine-specific paths in the recorded output.
 python3 scripts/relpaths.py <"$OUT" >"$OUT.tmp" && mv "$OUT.tmp" "$OUT"

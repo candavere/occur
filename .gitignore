@@ -17,6 +17,8 @@
 # kept in fuzz/seeds/ instead
 /fuzz/corpus/
 /fuzz/artifacts/
+/fuzz/failures/
+/fuzz/smoke-logs/
 # Vendored crates (ADR-0020): created by scripts/vendor.sh, shipped in the
 # release source tarball, never committed
 /vendor/
