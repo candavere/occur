@@ -20,13 +20,11 @@ name: ci
 on:
   push:
   pull_request:
-  release:
-    types: [published]
+  workflow_dispatch:
 concurrency:
+  # Only superseded pull requests may be cancelled. Main and tag runs always finish.
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
-env:
-  OFFLINE: --config .cargo/config.vendored.toml --offline
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test-cross:                                      # ADR-0051: paths and byte-exact checks on macOS/Windows
     timeout-minutes: 25
@@ -174,6 +172,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
+      - name: install actionlint 1.7.12 (pinned, checksum verified)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o /tmp/actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum --check
+          tar xzf /tmp/actionlint.tar.gz -C "$HOME/.local/bin" actionlint
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: actionlint -version
+      - run: actionlint
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
       - run: python3 scripts/check_license.py --fetch  # ADR-0022: LICENSE against the canonical text
       - run: python3 scripts/check_spdx.py             # ADR-0022
@@ -185,7 +192,7 @@ jobs:
       - run: sh scripts/vendor.sh
       - run: python3 scripts/third_party_licenses.py --check THIRD_PARTY_LICENSES.md
       - run: cargo fmt --all --check
-      - run: cargo clippy $OFFLINE --workspace --all-targets --all-features -- -D warnings
+      - run: cargo clippy --config .cargo/config.vendored.toml --offline --workspace --all-targets --all-features -- -D warnings
       - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
       - run: python3 -m pip install shellcheck-py && find . -name '*.sh' -not -path './target/*' -not -path './vendor/*' -print0 | xargs -0 shellcheck -S warning   # every script; dialect from each shebang or directive
   links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
@@ -214,7 +221,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo test $OFFLINE --workspace --all-features
+      - run: cargo test --config .cargo/config.vendored.toml --offline --workspace --all-features
   access-heavy:                                    # Linux-only: the 128-case oracle sweep is a Linux CI budget (ADR-0036)
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -223,7 +230,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo test $OFFLINE --release --test access -- --include-ignored
+      - run: cargo test --config .cargo/config.vendored.toml --offline --release --test access -- --include-ignored
         env:
           PROPTEST_CASES: "128"
   fresh-clone:                                     # ADR-0020: plain cargo, no vendor/
@@ -242,10 +249,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install 1.88 --profile minimal
       - run: sh scripts/vendor.sh
-      - run: cargo +1.88 build $OFFLINE -p occur
-      - run: cargo +1.88 build $OFFLINE -p occur --no-default-features --features alloc
-      - run: cargo +1.88 build $OFFLINE -p occur-icu --no-default-features
-      - run: cargo +1.88 test $OFFLINE --workspace --all-features
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc
+      - run: cargo +1.88 build --config .cargo/config.vendored.toml --offline -p occur-icu --no-default-features
+      - run: cargo +1.88 test --config .cargo/config.vendored.toml --offline --workspace --all-features
   no-std:                                          # Linux-only: thumbv7em target check uses the Linux runner (ADR-0040)
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -254,9 +261,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
       - run: sh scripts/vendor.sh
-      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
-      - run: cargo build $OFFLINE -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
-      - run: cargo build $OFFLINE -p occur-icu --no-default-features --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
+      - run: cargo build --config .cargo/config.vendored.toml --offline -p occur-icu --no-default-features --target thumbv7em-none-eabihf
   bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
     timeout-minutes: 20
     # Python 3.9 is the requires-python floor and the pyright target, so keep
@@ -400,16 +407,3 @@ jobs:
             fuzz/failures/
             fuzz/artifacts/
           if-no-files-found: warn
-  release-tarball:                                 # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
-    timeout-minutes: 20
-    if: github.event_name == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
-      - run: bash scripts/release_tarball.sh "${GITHUB_REF_NAME}"
-      - run: gh release upload "${GITHUB_REF_NAME}" dist/*-vendored-src.tar.gz dist/*-vendored-src.tar.gz.sha256
-        env:
-          GH_TOKEN: ${{ github.token }}

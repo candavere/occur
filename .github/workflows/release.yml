@@ -2,7 +2,9 @@
 # Copyright (C) 2026 Deep Mehta
 # Release (ADR-0020, ADR-0051). On a version tag push (v*): the conformance
 # gate, then `cargo publish --dry-run` for occur, occur-icu and occur-cli in
-# dependency order. Nothing is published on a tag.
+# dependency order. Nothing is published on a tag. The vendored source tarball
+# is uploaded when the GitHub release is published, which used to re-run the
+# whole CI workflow; it lives here so a tag runs ci once.
 #
 # The real publish runs only when the owner starts this workflow by hand
 # (workflow_dispatch) with `publish: true`, and it needs a repository secret
@@ -13,6 +15,8 @@ name: release
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       publish:
@@ -24,6 +28,7 @@ permissions:
   contents: read
 jobs:
   gate:
+    if: github.event_name != 'release'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -49,6 +54,7 @@ jobs:
       - run: lychee --version
       - run: sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
   dry-run:
+    if: github.event_name != 'release'
     timeout-minutes: 20
     needs: gate
     runs-on: ubuntu-latest
@@ -66,6 +72,19 @@ jobs:
       # One command, so cargo packages occur first and resolves occur-icu
       # and occur-cli against the just-packaged crates.
       - run: cargo publish --dry-run --locked -p occur -p occur-icu -p occur-cli
+  release-tarball:                          # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
+    if: github.event_name == 'release'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: bash scripts/release_tarball.sh "${GITHUB_REF_NAME}"
+      - run: gh release upload "${GITHUB_REF_NAME}" dist/*-vendored-src.tar.gz dist/*-vendored-src.tar.gz.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
   publish:
     timeout-minutes: 20
     needs: dry-run
