@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 # ADR-0058: write docs/verification/calendar-crosscheck.txt from one run of
-# tools/calendar_crosscheck.py against the release CLI, labelled with the
-# date, host and library versions.
+# tools/calendar_crosscheck.py against the release CLI. No date or host is
+# recorded, so regenerating the file is byte-identical.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 . scripts/lib.sh
@@ -14,7 +14,7 @@ LOG=$(mktemp)
 python3 tools/calendar_crosscheck.py "$TARGET_DIR/release/occur" >"$LOG" 2>&1
 RC=$?
 {
-  echo "tools/calendar_crosscheck.py, started $(date -u +%Y-%m-%dT%H:%M:%SZ), $(uname -sm), exit $RC"
+  echo "tools/calendar_crosscheck.py, exit $RC"
   python3 - <<'PY'
 import importlib.metadata as m
 for p in ("sxtwl", "convertdate", "pyluach"):

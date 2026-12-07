@@ -1,5 +1,5 @@
-libical differential, started 2026-12-06T11:16:08Z, Darwin 27.0.0 arm64, libical 3.0.20
-600 random floating rules, seed 7, first 12 instances each; every non-agreeing case, classified by ADR, in docs/verification/libical-diff.txt
+libical differential, seed 7, 600 random floating rules, first 12 instances each
+Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt.
 {"cases": 600, "agree": 146, "first_only": 347, "differ": 28, "occur_error": 19, "libical_error": 60}
   differ -> ADR-0023 (checked): 1
   differ -> ADR-0023 (rule shape): 1
@@ -9,4 +9,3 @@ libical differential, started 2026-12-06T11:16:08Z, Darwin 27.0.0 arm64, libical
   first_only -> ADR-0009 (checked): 347
   libical_error -> ADR-0042 (libical exit code and message): 60
   occur_error -> ADR-0029 (error message): 19
-Run on macOS aarch64.

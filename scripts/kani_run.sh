@@ -101,7 +101,6 @@ else
   RUN=$(printf '%s\n' "$EXPECTED" | grep -v '^$')
 fi
 
-UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 LOG=$(mktemp)
 BODY=$(mktemp)
 trap 'rm -f "$LOG" "$BODY"' EXIT
@@ -125,26 +124,24 @@ for h in $RUN; do
   echo "Checking harness kernels::proofs::$h..." >>"$BODY"
   if [ "$rc" -eq 124 ]; then
     timedout=$((timedout + 1))
-    echo "TIMEOUT: no verdict within $LIMIT s (timeout exit 124), no counterexample" >>"$BODY"
-    echo "kani_run.sh: $h TIMEOUT after $LIMIT s" >&2
+    echo "TIMEOUT: no verdict within the per-harness timeout (timeout exit 124), no counterexample" >>"$BODY"
+    echo "kani_run.sh: $h TIMEOUT after ${wall} s" >&2
   elif [ "$rc" -eq 0 ] && grep -q "^VERIFICATION:- SUCCESSFUL" "$LOG"; then
     ok=$((ok + 1))
-    grep -E "^(VERIFICATION|Verification Time)" "$LOG" >>"$BODY"
-    echo "Wall time: ${wall}s" >>"$BODY"
+    grep -E "^VERIFICATION:-" "$LOG" >>"$BODY"
     echo "kani_run.sh: $h VERIFIED (${wall} s)" >&2
   else
     failed=$((failed + 1))
-    grep -E "^(VERIFICATION|Verification Time|Failed Checks|error)" "$LOG" >>"$BODY"
+    grep -E "^(VERIFICATION|Failed Checks|error)" "$LOG" >>"$BODY"
     echo "cargo kani exit $rc" >>"$BODY"
     echo "kani_run.sh: $h FAILED (exit $rc)" >&2
   fi
 done
 {
-  echo "Per-harness Kani run (scripts/kani_run.sh), started $UTC, $(uname -srm), $(cargo kani --version 2>/dev/null | head -1)."
-  echo "Each harness ran alone: timeout $LIMIT cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)"
+  echo "Per-harness Kani run (scripts/kani_run.sh)."
+  echo "Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)"
   echo "Harnesses named *_weakened check the original assertions on a smaller domain (doc comment in src/kernels.rs); they are not full-domain proofs."
   echo "Not in this run (no full-domain harness, could not be bounded): civil_seconds_round_trip for s < 0, the product_split assertions of arithmetic_set_pos_is_exact, weekly_closed_form_is_exact, daily_byday_closed_form_is_exact."
-  echo "A harness stopped by the $LIMIT s limit has no verdict and counts as not verified."
   cat "$BODY"
   echo "Summary: $ok of $total harnesses verified, $failed failures, $timedout not finished within $LIMIT s"
 } >"$OUT"

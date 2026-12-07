@@ -1,30 +1,20 @@
-cargo-fuzz, 60s per target (range_end 600s, limits 600s), started 2026-12-06T10:13:12Z, Darwin 27.0.0 arm64
-cargo 1.102.0-nightly (39eba940b 2026-11-27)
+cargo-fuzz smoke (mode runs, seed 20240317); fresh runs per target are fixed in scripts/fuzz_run.sh (FUZZ_MODE=time gives the time-boxed nightly run).
 
-== parse (exit 0)
-Done 1843603 runs in 61 second(s)
-
-== expand (exit 0)
-Done 1299403 runs in 61 second(s)
-
-== codec (exit 0)
-Done 2080513 runs in 61 second(s)
-
-== slow (exit 0)
-Done 3974022 runs in 61 second(s)
-
-== range_end (exit 0)
-Done 33101 runs in 776 second(s)
-
-== limits (exit 0)
-Done 524 runs in 1206 second(s)
-
-== cursor_parity (exit 0)
-Done 164665 runs in 219 second(s)
-
-== compat (exit 0)
-Done 139740 runs in 402 second(s)
-
-== cartesian_dos (exit 0)
-Done 57767 runs in 61 second(s)
-Run on macOS aarch64.
+== parse (seeds skipped (no committed seeds), fresh exit 0)
+Done 1000000 runs in <time>
+== expand (seeds exit 0, fresh exit 0)
+Done 800002 runs in <time>
+== codec (seeds skipped (no committed seeds), fresh exit 0)
+Done 1000000 runs in <time>
+== slow (seeds skipped (no committed seeds), fresh exit 0)
+Done 1000000 runs in <time>
+== range_end (seeds exit 0, fresh exit 0)
+Done 3027 runs in <time>
+== limits (seeds exit 0, fresh exit 0)
+Done 63 runs in <time>
+== cursor_parity (seeds exit 0, fresh exit 0)
+Done 100005 runs in <time>
+== compat (seeds exit 0, fresh exit 0)
+Done 50007 runs in <time>
+== cartesian_dos (seeds exit 0, fresh exit 0)
+Done 100007 runs in <time>

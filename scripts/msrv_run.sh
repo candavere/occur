@@ -13,7 +13,6 @@ OUT=docs/verification/msrv-run.txt
 BASE=${OCCUR_MSRV_TARGET_DIR:-${TMPDIR:-/tmp}/occur-msrv}
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
 mkdir -p docs/verification
-UTC=$(python3 -c "import datetime;print(datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 STATUS=0
 step() { # label, cargo args...
   label=$1
@@ -29,7 +28,7 @@ step() { # label, cargo args...
   return 0
 }
 {
-  echo "MSRV checks (Rust 1.88), started $UTC, $(uname -srm)"
+  echo "MSRV checks (Rust 1.88)"
   step "core, default features" build -p occur
   step "core, no_std + alloc" build -p occur --no-default-features --features alloc
   step "occur-icu, no_std + alloc" build -p occur-icu --no-default-features

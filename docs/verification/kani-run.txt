@@ -1,107 +1,55 @@
-Per-harness Kani run (scripts/kani_run.sh), started 2026-12-06T09:37:50Z, Darwin 27.0.0 arm64, Kani Rust Verifier 0.68.0 (cargo plugin).
-Each harness ran alone: timeout 900 cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)
+Per-harness Kani run (scripts/kani_run.sh).
+Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)
 Harnesses named *_weakened check the original assertions on a smaller domain (doc comment in src/kernels.rs); they are not full-domain proofs.
 Not in this run (no full-domain harness, could not be bounded): civil_seconds_round_trip for s < 0, the product_split assertions of arithmetic_set_pos_is_exact, weekly_closed_form_is_exact, daily_byday_closed_form_is_exact.
-A harness stopped by the 900 s limit has no verdict and counts as not verified.
 Checking harness kernels::proofs::valid_dates_have_days_in_range...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.23503484s
-Wall time: 7s
 Checking harness kernels::proofs::month_index_round_trips...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.93161535s
-Wall time: 3s
 Checking harness kernels::proofs::skip_day_lands_in_month_or_neighbour...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.21686816s
-Wall time: 2s
 Checking harness kernels::proofs::time_of_day_cycle_is_bounded...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.11364946s
-Wall time: 1s
 Checking harness kernels::proofs::empty_limit_spans_whole_cycles...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.018195624s
-Wall time: 2s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part01...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 102.80159s
-Wall time: 104s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part02...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 72.041595s
-Wall time: 74s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part03...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 116.34666s
-Wall time: 118s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part04...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 103.046394s
-Wall time: 105s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part05...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 97.67982s
-Wall time: 99s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part06...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 123.05912s
-Wall time: 126s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part07...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 95.102455s
-Wall time: 96s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part08...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 88.80746s
-Wall time: 91s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part09...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 107.634254s
-Wall time: 109s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part10...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 67.63645s
-Wall time: 69s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part11...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 78.70971s
-Wall time: 81s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part12...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 65.701645s
-Wall time: 67s
 Checking harness kernels::proofs::civil_day_round_trip_and_cycle_part13...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 44.714912s
-Wall time: 46s
 Checking harness kernels::proofs::time_of_day_cycle_is_minimal...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 64.56741s
-Wall time: 66s
 Checking harness kernels::proofs::arithmetic_set_pos_is_exact_set_pos_index_part...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 0.07027921s
-Wall time: 2s
 Checking harness kernels::proofs::civil_seconds_round_trip_non_negative_weakened...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 184.57626s
-Wall time: 186s
 Checking harness kernels::proofs::arithmetic_set_pos_product_split_small_radices_weakened...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 10.502808s
-Wall time: 13s
 Checking harness kernels::proofs::arithmetic_set_pos_product_split_max_radices_weakened...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 114.59139s
-Wall time: 454s
 Checking harness kernels::proofs::weekly_closed_form_is_exact_small_weakened...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 140.76114s
-Wall time: 143s
 Checking harness kernels::proofs::weekly_closed_form_is_exact_fixed_rule_weakened...
 VERIFICATION:- SUCCESSFUL
-Verification Time: 41.242985s
-Wall time: 44s
 Summary: 25 of 25 harnesses verified, 0 failures, 0 not finished within 900 s
-Run on macOS aarch64.

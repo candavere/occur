@@ -46,10 +46,10 @@ fails=""
 
 fresh_runs() {
   case "$1" in
-    parse)         echo 300000 ;;
-    expand)        echo 200000 ;;
-    codec)         echo 300000 ;;
-    slow)          echo 200000 ;;
+    parse)         echo 1000000 ;;
+    expand)        echo 800000 ;;
+    codec)         echo 1000000 ;;
+    slow)          echo 1000000 ;;
     range_end)     echo 3000 ;;
     limits)        echo 60 ;;
     cursor_parity) echo 100000 ;;
@@ -110,9 +110,17 @@ for t in parse expand codec slow range_end limits cursor_parity compat cartesian
     seed_state="skipped (no committed seeds)"
   fi
   fresh_rc=$(run_phase "$t" fresh "$WORK_ABS/$t-fresh" "$n" "$san" "$per_input")
+  total=0
+  for log in "$LOGDIR/$t-seeds.log" "$LOGDIR/$t-fresh.log"; do
+    [ -f "$log" ] || continue
+    s=$(sed -n -E 's/^Done ([0-9]+) runs.*/\1/p' "$log" | tail -1)
+    [ -n "$s" ] && total=$((total + s))
+  done
+  err=$(grep -h -E '^==[0-9]+== ERROR|^SUMMARY|^Test unit written|^error' "$LOGDIR/$t-seeds.log" "$LOGDIR/$t-fresh.log" 2>/dev/null || true)
   summary="$summary
 == $t (seeds $seed_state, fresh exit $fresh_rc)
-$(grep -h -E '^(Done [0-9]+ runs|==[0-9]+== ERROR|SUMMARY|Test unit written|error)' "$LOGDIR/$t-seeds.log" "$LOGDIR/$t-fresh.log" 2>/dev/null || true)"
+${err:+$err
+}Done $total runs in <time>"
 done
 if [ "$MODE" = time ]; then
   seed_note=${FUZZ_SEED:-random}
