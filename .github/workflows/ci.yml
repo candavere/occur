@@ -314,16 +314,74 @@ jobs:
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
-    timeout-minutes: 60
+    # Four shards, every one of the 25 harnesses on every push and PR. The
+    # split uses the largest wall time seen for each harness in ci runs 14,
+    # 15 and 18: 680, 679, 713 and 703 s per shard; timeouts are about 2x.
+    timeout-minutes: ${{ matrix.timeout }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            timeout: 23
+            harnesses: >-
+              civil_seconds_round_trip_non_negative_weakened
+              civil_day_round_trip_and_cycle_part01
+              civil_day_round_trip_and_cycle_part11
+              civil_day_round_trip_and_cycle_part12
+              empty_limit_spans_whole_cycles
+              time_of_day_cycle_is_bounded
+          - shard: 2
+            timeout: 23
+            harnesses: >-
+              arithmetic_set_pos_product_split_max_radices_weakened
+              civil_day_round_trip_and_cycle_part04
+              civil_day_round_trip_and_cycle_part08
+              civil_day_round_trip_and_cycle_part10
+              arithmetic_set_pos_product_split_small_radices_weakened
+              valid_dates_have_days_in_range
+              month_index_round_trips
+              skip_day_lands_in_month_or_neighbour
+              arithmetic_set_pos_is_exact_set_pos_index_part
+          - shard: 3
+            timeout: 24
+            harnesses: >-
+              weekly_closed_form_is_exact_small_weakened
+              civil_day_round_trip_and_cycle_part09
+              civil_day_round_trip_and_cycle_part07
+              time_of_day_cycle_is_minimal
+              civil_day_round_trip_and_cycle_part13
+          - shard: 4
+            timeout: 24
+            harnesses: >-
+              civil_day_round_trip_and_cycle_part06
+              civil_day_round_trip_and_cycle_part03
+              civil_day_round_trip_and_cycle_part05
+              civil_day_round_trip_and_cycle_part02
+              weekly_closed_form_is_exact_fixed_rule_weakened
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/cache-cargo-install-action@v3
         with:
           tool: kani-verifier@0.68.0
+      # cargo kani setup downloads CBMC and the pinned nightly into these
+      # directories (kani-verifier 0.68.0 src/setup.rs). All shards share one
+      # cache key so a warm run skips the download.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.kani
+            ~/.rustup/toolchains/nightly-2026-08-21-*
+          key: kani-setup-${{ runner.os }}-0.68.0
       - run: cargo kani setup
-      - run: sh scripts/kani_run.sh                  # exits 1 on a failed or missing proof
+      - run: sh scripts/kani_run.sh ${{ matrix.harnesses }}  # exits 1 on a failed or missing proof
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kani-shard-${{ matrix.shard }}
+          path: docs/verification/kani-run.txt
   fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
     timeout-minutes: 25
     runs-on: ubuntu-latest
