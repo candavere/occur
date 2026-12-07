@@ -18,15 +18,20 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --locked mdbook --version 0.5.4
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook@0.5.4
       - run: sh scripts/build_book.sh
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/book/book
   deploy:
+    timeout-minutes: 20
     needs: build
     runs-on: ubuntu-latest
     environment:

@@ -22,10 +22,14 @@ on:
   pull_request:
   release:
     types: [published]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 env:
   OFFLINE: --config .cargo/config.vendored.toml --offline
 jobs:
   test-cross:                                      # ADR-0051: paths and byte-exact checks on macOS/Windows
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +40,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -72,6 +77,7 @@ jobs:
           print("CLI DST-gap example matches README")
           PY
   bindings-cross:                                  # ADR-0051: bindings on macOS and Windows (experimental, unpublished, still tested)
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -82,6 +88,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -93,8 +100,11 @@ jobs:
           if command -v python3 >/dev/null 2>&1; then echo "PYTHON=python3" >> "$GITHUB_ENV"; else echo "PYTHON=python" >> "$GITHUB_ENV"; fi
       - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
       - run: $PYTHON -m pip install pytest python-dateutil mypy icalendar==7.3.2
-      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
       - run: sh scripts/py_test.sh                  # reads $PYTHON
+        timeout-minutes: 15
       - run: sh scripts/wasm_test.sh                # native path for Node via `pwd -W` on Windows
       - name: C smoke (macOS, clang)
         if: runner.os == 'macOS'
@@ -107,9 +117,11 @@ jobs:
         shell: pwsh
         run: ./scripts/c_smoke_msvc.ps1
   gate-macos:                                      # ADR-0062: the whole gate on stock macOS, /bin/sh and BSD tools
+    timeout-minutes: 40
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
@@ -118,9 +130,18 @@ jobs:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
       - run: python3 -m pip install pytest shellcheck-py
-      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
-      - run: cargo install --locked mdbook --version 0.5.4
-      - run: cargo install --locked lychee --version 0.24.2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook@0.5.4
+      - name: install lychee 0.24.2
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: ls -l /bin/sh && sed --version 2>&1 | head -n 1 || true   # BSD sed has no --version
       # /bin/sh runs the gate and every script it calls (they are invoked as
       # `sh scripts/...`). The report goes to a scratch file; the committed
@@ -132,9 +153,11 @@ jobs:
           name: conformance-macos
           path: ${{ runner.temp }}/CONFORMANCE.md
   checks:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
       - run: python3 scripts/check_license.py --fetch  # ADR-0022: LICENSE against the canonical text
       - run: python3 scripts/check_spdx.py             # ADR-0022
@@ -150,44 +173,56 @@ jobs:
       - run: python3 scripts/gen_readme_examples.py --check   # ADR-0050
       - run: python3 -m pip install shellcheck-py && find . -name '*.sh' -not -path './target/*' -not -path './vendor/*' -print0 | xargs -0 shellcheck -S warning   # every script; dialect from each shebang or directive
   links:                                           # Linux-only: lychee/mdBook release binaries are Linux builds
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - name: install lychee 0.24.2
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -sSfL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             | tar xz -C "$HOME/.local/bin" --strip-components=1 lychee-x86_64-unknown-linux-gnu/lychee
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-      - run: cargo install --locked mdbook --version 0.5.4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook@0.5.4
       - run: sh scripts/build_book.sh
       - run: sh scripts/check_links.sh
   test:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
       - run: cargo test $OFFLINE --workspace --all-features
   access-heavy:                                    # Linux-only: the 128-case oracle sweep is a Linux CI budget (ADR-0036)
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: sh scripts/vendor.sh
       - run: cargo test $OFFLINE --release --test access -- --include-ignored
         env:
           PROPTEST_CASES: "128"
   fresh-clone:                                     # ADR-0020: plain cargo, no vendor/
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build --workspace
   msrv:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install 1.88 --profile minimal
       - run: sh scripts/vendor.sh
       - run: cargo +1.88 build $OFFLINE -p occur
@@ -195,26 +230,32 @@ jobs:
       - run: cargo +1.88 build $OFFLINE -p occur-icu --no-default-features
       - run: cargo +1.88 test $OFFLINE --workspace --all-features
   no-std:                                          # Linux-only: thumbv7em target check uses the Linux runner (ADR-0040)
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal -t thumbv7em-none-eabihf && rustup default stable
       - run: sh scripts/vendor.sh
       - run: cargo build $OFFLINE -p occur --no-default-features --features alloc --target thumbv7em-none-eabihf
       - run: cargo build $OFFLINE -p occur --no-default-features --features alloc,bundled-tzdb --target thumbv7em-none-eabihf
       - run: cargo build $OFFLINE -p occur-icu --no-default-features --target thumbv7em-none-eabihf
   bindings:                                        # ADR-0041: vendored Linux binding build (experimental, unpublished, still tested)
+    timeout-minutes: 20
     # Python 3.9 is the requires-python floor and the pyright target, so keep
     # testing it. The setup-python manifest has no 3.9 build for Ubuntu 26.04;
     # 24.04 does carry it. ubuntu-latest moved to 26.04 in December 2026.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal -t wasm32-unknown-unknown && rustup default stable
-      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
       - uses: actions/setup-python@v5             # end state, build step 6: the requires-python floor
         with:
           python-version: '3.9'
@@ -224,12 +265,16 @@ jobs:
       - run: python3 -m pip install pytest python-dateutil mypy maturin icalendar==6.3.2
       - run: sh scripts/vendor.sh
       - name: C ABI tools for the header gate and Valgrind (end state, build step 8)
-        run: cargo install --locked cbindgen --version 0.29.2 && sudo apt-get install -y valgrind
+        uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cbindgen@0.29.2
+      - run: sudo apt-get install -y valgrind
       - run: sh scripts/gen_c_header.sh --check     # the checked-in occur.h is what cbindgen generates
       - run: sh scripts/c_smoke.sh                  # static + shared, ASan/UBSan, Valgrind, pkg-config, CMake
       - name: conformance/v1 through the C ABI
         run: python3 conformance/v1/runner.py --impl "python3 conformance/v1/adapters/occur_cli.py --bin target/c/occur_c_cli" --presets strict,libical,dateutil,rust-rrule,rrule-js,shipmonk,rfc8984 --require A:strict,C:strict
       - run: sh scripts/py_test.sh
+        timeout-minutes: 15
       - name: JavaScript test packages (end state, build step 7; test-only, never bundled)
         run: mkdir -p "$RUNNER_TEMP/js" && cd "$RUNNER_TEMP/js" && npm install --no-save --no-audit --no-fund rrule@2.8.1 typescript@5.9.3 temporal-polyfill@1.0.9
       - run: sh scripts/wasm_test.sh                # tsc, the Temporal round trip and the rrule.js comparison run here
@@ -239,35 +284,49 @@ jobs:
       - name: Build the abi3 wheel and the sdist (local only; nothing is uploaded)
         run: cd crates/occur-py && maturin build --release --out ../../target/wheels && maturin sdist --out ../../target/wheels
   python-free-threaded:                            # end state, build step 6: CPython 3.13t (no abi3 there; a version-specific build)
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13t'
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: python3 -m pip install pytest python-dateutil
       - run: sh scripts/py_test.sh
+        timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo install --locked kani-verifier --version 0.68.0 && cargo kani setup
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: kani-verifier@0.68.0
+      - run: cargo kani setup
       - run: sh scripts/kani_run.sh                  # exits 1 on a failed or missing proof
   fuzz-smoke:                                      # Linux-only: nightly cargo-fuzz is installed on ubuntu (ADR-0042)
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install nightly --profile minimal
-      - run: cargo install --locked cargo-fuzz
+      - uses: taiki-e/cache-cargo-install-action@v3
+        with:
+          tool: cargo-fuzz
       - run: sh scripts/fuzz_run.sh 60 120 120      # the recorded local run uses 600 s or more for range_end and limits
   release-tarball:                                 # Linux-only: release upload uses the Linux tar/gh toolchain (ADR-0020)
+    timeout-minutes: 20
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: bash scripts/release_tarball.sh "${GITHUB_REF_NAME}"
       - run: gh release upload "${GITHUB_REF_NAME}" dist/*-vendored-src.tar.gz dist/*-vendored-src.tar.gz.sha256
         env:

@@ -36,7 +36,7 @@ rm -rf "$OUT/occur"
 mkdir -p "$OUT"
 cp -R crates/occur-py/python/occur "$OUT/occur"
 cp "$TARGET_DIR/release/$LIB" "$OUT/occur/$MOD"
-PYTHONPATH="$OUT" "$PYTHON" -m pytest -q -p no:cacheprovider crates/occur-py/tests
+PYTHONPATH="$OUT" PYTHONUNBUFFERED=1 "$PYTHON" -m pytest -v -p no:cacheprovider crates/occur-py/tests
 # The stubs: the package itself and a sample program, under mypy --strict.
 if "$PYTHON" -m mypy --version >/dev/null 2>&1; then
   MYPYPATH=crates/occur-py/python "$PYTHON" -m mypy --strict --no-incremental \

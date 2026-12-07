@@ -24,16 +24,22 @@ permissions:
   contents: read
 jobs:
   gate:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
       - run: python3 -m pip install pytest shellcheck-py
-      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
-      - run: cargo install --locked mdbook --version 0.5.4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: mdbook@0.5.4
       - name: install lychee 0.24.2
         run: |
           mkdir -p "$HOME/.local/bin"
@@ -42,10 +48,12 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: sh scripts/conformance.sh "$RUNNER_TEMP/CONFORMANCE.md"
   dry-run:
+    timeout-minutes: 20
     needs: gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: Tag matches the crate versions
         if: github.event_name == 'push'
@@ -58,12 +66,14 @@ jobs:
       # and occur-cli against the just-packaged crates.
       - run: cargo publish --dry-run --locked -p occur -p occur-icu -p occur-cli
   publish:
+    timeout-minutes: 20
     needs: dry-run
     if: github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-latest
     environment: crates-io
     steps:
       - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo publish --locked -p occur -p occur-icu -p occur-cli
         env:
