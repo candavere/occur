@@ -348,7 +348,7 @@ impl Plan {
             dtstart_key: dtstart_occ.key(),
             dtstart: dtstart_occ,
             start_out_of_range,
-            meter: crate::steps::Meter::unlimited(),
+            meter: crate::steps::Meter::with_budget(crate::steps::DEFAULT_STEP_BUDGET),
             dtstart_always: compat.dtstart() == DtstartPolicy::Always,
         })
     }

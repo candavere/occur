@@ -34,18 +34,32 @@ use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Reverse;
-use core::iter::Peekable;
 
 /// A stream of rule occurrences that can say why it ended (ADR-0052).
 /// `Send + Sync + Debug`, so the public iterators built on it are too.
 trait RuleStream: Iterator<Item = Occurrence> + Send + Sync + core::fmt::Debug {
     /// `Some` once the stream has returned `None`.
     fn end_reason(&self) -> Option<EndReason>;
+    fn detach_budget(&mut self, idle: &Meter);
 }
 
 impl RuleStream for Cursor {
     fn end_reason(&self) -> Option<EndReason> {
         Cursor::end_reason(self)
+    }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        Cursor::detach_budget(self, idle);
+    }
+}
+
+impl RuleStream for oracle::OracleStream {
+    fn end_reason(&self) -> Option<EndReason> {
+        oracle::OracleStream::end_reason(self)
+    }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        oracle::OracleStream::detach_budget(self, idle);
     }
 }
 
@@ -76,6 +90,8 @@ impl RuleStream for ListStream {
     fn end_reason(&self) -> Option<EndReason> {
         (self.items.len() == 0).then_some(self.why)
     }
+
+    fn detach_budget(&mut self, _idle: &Meter) {}
 }
 
 type Streams = Vec<Box<dyn RuleStream>>;
@@ -400,11 +416,11 @@ pub struct RecurrenceSet {
     exrules: Arc<Vec<Rule>>,
     overrides: Arc<Vec<Override>>,
     options: Options,
-    /// The step budget of the public call in progress (ADR-0063);
-    /// unlimited on every value a caller holds.
-    meter: Meter,
+    /// The step budget of the active metered call, if one is in progress
+    /// (ADR-0063). `None` on every value a caller holds.
+    meter: Option<Meter>,
     /// One plan per RRULE, built when the set is built or changed (end
-    /// state, build step 3c), with an unlimited meter. Empty when building
+    /// state, build step 3c). Empty when building
     /// them failed; [`plans`](Self::plans) then builds them again and
     /// reports the error.
     plans: Arc<Vec<Plan>>,
@@ -413,6 +429,9 @@ pub struct RecurrenceSet {
     /// The reusable step counter of metered calls (end state, build step
     /// 3c).
     pool: MeterPool,
+    /// Pre-allocated meter handle used when detaching a lazy iterator from
+    /// `pool` without allocating.
+    idle_meter: Meter,
 }
 
 impl core::fmt::Debug for RecurrenceSet {
@@ -454,10 +473,11 @@ impl RecurrenceSet {
             exrules: Arc::new(vec![]),
             overrides: Arc::new(vec![]),
             options: Options::default(),
-            meter: Meter::unlimited(),
+            meter: None,
             plans: Arc::new(vec![]),
             explans: Arc::new(vec![]),
             pool: MeterPool::new(),
+            idle_meter: Meter::with_budget(crate::steps::DEFAULT_STEP_BUDGET),
         }
     }
 
@@ -548,10 +568,11 @@ impl RecurrenceSet {
             exrules: Arc::new(exrules),
             overrides: Arc::new(vec![]),
             options: options.clone(),
-            meter: Meter::unlimited(),
+            meter: None,
             plans: Arc::new(vec![]),
             explans: Arc::new(vec![]),
             pool: MeterPool::new(),
+            idle_meter: Meter::with_budget(crate::steps::DEFAULT_STEP_BUDGET),
         };
         set.checked()
     }
@@ -579,10 +600,11 @@ impl RecurrenceSet {
             exrules: Arc::new(vec![]),
             overrides: Arc::new(vec![]),
             options,
-            meter: Meter::unlimited(),
+            meter: None,
             plans: Arc::new(vec![]),
             explans: Arc::new(vec![]),
             pool: MeterPool::new(),
+            idle_meter: Meter::with_budget(crate::steps::DEFAULT_STEP_BUDGET),
         };
         let set = set.checked()?;
         overrides
@@ -798,7 +820,9 @@ impl RecurrenceSet {
 
     fn with_meter(&self, p: &Plan) -> Plan {
         let mut p = p.clone();
-        p.meter = self.meter.clone();
+        if let Some(m) = &self.meter {
+            p.meter = m.clone();
+        }
         p
     }
 
@@ -827,7 +851,9 @@ impl RecurrenceSet {
                     Some(name) => calendar::resolve(name, self.options.calendars.as_ref())?,
                 };
                 let mut p = Plan::with_compat(r, &self.dtstart, &self.options.compat, cal)?;
-                p.meter = self.meter.clone();
+                if let Some(m) = &self.meter {
+                    p.meter = m.clone();
+                }
                 Ok(p)
             })
             .collect()
@@ -849,7 +875,9 @@ impl RecurrenceSet {
                     Some(name) => calendar::resolve(name, self.options.calendars.as_ref())?,
                 };
                 let mut p = Plan::with_compat(r, &self.dtstart, &compat, cal)?;
-                p.meter = self.meter.clone();
+                if let Some(m) = &self.meter {
+                    p.meter = m.clone();
+                }
                 Ok(p)
             })
             .collect()
@@ -913,10 +941,7 @@ impl RecurrenceSet {
             .into_iter()
             .map(|p| -> Box<dyn RuleStream> {
                 match (strategy, horizon) {
-                    (Strategy::Oracle, Some(h)) => {
-                        let (v, why) = oracle::expand(&p, h);
-                        Box::new(ListStream::new(v, why))
-                    }
+                    (Strategy::Oracle, Some(h)) => Box::new(oracle::OracleStream::new(p, h)),
                     _ => Box::new(Cursor::new(p)),
                 }
             })
@@ -1000,7 +1025,14 @@ impl RecurrenceSet {
     /// applied), from the cursor strategy. With several RRULEs (opt-in),
     /// their union.
     pub fn rule_occurrences(&self) -> Result<SetIter, Error> {
-        SetIter::new(self.rule_streams(Strategy::Cursor, None)?, &[], &[])
+        if self.meter.is_some() {
+            return SetIter::new(self.rule_streams(Strategy::Cursor, None)?, &[], &[]);
+        }
+        let m = self.metered();
+        let r = SetIter::new(m.rule_streams(Strategy::Cursor, None)?, &[], &[]);
+        let mut it = m.within_budget(r)?;
+        it.detach_budget(&self.idle_meter);
+        Ok(it)
     }
 
     /// Key below which a horizon-bounded oracle expansion is complete.
@@ -1034,17 +1066,27 @@ impl RecurrenceSet {
 
     /// The full set with each instance's RECURRENCE-ID.
     pub fn instances(&self) -> Result<Instances, Error> {
-        Ok(Instances {
-            inner: if let Some(p) = self.direct_plan() {
-                // End state, build step 3c: one RRULE and nothing else is the
-                // cursor itself, with no merge.
-                InstancesInner::Direct(Cursor::new(p))
-            } else if self.overrides.is_empty() {
-                InstancesInner::Base(self.base_iter()?)
-            } else {
-                InstancesInner::Overrides(Box::new(OverrideIter::new(self)?))
-            },
-        })
+        let build = |s: &RecurrenceSet| -> Result<Instances, Error> {
+            Ok(Instances {
+                inner: if let Some(p) = s.direct_plan() {
+                    // End state, build step 3c: one RRULE and nothing else is the
+                    // cursor itself, with no merge.
+                    InstancesInner::Direct(Cursor::new(p))
+                } else if s.overrides.is_empty() {
+                    InstancesInner::Base(s.base_iter()?)
+                } else {
+                    InstancesInner::Overrides(Box::new(OverrideIter::new(s)?))
+                },
+            })
+        };
+        if self.meter.is_some() {
+            return build(self);
+        }
+        let m = self.metered();
+        let r = build(&m);
+        let mut it = m.within_budget(r)?;
+        it.detach_budget(&self.idle_meter);
+        Ok(it)
     }
 
     /// The full recurrence set from the chosen strategy, limited to `limit`
@@ -1280,19 +1322,19 @@ impl RecurrenceSet {
     /// value already belongs to a budgeted call (ADR-0063).
     fn metered(&self) -> RecurrenceSet {
         let mut s = self.clone();
-        if !s.meter.is_limited() {
+        if s.meter.is_none() {
             // End state, build step 3c: the set's pooled counter when free.
-            s.meter = self.pool.meter(self.options.step_budget);
+            s.meter = Some(self.pool.meter(self.options.step_budget));
         }
         s
     }
 
     /// `r`, unless a walk behind it stopped at the step budget.
     fn within_budget<T>(&self, r: Result<T, Error>) -> Result<T, Error> {
-        if self.meter.exceeded() {
-            return Err(Error::StepBudgetExceeded {
-                steps: self.meter.budget(),
-            });
+        if let Some(m) = &self.meter
+            && m.exceeded()
+        {
+            return Err(Error::StepBudgetExceeded { steps: m.budget() });
         }
         r
     }
@@ -1312,12 +1354,22 @@ impl RecurrenceSet {
     /// RRULE with no RDATE, EXDATE or override, no `jiff` value is built
     /// and, away from the zone's transitions, no zone is looked up.
     pub fn iter_parts(&self) -> Result<RawIter, Error> {
-        Ok(RawIter {
-            inner: match self.direct_plan() {
-                Some(p) => RawInner::Direct(Cursor::new(p)),
-                None => RawInner::Set(self.iter()?),
-            },
-        })
+        let build = |s: &RecurrenceSet| -> Result<RawIter, Error> {
+            Ok(RawIter {
+                inner: match s.direct_plan() {
+                    Some(p) => RawInner::Direct(Cursor::new(p)),
+                    None => RawInner::Set(s.iter()?),
+                },
+            })
+        };
+        if self.meter.is_some() {
+            return build(self);
+        }
+        let m = self.metered();
+        let r = build(&m);
+        let mut it = m.within_budget(r)?;
+        it.detach_budget(&self.idle_meter);
+        Ok(it)
     }
 
     /// The keys of the full set ([`Occurrence::key`]), as
@@ -1518,7 +1570,7 @@ impl RecurrenceSet {
         let mut reasons = Vec::new();
         for p in self.plans()? {
             reasons.push(rule_end_reason(p));
-            if self.meter.exceeded() {
+            if self.meter.as_ref().is_some_and(Meter::exceeded) {
                 return Ok(EndReason::Exhausted);
             }
         }
@@ -1792,6 +1844,13 @@ impl RecurrenceSet {
     }
 
     fn rev_streams(&self, hi: i64) -> Result<RevIter, Error> {
+        if self.meter.is_none() {
+            let m = self.metered();
+            let r = m.rev_streams(hi);
+            let mut it = m.within_budget(r)?;
+            it.detach_budget(&self.idle_meter);
+            return Ok(it);
+        }
         let plans = self.plans()?;
         let mut streams: Vec<Box<dyn RevStream>> = Vec::new();
         if plans.is_empty() {
@@ -1849,6 +1908,10 @@ impl Iter {
     pub fn end_reason(&self) -> Option<EndReason> {
         self.inner.end_reason()
     }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        self.inner.detach_budget(idle);
+    }
 }
 
 impl Iterator for Iter {
@@ -1879,6 +1942,13 @@ impl RawIter {
         match &self.inner {
             RawInner::Direct(c) => c.end_reason(),
             RawInner::Set(i) => i.end_reason(),
+        }
+    }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        match &mut self.inner {
+            RawInner::Direct(c) => c.detach_budget(idle),
+            RawInner::Set(i) => i.detach_budget(idle),
         }
     }
 }
@@ -1940,6 +2010,14 @@ impl Instances {
             InstancesInner::Direct(c) => c.end_reason(),
             InstancesInner::Base(b) => b.end_reason(),
             InstancesInner::Overrides(o) => o.end_reason(),
+        }
+    }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        match &mut self.inner {
+            InstancesInner::Direct(c) => c.detach_budget(idle),
+            InstancesInner::Base(b) => b.detach_budget(idle),
+            InstancesInner::Overrides(o) => o.detach_budget(idle),
         }
     }
 }
@@ -2103,6 +2181,15 @@ impl SetIter {
             .collect();
         Some(combine_reasons(&reasons))
     }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        for s in &mut self.streams {
+            s.detach_budget(idle);
+        }
+        for (c, _) in &mut self.exrules {
+            c.detach_budget(idle);
+        }
+    }
 }
 
 impl SetIter {
@@ -2151,7 +2238,8 @@ impl Iterator for SetIter {
 #[derive(Debug)]
 struct MergeDesc {
     heap: BinaryHeap<(i64, Reverse<usize>)>,
-    streams: Vec<Peekable<Box<dyn RevStream>>>,
+    streams: Vec<Box<dyn RevStream>>,
+    heads: Vec<Option<Occurrence>>,
     ex: BTreeSet<i64>,
     /// Descending EXRULE streams with their next key (build step 4).
     exrev: Vec<(Box<dyn RevStream>, Option<i64>)>,
@@ -2160,16 +2248,20 @@ struct MergeDesc {
 
 impl MergeDesc {
     fn new(streams: Vec<Box<dyn RevStream>>, ex: BTreeSet<i64>) -> MergeDesc {
-        let mut streams: Vec<_> = streams.into_iter().map(|s| s.peekable()).collect();
+        let mut streams = streams;
+        let mut heads = Vec::with_capacity(streams.len());
         let mut heap = BinaryHeap::new();
         for (i, s) in streams.iter_mut().enumerate() {
-            if let Some(o) = s.peek() {
+            let h = s.next();
+            if let Some(o) = &h {
                 heap.push((o.key(), Reverse(i)));
             }
+            heads.push(h);
         }
         MergeDesc {
             heap,
             streams,
+            heads,
             ex,
             exrev: Vec::new(),
             last: None,
@@ -2178,6 +2270,15 @@ impl MergeDesc {
 }
 
 impl MergeDesc {
+    fn detach_budget(&mut self, idle: &Meter) {
+        for s in &mut self.streams {
+            s.detach_budget(idle);
+        }
+        for (s, _) in &mut self.exrev {
+            s.detach_budget(idle);
+        }
+    }
+
     /// [`SetIter::exruled`] for descending keys.
     fn exruled(&mut self, k: i64) -> bool {
         let mut hit = false;
@@ -2195,10 +2296,11 @@ impl Iterator for MergeDesc {
     type Item = Occurrence;
     fn next(&mut self) -> Option<Occurrence> {
         while let Some((k, Reverse(i))) = self.heap.pop() {
-            // INVARIANT: a stream is in the heap only after `peek` returned a
-            // value, so `next` returns that value.
-            let o = self.streams[i].next().expect("peeked");
-            if let Some(n) = self.streams[i].peek() {
+            // INVARIANT: a stream is in the heap only while `heads[i]` holds
+            // its next value.
+            let next = self.streams[i].next();
+            let o = core::mem::replace(&mut self.heads[i], next).expect("peeked");
+            if let Some(n) = &self.heads[i] {
                 self.heap.push((n.key(), Reverse(i)));
             }
             if self.last == Some(k) || self.ex.contains(&k) || self.exruled(k) {
@@ -2422,6 +2524,10 @@ impl OverrideIter {
         }
         self.base.end_reason()
     }
+
+    fn detach_budget(&mut self, idle: &Meter) {
+        self.base.detach_budget(idle);
+    }
 }
 
 impl Iterator for OverrideIter {
@@ -2481,8 +2587,18 @@ impl Iterator for OverrideIter {
 }
 
 /// A reverse stream merged by [`MergeDesc`].
-trait RevStream: Iterator<Item = Occurrence> + Send + Sync + core::fmt::Debug {}
-impl<T: Iterator<Item = Occurrence> + Send + Sync + core::fmt::Debug> RevStream for T {}
+trait RevStream: Iterator<Item = Occurrence> + Send + Sync + core::fmt::Debug {
+    fn detach_budget(&mut self, _idle: &Meter) {}
+}
+
+impl RevStream for RevCursor {
+    fn detach_budget(&mut self, idle: &Meter) {
+        RevCursor::detach_budget(self, idle);
+    }
+}
+
+impl RevStream for core::iter::Once<Occurrence> {}
+impl RevStream for vec::IntoIter<Occurrence> {}
 
 /// The set in descending order, from [`RecurrenceSet::iter_rev`] or
 /// [`RecurrenceSet::iter_rev_from`]. A concrete type (it was a boxed
@@ -2491,6 +2607,14 @@ impl<T: Iterator<Item = Occurrence> + Send + Sync + core::fmt::Debug> RevStream 
 #[derive(Debug)]
 pub struct RevIter {
     inner: RevInner,
+}
+
+impl RevIter {
+    fn detach_budget(&mut self, idle: &Meter) {
+        if let RevInner::Merge(m) = &mut self.inner {
+            m.detach_budget(idle);
+        }
+    }
 }
 
 #[derive(Debug)]
