@@ -4,9 +4,10 @@ convertdate 2.5.1
 pyluach 2.3.0
 
 Chinese New Year (sxtwl): 200 of 200 years agree in 1901..2100
-Chinese New Year after 2100 (sxtwl, not claimed): 72 of 100 years agree in 2101..2200; first difference 2104: Occur 2104-01-27, reference 2104-01-28
+Chinese New Year (sxtwl, 2101..2200): 100 of 100 years agree in 2101..2200
 Chinese leap months 1900..2100 (sxtwl): 74 identical, Occur 74, reference 74
-Chinese leap months 2101..2200 (sxtwl, not claimed): 8 identical, Occur 37, reference 37
+Chinese leap months 2101..2200 (sxtwl): 37 identical, Occur 37, reference 37
+Chinese New Year 2100..9999 (sxtwl): 7900 years, exact=True
 1 Tishrei (convertdate): 4300 of 4300 years agree in 1900..6199
 1 Adar or Adar I (convertdate): 4300 of 4300 years agree in 1900..6199
 1 Tishrei (pyluach): 4300 of 4300 years agree in 1900..6199

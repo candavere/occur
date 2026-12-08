@@ -46,6 +46,8 @@ use icu_calendar::{AnyCalendar, AnyCalendarKind, Date, Ref};
 use occur::builder::MonthId;
 use occur::spec::calendar::{CalDate, CalResult, Calendar, CalendarProvider, OutOfRange};
 
+mod chinese_sxtwl;
+
 /// RataDie of 1970-01-01 (Occur's day 0).
 const UNIX_RD: i64 = 719_163;
 
@@ -153,6 +155,9 @@ impl Calendar for IcuCalendar {
         self.name
     }
     fn date_from_days(&self, days: i64) -> CalResult<CalDate> {
+        if self.name == "chinese" && days >= chinese_sxtwl::START_DAY {
+            return chinese_sxtwl::date_from_days(days);
+        }
         // ICU4X clamps a RataDie outside its valid range; any day whose year
         // is outside YEARS is reported instead of being converted.
         days.checked_add(UNIX_RD).ok_or(OutOfRange)?;
@@ -171,6 +176,11 @@ impl Calendar for IcuCalendar {
     }
     fn months(&self, year: i32) -> CalResult<Vec<MonthId>> {
         check_year(year)?;
+        if self.name == "chinese"
+            && (chinese_sxtwl::START_YEAR..=chinese_sxtwl::END_YEAR).contains(&year)
+        {
+            return Ok(chinese_sxtwl::months(year));
+        }
         let mut fields = DateFields::default();
         fields.extended_year = Some(year);
         fields.ordinal_month = Some(1);
@@ -192,6 +202,11 @@ impl Calendar for IcuCalendar {
     }
     fn month_start(&self, year: i32, month: MonthId) -> CalResult<Option<i64>> {
         check_year(year)?;
+        if self.name == "chinese"
+            && (chinese_sxtwl::START_YEAR..=chinese_sxtwl::END_YEAR).contains(&year)
+        {
+            return Ok(chinese_sxtwl::month_start(year, month));
+        }
         Ok(
             Date::try_new(year.into(), Self::month(month), 1, Ref(&self.cal))
                 .ok()
@@ -200,6 +215,11 @@ impl Calendar for IcuCalendar {
     }
     fn days_in_month(&self, year: i32, month: MonthId) -> CalResult<Option<u8>> {
         check_year(year)?;
+        if self.name == "chinese"
+            && (chinese_sxtwl::START_YEAR..=chinese_sxtwl::END_YEAR).contains(&year)
+        {
+            return Ok(chinese_sxtwl::days_in_month(year, month));
+        }
         Ok(
             Date::try_new(year.into(), Self::month(month), 1, Ref(&self.cal))
                 .ok()
@@ -257,5 +277,68 @@ impl CalendarProvider for IcuCalendars {
             .find(|c| c.name == cldr_name)?
             .name;
         IcuCalendar::new(name).map(|c| Arc::new(c) as Arc<dyn Calendar>)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chinese_sxtwl_seam_and_round_trip_2100_to_9999() {
+        let cal = IcuCalendar::new("chinese").unwrap();
+        // Day before Chinese 2100-01-01 stays on ICU4X (2099-12-29).
+        let before = cal.date_from_days(chinese_sxtwl::START_DAY - 1).unwrap();
+        assert_eq!(before.year, 2099);
+        assert_eq!(before.month, MonthId::new(12));
+        // Chinese 2100-01-01 = 2100-02-09 (day 47521).
+        let at_2100 = cal.date_from_days(chinese_sxtwl::START_DAY).unwrap();
+        assert_eq!(
+            at_2100,
+            CalDate {
+                year: 2100,
+                month: MonthId::new(1),
+                day: 1
+            }
+        );
+        // 2104 NY divergence fixed to 2104-01-28 (days = 48969), 2109 leap 9L-01 = 2109-10-24.
+        assert_eq!(
+            cal.month_start(2104, MonthId::new(1)).unwrap(),
+            Some(occur::civil::Date::new(2104, 1, 28).unwrap().days())
+        );
+        assert_eq!(
+            cal.month_start(2109, MonthId::leap(9)).unwrap(),
+            Some(occur::civil::Date::new(2109, 10, 24).unwrap().days())
+        );
+        // Every month start and last day across 2100..=9999 round-trips through date_from_days.
+        for year in chinese_sxtwl::START_YEAR..=chinese_sxtwl::END_YEAR {
+            let ms = cal.months(year).unwrap();
+            assert!(ms.len() == 12 || ms.len() == 13);
+            for m in ms {
+                let start = cal.month_start(year, m).unwrap().unwrap();
+                let dim = cal.days_in_month(year, m).unwrap().unwrap();
+                assert!(dim == 29 || dim == 30);
+                assert_eq!(
+                    cal.date_from_days(start).unwrap(),
+                    CalDate {
+                        year,
+                        month: m,
+                        day: 1
+                    }
+                );
+                assert_eq!(
+                    cal.date_from_days(start + i64::from(dim) - 1).unwrap(),
+                    CalDate {
+                        year,
+                        month: m,
+                        day: dim
+                    }
+                );
+            }
+        }
+        // Day past 9999-12-29 is OutOfRange.
+        let end_9999 = cal.month_start(9999, MonthId::new(12)).unwrap().unwrap()
+            + i64::from(cal.days_in_month(9999, MonthId::new(12)).unwrap().unwrap());
+        assert_eq!(cal.date_from_days(end_9999), Err(OutOfRange));
     }
 }
