@@ -64,20 +64,29 @@ def chinese(binary):
         elif day.getLunarMonth() == 1:
             ref_ny.append(d)
     ok, _ = compare("Chinese New Year (sxtwl)", ny, ref_ny, 1901, 2100)
-    compare("Chinese New Year after 2100 (sxtwl, not claimed)", ny, ref_ny, 2101, 2200)
+    ok_post, _ = compare("Chinese New Year (sxtwl, 2101..2200)", ny, ref_ny, 2101, 2200)
+    ok = ok and ok_post
     ours_leap = []
     for m in range(1, 13):
         for d in occur(binary, "VALUE=DATE:19000101", f"RSCALE=CHINESE;FREQ=YEARLY;BYMONTH={m}L;BYMONTHDAY=1;UNTIL=22001231"):
             if d != datetime.date(1900, 1, 1):
                 ours_leap.append((d, m))
-    for lo, hi, claimed in ((1900, 2100, True), (2101, 2200, False)):
+    for lo, hi in ((1900, 2100), (2101, 2200)):
         a = sorted(x for x in ours_leap if lo <= x[0].year <= hi)
         b = sorted(x for x in ref_leap if lo <= x[0].year <= hi)
         both = len(set(a) & set(b))
-        print(f"Chinese leap months {lo}..{hi} (sxtwl{'' if claimed else ', not claimed'}): "
+        print(f"Chinese leap months {lo}..{hi} (sxtwl): "
               f"{both} identical, Occur {len(a)}, reference {len(b)}")
-        if claimed:
-            ok = ok and a == b
+        ok = ok and a == b
+    # Check Chinese New Year across the full post-2100 range up to 9999.
+    ny_full = occur(binary, "VALUE=DATE:21000209", "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=1")
+    ref_full = []
+    for y in range(2100, 10000):
+        s = sxtwl.fromLunar(y, 1, 1, False)
+        ref_full.append(datetime.date(s.getSolarYear(), s.getSolarMonth(), s.getSolarDay()))
+    full_match = ny_full == ref_full
+    print(f"Chinese New Year 2100..9999 (sxtwl): {len(ny_full)} years, exact={full_match}")
+    ok = ok and full_match
     return ok
 
 

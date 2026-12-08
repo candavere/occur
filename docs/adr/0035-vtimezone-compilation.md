@@ -9,23 +9,20 @@ Accepted
 
 ## Context
 
-Non-IANA TZIDs need their VTIMEZONE.
+Non-IANA TZIDs need their VTIMEZONE, and pathological VTIMEZONE observability rules must stay within the caller's step budget.
 
 ## Decision
 
-STANDARD and DAYLIGHT sub-components are parsed (DTSTART, TZOFFSETFROM, TZOFFSETTO, RRULE, RDATE, TZNAME). Onsets are DTSTART at TZOFFSETFROM; RRULE UNTIL is UTC. Onsets are expanded with Occur's own engine up to a horizon and compiled into a transition table that answers the same gap/fold queries as a tzdb zone.
+STANDARD and DAYLIGHT sub-components are parsed (DTSTART, TZOFFSETFROM, TZOFFSETTO, RRULE, RDATE, TZNAME). Onsets are DTSTART at TZOFFSETFROM; RRULE UNTIL is UTC. `VTimeZone::onsets` and `VTimeZone::compile` expand onsets under one step budget for the whole VTIMEZONE (`Options::step_budget` via `RecurrenceSet::parse_with`, or `DEFAULT_STEP_BUDGET` otherwise), returning `StepBudgetExceeded` if exhausted, and compile into a transition table that answers the same gap/fold queries as a tzdb zone.
 
 ## Consequences
 
-Beyond the last onset the final offset continues.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 3b: `VTimeZone::onsets` and `VTimeZone::compile` walk the observance rules under one step budget for the whole VTIMEZONE: `Options::step_budget` when the block is read by `RecurrenceSet::parse_with`, the default budget otherwise. A VTIMEZONE that needs more returns `StepBudgetExceeded` instead of compiling (tests/analysis_budget.rs).
+Beyond the last onset the final offset continues; oversized VTIMEZONE expansions fail cleanly with `StepBudgetExceeded`.
 
 ## Tests
 
 - [`tests/vtimezone.rs`](../../tests/vtimezone.rs)
+- [`tests/analysis_budget.rs`](../../tests/analysis_budget.rs)
 
 ## Sources
 

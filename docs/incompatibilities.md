@@ -6,27 +6,27 @@ Every item below has a command you can run and the output it gave when this
 page was written (December 2026). `occur` is the CLI built from this
 tree (`cargo build --release -p occur-cli`, binary `target/release/occur`).
 
-## libical 3.0.20
+## libical 4.0.8
 
 `tools/libical-diff/run.sh` expands 600 random floating rules (seed 7, first
-12 instances each) with Occur and with libical 3.0.20 and classifies every
+12 instances each) with Occur and with libical 4.0.8 (`tools/libical-diff/libical_expand.c`
+supports both libical 3.x and 4.x) and classifies every
 disagreement ([verification/libical-diff.txt](verification/libical-diff.txt)):
 
 | Outcome | Rules |
 |---|---|
-| Same instances | 146 |
-| Differ only because libical drops a DTSTART that does not match the rule (next section) | 347 |
-| Differ otherwise, each traced to an ADR (22 checked on the outputs, 6 by rule shape) | 28 |
+| Same instances | 147 |
+| Differ only because libical drops a DTSTART that does not match the rule (next section) | 358 |
+| Differ otherwise, each traced to an ADR (23 checked on the outputs, 3 by rule shape) | 26 |
 | Occur rejects the rule (a typed error, ADR-0029) | 19 |
-| libical errors | 60 |
+| libical errors | 50 |
 | Total | 600 |
 
-So of the 521 rules where both produced output, 493 agree once the DTSTART
-convention is taken into account. The 28 other differences come from the
+So of the 531 rules where both produced output, 505 agree once the DTSTART
+convention is taken into account. The 26 other differences come from the
 week-numbering rules of BYWEEKNO (ADR-0023), which parts are derived from
-DTSTART (ADR-0024), BYSETPOS ordering (ADR-0027) and WEEKLY periods
-(ADR-0049); the per-rule classification is in
-`docs/verification/libical-diff.txt`.
+DTSTART (ADR-0024), and BYSETPOS ordering (ADR-0027); the per-rule
+classification is in `docs/verification/libical-diff.txt`.
 
 ## DTSTART is always the first instance
 
@@ -285,9 +285,9 @@ $ occur --dtstart 20260101T000000 --rrule 'FREQ=YEARLY;BYWEEKNO=-53;BYDAY=TH;COU
 
 RFC 5545's `recur` grammar has no empty rule part. Occur 0.1.x skipped them,
 so `FREQ=DAILY;;COUNT=2` and a leading or trailing `;` parsed as if the empty
-part were not there. The end-state release rejects them, in `Rule::parse`
+part were not there. Occur 0.2 rejects them, in `Rule::parse`
 and in `RecurParts::from_ical` alike, as lib-recur does in its strict mode
-([ADR-0029](adr/0029-strict-parsing.md), amended).
+([ADR-0029](adr/0029-strict-parsing.md)).
 
 ```console
 $ occur --dtstart 20260101T090000 --rrule 'FREQ=DAILY;;COUNT=2'
@@ -582,16 +582,15 @@ All 42 RFC 5545 §3.8.5.3 examples and all RFC 7529 §4.3 examples pass, each
 as its own test, and verified errata are applied. A lazy cursor and a
 brute-force oracle are cross-checked (they share the parsed plan and the
 calendar module, so that check covers the expansion strategy), alongside
-Kani proofs (7 of 11 properties proven over their full domains; 4 not
-bounded; 25 of 25 gate harnesses verified, 5 weakened), a libical
+Kani proofs (all 11 original properties and all 46 gate harnesses
+verified over their full domains; 0 weakened), a libical
 differential and calendar cross-checks; fuzzing adds
 robustness evidence. See the [conformance report](CONFORMANCE.md).
 
 ### Can I use Occur from Python, JavaScript/WASM or C?
 
-The C ABI, Python and WebAssembly bindings are built on the same Rust core and
-live in this repository, but they are experimental, unpublished, and not
-supported yet. See
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. See
 [ADR-0041](adr/0041-bindings.md). The Python package's `occur.dateutil`
 stands in for `dateutil.rrule`; its differences are listed
 [above](#python-dateutil-drop-in-occurdateutil). The JavaScript package's

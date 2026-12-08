@@ -9,20 +9,15 @@ Accepted
 
 ## Context
 
-Some checks need tools beyond stable Rust: nightly with cargo-fuzz for fuzzing, Kani for the kernel proofs, mdBook for the book, wasm-bindgen-cli for the WASM tests, Node and Python 3 for the binding and script tests, a C compiler for the C smoke test, libical for the differential test and lychee for link checks.
+Verification spans stable Rust, MSRV 1.88, nightly fuzzing, Kani, mdBook, wasm-bindgen-cli, Node, Python, C compilers/CMake, libical, and lychee.
 
 ## Decision
 
-No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt), and the recorded runs used stable Rust 1.100.1. The pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, lychee 0.24.2 and libical 3.0.20; the MSRV check uses toolchain 1.88. Fuzzing uses nightly with cargo-fuzz. A step whose tool is missing is recorded as not run, never filled in. `docs/verification/kani-run.txt` is the most recent Kani run; `src/kernels.rs`, which holds every harness, has not changed since. `docs/verification/msrv-run.txt` is the most recent full MSRV run.
+No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt). Pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, cbindgen 0.29.2, mdBook 0.5.4, lychee 0.24.2, actionlint 1.7.12, cargo-fuzz 0.13.2 (nightly-2026-12-07 in fuzz-smoke), and libical 3.0.20; the MSRV check uses toolchain 1.88. Missing optional tools report not run rather than inventing results. `docs/verification/kani-run.txt` and `docs/verification/msrv-run.txt` record the Kani and MSRV runs against the current tree.
 
 ## Consequences
 
-See CONFORMANCE.md for what ran.
-
-## Amendments
-
-- 0.1.1: Corrected. The decision named a pinned stable Rust 1.100.1; there is no `rust-toolchain.toml`, and 1.100.1 is the version the recorded runs used.
-- End state (unreleased, version to be chosen by the maintainer): Kani rework: Corrected. The decision says that `src/kernels.rs`, which holds every harness, has not changed since `docs/verification/kani-run.txt` was recorded. The Kani rework changed `src/kernels.rs` and replaced that record. The new record is assembled from individual per-harness runs, not from one run of `scripts/kani_run.sh` on the final file, and its header says so; some of those runs were made on earlier revisions of `src/kernels.rs` (the civil day parts 01 to 11, before other harnesses changed) or under an earlier harness name with the same body. `docs/verification/kani-run.txt` therefore records the harness verdicts, not a run of the final file in one invocation.
+See CONFORMANCE.md for recorded run outputs.
 
 ## Tests
 

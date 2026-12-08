@@ -33,10 +33,10 @@ The full list of C functions and their layers is in
 ## Where the answers differ
 
 From the libical differential (`tools/libical-diff`, 600 random floating
-rules with libical 3.0.20) and the seeded zoned comparison in
+rules with libical 4.0.8) and the seeded zoned comparison in
 [tools/diff](https://github.com/candavere/occur/blob/main/tools/diff/README.md);
 both are described in
-[Incompatibilities](../incompatibilities.md#libical-3020):
+[Incompatibilities](../incompatibilities.md#libical-408):
 
 - libical drops a DTSTART the rule does not produce; Occur always returns
   it first ([ADR-0009](../adr/0009-dtstart-first-instance.md)). The

@@ -9,23 +9,20 @@ Accepted
 
 ## Context
 
-RFC 5545 allows second 60 for a positive leap second; implementations without leap-second support SHOULD treat it as 59. jiff has no leap seconds.
+RFC 5545 allows second 60 for a positive leap second; implementations without leap-second support SHOULD treat it as 59, while RFC 8984 / shipmonk emit no second-60 instances.
 
 ## Decision
 
-A DTSTART, RDATE, EXDATE or UNTIL with second 60 is read as second 59. BYSECOND=60 is accepted and read as 59 in the same way.
+A DTSTART, RDATE, EXDATE or UNTIL with second 60 is read as second 59 under every policy. Under `LeapSecondPolicy::ReadAs59` (default), BYSECOND=60 is read as 59. Under opt-in `LeapSecondPolicy::NoSecond60` (presets `shipmonk`, `rfc8984`), BYSECOND=60 matches no second (the parsed rule still stores and displays 60).
 
 ## Consequences
 
-No instance is ever emitted at second 60; BYSECOND=59,60 is the same as BYSECOND=59.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `LeapSecondPolicy::NoSecond60` (presets `shipmonk`, `rfc8984`): BYSECOND=60 matches no second, as shipmonk's JSCalendar reference expander finds none; a rule whose only BYSECOND is 60 then has no instance but DTSTART. The parsed rule keeps and prints 60. Second 60 in DTSTART, RDATE, EXDATE and UNTIL values is read as 59 under every policy. `ReadAs59` stays the default.
+No instance is ever emitted at second 60; `NoSecond60` matches shipmonk JSCalendar reference expectations.
 
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)
+- [`tests/compat.rs`](https://github.com/candavere/occur/blob/main/tests/compat.rs)
 
 ## Sources
 

@@ -13,20 +13,17 @@ RFC 5545 §3.3.10 as published says instances at nonexistent local times are ign
 
 ## Decision
 
-`GapPolicy::Shift` is the default: a gap time is interpreted with the UTC offset before the gap (TZID=America/New_York:20070311T023000 is 03:30 EDT) and the instance is kept and counted. `GapPolicy::Skip` is an opt-in compatibility mode that drops such instances. Invalid dates are handled by ADR-0008, not by this policy.
+`GapPolicy::Shift` is the default (`Compat` carries the gap field, and `Options::with_gap` sets only that field so `with_gap` and `with_compat` compose in either order): a gap time is interpreted with the UTC offset before the gap (TZID=America/New_York:20070311T023000 is 03:30 EDT) and the instance is kept and counted. Every compatibility preset keeps `GapPolicy::Shift`. `GapPolicy::Skip` is an opt-in compatibility mode that drops rule-generated nonexistent local times without counting them; an explicit DTSTART in a gap always resolves with `Shift`. Emitting a nonexistent hourly instant twice (`DuplicatePreGap`) is not implemented because two instances sharing one key would violate the one-member-per-key invariant used by `nth`, `between`, `contains`, EXDATE, and overrides. Invalid dates are handled by ADR-0008, not by this policy.
 
 ## Consequences
 
-Fixtures, COUNT and property tests follow Shift. Skip has its own tests, including the dateutil #1425 list.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: the gap policy is a field of `Compat` (`Compat::with_gap`); `Options::with_gap` sets that field only, so it composes with `Options::with_compat` in either order. Every preset keeps `GapPolicy::Shift`. Emitting the instant of a nonexistent hourly time twice, as python-dateutil and rust-rrule do (`GapEmission::DuplicatePreGap` in the end-state specification), is not implemented: two instances with one key would break the one-member-per-key invariant that `nth`, `between`, `contains`, EXDATE and overrides rely on (docs/compat.md).
+Fixtures, COUNT and property tests follow Shift. Skip has dedicated tests including dateutil #1425 and independent-oracle differential checks.
 
 ## Tests
 
 - [`tests/dst.rs`](../../tests/dst.rs)
 - [`tests/regressions.rs`](../../tests/regressions.rs)
+- [`tests/compat.rs`](../../tests/compat.rs)
 
 ## Sources
 

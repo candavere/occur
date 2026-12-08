@@ -16,6 +16,7 @@ libfuzzer-sys = "0.4"
 occur = { path = "..", features = ["std", "step-count"] }
 # ADR-0052: the range_end target expands RSCALE rules.
 occur-icu = { path = "../crates/occur-icu" }
+jiff = { version = "1.0.3", default-features = false, features = ["alloc", "std", "tzdb-bundle-always"] }
 
 [workspace]
 members = ["."]

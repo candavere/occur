@@ -9,19 +9,15 @@ Accepted
 
 ## Context
 
-The brief asks for a complete RFC 5545 recurrence engine (items A-M) and names explicit cuts.
+Occur implements RFC 5545 recurrence sets plus RFC 7529 RSCALE/SKIP and VTIMEZONE compilation while keeping whole-calendar parsing out of scope.
 
 ## Decision
 
-Occur expands recurrence sets: DTSTART, RRULE, RDATE, EXDATE and RECURRENCE-ID overrides, with RFC 7529 RSCALE/SKIP, VTIMEZONE compilation, an access API, jCal/xCal RECUR codecs, a no_std+alloc Gregorian core, a C ABI, PyO3 and WASM bindings, fuzzing, Kani kernels, benches and an mdBook. Not built: a VCALENDAR/VEVENT toolkit, JSCalendar (RFC 8984), CalDAV, iTIP (RFC 5546, RFC 7529 §7), RFC 10051, EXRULE, hand-rolled non-Gregorian calendars, other language bindings, a marketing site.
+Occur expands recurrence sets: DTSTART, RRULE, RDATE, EXDATE and RECURRENCE-ID overrides, with RFC 7529 RSCALE/SKIP, VTIMEZONE compilation, a three-layer API, compatibility presets, jCal/xCal/JSCalendar RECUR codecs, a no_std+alloc Gregorian core, a C ABI, PyO3 and WASM bindings, fuzzing, Kani kernels, benches and an mdBook. Boundary helpers include `RecurrenceSet::from_parts` (building a set from pre-parsed values under identical checks), `Options::with_unknown_properties(UnknownProperties::Ignore)` (skipping properties other than DTSTART, RRULE, RDATE, EXDATE and VTIMEZONE; EXRULE stays rejected unless opted in, and unknown properties inside VTIMEZONE remain errors), `RecurrenceSet::to_ics_lines` (serializing DTSTART, RRULE, RDATE and EXDATE without overrides or VTIMEZONE blocks), and `Rule::to_text` (English-only description whose phrasing is not a stable interface). Not built: a VCALENDAR/VEVENT toolkit, CalDAV, iTIP (RFC 5546, RFC 7529 §7), RFC 10051, other language bindings, or a marketing site.
 
 ## Consequences
 
-Callers supply the property values; Occur does not parse whole calendars. EXRULE input is rejected.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Three boundary helpers are added and the scope is unchanged (no VEVENT or VCALENDAR parsing): `RecurrenceSet::from_parts` builds a set from values a caller's own iCalendar parser already holds, running the same checks as parsing; `Options::with_unknown_properties(UnknownProperties::Ignore)` (default `Reject`) skips content lines other than DTSTART, RRULE, RDATE, EXDATE and VTIMEZONE so a whole component's lines can be passed (EXRULE is still rejected, and so is an unknown property inside a VTIMEZONE); `RecurrenceSet::to_ics_lines` writes DTSTART, RRULE, RDATE and EXDATE lines back, without overrides or VTIMEZONE blocks. `Rule::to_text` describes a rule in English only; its wording is not an interface.
+Callers supply property values or component lines; EXRULE and unknown properties are rejected by default unless opted into.
 
 ## Tests
 

@@ -63,12 +63,7 @@ def render_adr(a):
         f"## Context\n\n{a['context']}\n\n"
         f"## Decision\n\n{a['decision']}\n\n"
         f"## Consequences\n\n{a['consequences']}\n\n"
-        + (
-            "## Amendments\n\n" + "\n".join(f"- {t}" for t in a["amendments"]) + "\n\n"
-            if a.get("amendments")
-            else ""
-        )
-        + f"## Tests\n\n{tests}\n\n"
+        f"## Tests\n\n{tests}\n\n"
         f"## Sources\n\n{sources}\n"
     )
 
@@ -159,8 +154,6 @@ def design():
             continue
         out.append(f"### ADR-{a['num']:04d}: {a['title']}\n")
         out.append(a["decision"] + "\n")
-        for t in a.get("amendments", []):
-            out.append(f"Amended: {t}\n")
         for s in srcs:
             out.append(render_source(s) + "\n")
     return "\n".join(out)

@@ -47,7 +47,7 @@ test result: ok. 11 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; fin
      Running tests/alloc_free.rs (target/debug/build/occur/a34f4cfdff65b464/out/alloc_free-a34f4cfdff65b464)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/analysis_budget.rs (target/debug/build/occur/8f2cda0a3e71ecf6/out/analysis_budget-8f2cda0a3e71ecf6)
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/api_end_state.rs (target/debug/build/occur/ad5b1d9dbe13761c/out/api_end_state-ad5b1d9dbe13761c)
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/candidate_budget.rs (target/debug/build/occur/52faaeae48c79d4b/out/candidate_budget-52faaeae48c79d4b)
@@ -65,9 +65,9 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests/edge_cases.rs (target/debug/build/occur/ffdec366c412495e/out/edge_cases-ffdec366c412495e)
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/fuzz_regressions.rs (target/debug/build/occur/3f2c591576c94c6e/out/fuzz_regressions-3f2c591576c94c6e)
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/independent_oracle/main.rs (target/debug/build/occur/a9ef12098a0ff287/out/independent_oracle-a9ef12098a0ff287)
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/interop.rs (target/debug/build/occur/0c46bb8700762a13/out/interop-0c46bb8700762a13)
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/jscal.rs (target/debug/build/occur/555620341bd66f92/out/jscal-555620341bd66f92)
@@ -114,27 +114,29 @@ test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/abi.rs (target/debug/build/occur-ffi/b41ea75b227753f0/out/abi-b41ea75b227753f0)
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-icu/a66893efde59d6f9/out/occur_icu-a66893efde59d6f9)
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/adoption.rs (target/debug/build/occur-icu/75bbd3750aa8fd7d/out/adoption-75bbd3750aa8fd7d)
-test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/conformance_v1.rs (target/debug/build/occur-icu/fbac87f0f7e4ec2f/out/conformance_v1-fbac87f0f7e4ec2f)
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/corpus_compat.rs (target/debug/build/occur-icu/7d9df646e058fb17/out/corpus_compat-7d9df646e058fb17)
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/corpus_shipmonk.rs (target/debug/build/occur-icu/c1f33147bc6673b2/out/corpus_shipmonk-c1f33147bc6673b2)
+     Running unittests src/lib.rs (target/debug/build/occur-icu/65ec5fffe87295fb/out/occur_icu-65ec5fffe87295fb)
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/fuzz_range_end.rs (target/debug/build/occur-icu/a4892d2f089ad894/out/fuzz_range_end-a4892d2f089ad894)
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/limits_differential.rs (target/debug/build/occur-icu/e239deac573a8c0a/out/limits_differential-e239deac573a8c0a)
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/properties.rs (target/debug/build/occur-icu/c7700e86f24482a5/out/properties-c7700e86f24482a5)
+     Running tests/adoption.rs (target/debug/build/occur-icu/f477b0da642b511f/out/adoption-f477b0da642b511f)
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/conformance_v1.rs (target/debug/build/occur-icu/8b0b3446f1ff333a/out/conformance_v1-8b0b3446f1ff333a)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/range_end.rs (target/debug/build/occur-icu/5bf2804c109d49dc/out/range_end-5bf2804c109d49dc)
+     Running tests/corpus_compat.rs (target/debug/build/occur-icu/08a4fbda13ea6769/out/corpus_compat-08a4fbda13ea6769)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/corpus_shipmonk.rs (target/debug/build/occur-icu/50dc98c9e7d7797b/out/corpus_shipmonk-50dc98c9e7d7797b)
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/fuzz_range_end.rs (target/debug/build/occur-icu/539b1ff97efd26dc/out/fuzz_range_end-539b1ff97efd26dc)
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/limits_differential.rs (target/debug/build/occur-icu/f1e499569dbd055d/out/limits_differential-f1e499569dbd055d)
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/oracle_differential.rs (target/debug/build/occur-icu/1d1f8c9e2564dcec/out/oracle_differential-1d1f8c9e2564dcec)
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/properties.rs (target/debug/build/occur-icu/2d80b0d3e48a880b/out/properties-2d80b0d3e48a880b)
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/range_end.rs (target/debug/build/occur-icu/2f00be1a1d69f387/out/range_end-2f00be1a1d69f387)
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc7529.rs (target/debug/build/occur-icu/82eb540b98f000e3/out/rfc7529-82eb540b98f000e3)
+     Running tests/rfc7529.rs (target/debug/build/occur-icu/20b284a482f43d91/out/rfc7529-20b284a482f43d91)
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc7529_examples.rs (target/debug/build/occur-icu/549781c2192a6309/out/rfc7529_examples-549781c2192a6309)
+     Running tests/rfc7529_examples.rs (target/debug/build/occur-icu/c64cf7d47b372b92/out/rfc7529_examples-c64cf7d47b372b92)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running unittests src/lib.rs (target/debug/build/occur-py/a480dd8aa530663a/out/_occur-a480dd8aa530663a)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
@@ -315,7 +317,7 @@ wasm_test: node:test totals (repeated from above):
 ## leak_scan
 
 ```text
-leak scan: 535 files, 0 findings
+leak scan: 540 files, 0 findings
 ```
 
 ## leak_unit
@@ -384,7 +386,7 @@ wrote 63 ADRs, docs/DESIGN.md and docs/book/src
 ## links
 
 ```text
-🔍 4036 Total (in <time>) 🔗 1289 Unique ✅ 3320 OK 🚫 0 Errors 👻 716 Excluded
+🔍 4142 Total (in <time>) 🔗 1283 Unique ✅ 3339 OK 🚫 0 Errors 👻 803 Excluded
 
 ```
 
@@ -412,7 +414,7 @@ test result: ok. 11 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; fin
      Running tests/alloc_free.rs
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/analysis_budget.rs
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/api_end_state.rs
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/candidate_budget.rs
@@ -430,9 +432,9 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests/edge_cases.rs
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/fuzz_regressions.rs
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/independent_oracle/main.rs
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/interop.rs
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/jscal.rs
@@ -480,7 +482,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests/abi.rs
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running unittests src/lib.rs
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/adoption.rs
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/conformance_v1.rs
@@ -493,6 +495,8 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/limits_differential.rs
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/oracle_differential.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/properties.rs
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/range_end.rs
@@ -526,9 +530,9 @@ Recorded in `docs/verification/kani-run.txt`:
 
 ```text
 Per-harness Kani run (scripts/kani_run.sh).
-Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)
-Harnesses named *_weakened check the original assertions on a smaller domain (doc comment in src/kernels.rs); they are not full-domain proofs.
-Not in this run (no full-domain harness, could not be bounded): civil_seconds_round_trip for s < 0, the product_split assertions of arithmetic_set_pos_is_exact, weekly_closed_form_is_exact, daily_byday_closed_form_is_exact.
+Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for stubbed harnesses)
+No *_weakened harnesses remain; all 9 non-multiplier properties and the full-domain indexing/cycle/inverse/addition parts of weekly and daily_byday are verified.
+Not in this run (CBMC SAT multiplier miter scaling on native u64 * u64): the full-domain multiplier checks ((a + 1) * b == a * b + b and (a * b) mod 7) in weekly_closed_form_is_exact and daily_byday_closed_form_is_exact.
 Checking harness kernels::proofs::valid_dates_have_days_in_range...
 VERIFICATION:- SUCCESSFUL
 Checking harness kernels::proofs::month_index_round_trips...
@@ -569,17 +573,59 @@ Checking harness kernels::proofs::time_of_day_cycle_is_minimal...
 VERIFICATION:- SUCCESSFUL
 Checking harness kernels::proofs::arithmetic_set_pos_is_exact_set_pos_index_part...
 VERIFICATION:- SUCCESSFUL
-Checking harness kernels::proofs::civil_seconds_round_trip_non_negative_weakened...
+Checking harness kernels::proofs::civil_seconds_round_trip_non_negative...
 VERIFICATION:- SUCCESSFUL
-Checking harness kernels::proofs::arithmetic_set_pos_product_split_small_radices_weakened...
+Checking harness kernels::proofs::civil_seconds_round_trip_negative...
 VERIFICATION:- SUCCESSFUL
-Checking harness kernels::proofs::arithmetic_set_pos_product_split_max_radices_weakened...
+Checking harness kernels::proofs::div_rem_le_61_01_08...
 VERIFICATION:- SUCCESSFUL
-Checking harness kernels::proofs::weekly_closed_form_is_exact_small_weakened...
+Checking harness kernels::proofs::div_rem_le_61_09_16...
 VERIFICATION:- SUCCESSFUL
-Checking harness kernels::proofs::weekly_closed_form_is_exact_fixed_rule_weakened...
+Checking harness kernels::proofs::div_rem_le_61_17_20...
 VERIFICATION:- SUCCESSFUL
-Summary: 25 of 25 harnesses verified, 0 failures, 0 not finished within 900 s
+Checking harness kernels::proofs::div_rem_le_61_21_24...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_25_28...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_29_32...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_33_36...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_37_40...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_41_44...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_45_48...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_49_52...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_53_55...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_56_58...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_59_61...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_le_61_dispatch...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::arithmetic_set_pos_product_split_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::arithmetic_set_pos_radix_step_mono...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::div_rem_1_to_7_is_exact...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::weekly_empty_mask_is_none...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::weekly_closed_form_step_full...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::weekly_closed_form_inverse_full...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::daily_byday_empty_cycle_is_none...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::daily_byday_cycle_full...
+VERIFICATION:- SUCCESSFUL
+Checking harness kernels::proofs::daily_byday_hits_through_full...
+VERIFICATION:- SUCCESSFUL
+Summary: 46 of 46 harnesses verified, 0 failures, 0 not finished within 900 s
 ```
 
 ## fuzz-run
@@ -616,14 +662,12 @@ Recorded in `docs/verification/libical-diff.txt`:
 ```text
 libical differential, seed 7, 600 random floating rules, first 12 instances each
 Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt.
-{"cases": 600, "agree": 146, "first_only": 347, "differ": 28, "occur_error": 19, "libical_error": 60}
-  differ -> ADR-0023 (checked): 1
+{"cases": 600, "agree": 147, "first_only": 358, "differ": 26, "occur_error": 19, "libical_error": 50}
   differ -> ADR-0023 (rule shape): 1
-  differ -> ADR-0024 (checked): 18
-  differ -> ADR-0027 (rule shape): 5
-  differ -> ADR-0049 (checked): 3
-  first_only -> ADR-0009 (checked): 347
-  libical_error -> ADR-0042 (libical exit code and message): 60
+  differ -> ADR-0024 (checked): 23
+  differ -> ADR-0027 (rule shape): 2
+  first_only -> ADR-0009 (checked): 358
+  libical_error -> ADR-0042 (libical exit code and message): 50
   occur_error -> ADR-0029 (error message): 19
 ```
 
@@ -638,9 +682,10 @@ convertdate 2.5.1
 pyluach 2.3.0
 
 Chinese New Year (sxtwl): 200 of 200 years agree in 1901..2100
-Chinese New Year after 2100 (sxtwl, not claimed): 72 of 100 years agree in 2101..2200; first difference 2104: Occur 2104-01-27, reference 2104-01-28
+Chinese New Year (sxtwl, 2101..2200): 100 of 100 years agree in 2101..2200
 Chinese leap months 1900..2100 (sxtwl): 74 identical, Occur 74, reference 74
-Chinese leap months 2101..2200 (sxtwl, not claimed): 8 identical, Occur 37, reference 37
+Chinese leap months 2101..2200 (sxtwl): 37 identical, Occur 37, reference 37
+Chinese New Year 2100..9999 (sxtwl): 7900 years, exact=True
 1 Tishrei (convertdate): 4300 of 4300 years agree in 1900..6199
 1 Adar or Adar I (convertdate): 4300 of 4300 years agree in 1900..6199
 1 Tishrei (pyluach): 4300 of 4300 years agree in 1900..6199

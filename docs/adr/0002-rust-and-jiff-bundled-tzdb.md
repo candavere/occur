@@ -9,20 +9,15 @@ Accepted
 
 ## Context
 
-Results must not depend on the host's zoneinfo, and tests must run offline.
+Results must not depend on the host's zoneinfo, tests must run offline, and no_std callers may supply their own zone database.
 
 ## Decision
 
-Time zones use jiff 1.0.3 with default features off and `tzdb-bundle-always`, through `TimeZoneDatabase::bundled()`. The tzdb version is pinned by `Cargo.lock` (jiff-tzdb). A resolved instance is stored as an instant plus offset.
+Time zones use jiff 1.0.3 with default features off and the Cargo feature `bundled-tzdb` (`jiff/tzdb-bundle-always` plus the optional `jiff-tzdb` dependency for `occur::tz::tzdb_version()`). `bundled-tzdb` is in the default features and implied by `std`; only a `no_std` build with `default-features = false` can omit it (saving about 200 KB). Without `bundled-tzdb`, `TimeZoneDatabase::bundled()` is empty, an IANA TZID resolves only through a database passed via `Options::with_tzdb` or a `VTIMEZONE` block, `tzdb_version()` does not exist, and UTC, floating, and `VTIMEZONE` zones work unchanged. The host's zoneinfo is never read, and a resolved instance is stored as an instant plus offset. Optional `chrono` and `time` features provide edge conversions for `civil::Date`, `civil::DateTime`, `Stamp`, and `Occurrence` (infallible into Occur dropping sub-seconds; `TryFrom` out of Occur failing for out-of-range years, producing UTC or fixed-offset values with no named zones).
 
 ## Consequences
 
-Updating tz data means updating jiff-tzdb in Cargo.lock and re-running the suite.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): The bundled tzdb is the Cargo feature `bundled-tzdb` (jiff's `tzdb-bundle-always` plus the optional `jiff-tzdb` dependency for `tzdb_version()`). It is in the default features and `std` implies it, so every std build keeps this decision unchanged; only a no_std build with `default-features = false` can leave it out (about 200 KB smaller). Without it `TimeZoneDatabase::bundled()` is empty, an IANA TZID resolves only through a database passed with `Options::with_tzdb` and is otherwise an unknown TZID, `tzdb_version()` does not exist, and UTC, floating and VTIMEZONE zones work unchanged. The host's zoneinfo is still never read.
-- End state (unreleased, version to be chosen by the maintainer): jiff stays the zone engine; the optional `chrono` and `time` features only convert at the edge, mirroring the jiff conversions: `civil::Date` and `civil::DateTime` to and from `NaiveDate` / `NaiveDateTime` and `time::Date` / `PrimitiveDateTime` (into Occur infallible with sub-seconds dropped; out of Occur `TryFrom`, failing for a year the other crate cannot hold), `Stamp` from `DateTime<Utc>` / `OffsetDateTime` (a UTC value) and from the naive types (floating, DATE), `TryFrom<&Stamp>` to `DateTime<Utc>` / `OffsetDateTime` (the instant; a zoned value resolved per §3.3.5), and `TryFrom<&Occurrence>` to `DateTime<FixedOffset>` / `OffsetDateTime` with its offset and to the naive local types. Neither crate has IANA zones without another dependency, so no conversion produces a named zone. Both are used with default features off and build for no_std.
+Updating tz data means updating jiff-tzdb in Cargo.lock and re-running the suite. jiff remains the single time-zone engine.
 
 ## Tests
 

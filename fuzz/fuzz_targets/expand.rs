@@ -6,10 +6,14 @@
 //! fails with the same error kind (end-state amendment of ADR-0042; before
 //! it, an oracle error skipped the comparison silently).
 #![no_main]
+#[path = "../../tests/independent_oracle/oracle.rs"]
+#[allow(dead_code)]
+mod oracle;
+
 use libfuzzer_sys::fuzz_target;
 use occur::__internal::Strategy;
-use occur::sets::RecurrenceSet;
 use occur::civil::DateTime;
+use occur::sets::RecurrenceSet;
 
 fuzz_target!(|data: &[u8]| {
     let Ok(s) = std::str::from_utf8(data) else {
@@ -48,6 +52,47 @@ fuzz_target!(|data: &[u8]| {
                     Err(c) if c.kind() == e.kind() => {}
                     other => panic!("oracle failed with {e:?}, cursor gave {other:?}: {text:?}"),
                 },
+            }
+            // Independent oracle check (ADR-0042).
+            let policy = oracle::Policy::strict();
+            if let Ok(os) = oracle::parse_set_with(&text, &policy) {
+                let v_cut = if v.len() == 64 {
+                    cut.min(v.last().unwrap().key())
+                } else {
+                    cut
+                };
+                let dt0 = oracle::resolve(os.dtstart.civil, &os.dtstart.kind);
+                let min_unit = os
+                    .rules
+                    .iter()
+                    .map(|r| {
+                        let u: i64 = match r.freq {
+                            oracle::Freq::Secondly => 1,
+                            oracle::Freq::Minutely => 60,
+                            oracle::Freq::Hourly => 3600,
+                            oracle::Freq::Daily => 86_400,
+                            oracle::Freq::Weekly => 7 * 86_400,
+                            oracle::Freq::Monthly => 28 * 86_400,
+                            oracle::Freq::Yearly => 365 * 86_400,
+                        };
+                        u.saturating_mul(r.interval.max(1))
+                    })
+                    .min()
+                    .unwrap_or(86_400);
+                if v_cut.saturating_sub(dt0.key) / min_unit.max(1) <= 20_000 {
+                    let (insts, _) = oracle::expand_instances_with(&os, v_cut + 1, &policy);
+                    let want: Vec<String> = insts
+                        .into_iter()
+                        .filter(|i| i.start.key <= v_cut)
+                        .map(|i| i.start.canon())
+                        .collect();
+                    let got: Vec<String> = v
+                        .iter()
+                        .filter(|o| o.key() <= v_cut)
+                        .map(|o| format!("{}|{}|{:?}", o.key(), o.local(), o.offset_seconds()))
+                        .collect();
+                    assert_eq!(got, want, "independent oracle differ: {text:?}");
+                }
             }
         }
     }

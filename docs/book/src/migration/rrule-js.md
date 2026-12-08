@@ -3,11 +3,10 @@
 # From rrule.js or rrule-temporal
 
 For code that uses [rrule.js](https://github.com/jkbrzt/rrule) or
-[rrule-temporal](https://github.com/ggaabe/rrule-temporal). The
-JavaScript package (`crates/occur-wasm`) is **experimental and
-unpublished**: nothing is on npm, and its name is not decided (the one
-`"name"` setting in `package.json`, `@occur/rrule` for now, with
-`occur-rrule` as the fallback; see
+[rrule-temporal](https://github.com/ggaabe/rrule-temporal). The C, Python
+and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. Nothing is on npm (`"private": true`;
+the package name in `package.json` is `occur-rrule`; see
 [crates/occur-wasm/README.md](../packages/javascript.md)). Every
 JavaScript block on this page runs in the package's tests
 (`crates/occur-wasm/tests/docs.test.mjs`), each block as its own module,
@@ -21,7 +20,7 @@ compatibility preset. They return `Date` values as rrule.js does.
 
 ```js
 import assert from "node:assert/strict";
-import { RRule, datetime } from "@occur/rrule"; // was: from "rrule"
+import { RRule, datetime } from "occur-rrule"; // was: from "rrule"
 
 const rule = new RRule({
   freq: RRule.WEEKLY,
@@ -41,7 +40,7 @@ the `Date` values are the instants:
 
 ```js
 import assert from "node:assert/strict";
-import { rrulestr } from "@occur/rrule";
+import { rrulestr } from "occur-rrule";
 
 const set = rrulestr("DTSTART;TZID=Europe/Berlin:20260105T090000\nRRULE:FREQ=DAILY;COUNT=3");
 assert.equal(set.all()[0].toISOString(), "2026-01-05T08:00:00.000Z");
@@ -76,7 +75,7 @@ namespace (it is skipped when the polyfill is not installed):
 ```js
 import assert from "node:assert/strict";
 import { Temporal } from "temporal-polyfill";
-import { parse } from "@occur/rrule";
+import { parse } from "occur-rrule";
 
 const start = Temporal.ZonedDateTime.from("2026-03-07T02:30:00[America/New_York]");
 const days = [...parse("FREQ=DAILY;COUNT=3", start)].map((o) => o.toTemporal(Temporal));
@@ -102,7 +101,7 @@ property, the rule part and the RFC section:
 
 ```js
 import assert from "node:assert/strict";
-import { parse, OccurError } from "@occur/rrule";
+import { parse, OccurError } from "occur-rrule";
 
 try {
   parse("FREQ=DAILY;;COUNT=2", "20260105T090000");

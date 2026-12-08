@@ -37,14 +37,11 @@ use crate::kernels::Skip;
 use crate::plan::{Plan, Spec};
 use crate::range::{EndReason, MAX_YEAR};
 use crate::rule::Freq;
-use crate::value::Occurrence;
+use crate::steps::{self, Meter};
+use crate::tz;
+use crate::value::{Kind, Occurrence};
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
-
-/// A length as `u64` (lossless on every supported target, ADR-0061).
-fn len_u64(n: usize) -> u64 {
-    u64::try_from(n).unwrap_or(u64::MAX)
-}
 
 /// A length as `i64` (lossless on every supported target, ADR-0061).
 fn len_i64(n: usize) -> i64 {
@@ -78,7 +75,7 @@ fn matches_signed(n: i64, value: i64, total: i64) -> bool {
 /// day it tests (a YEARLY grid tests each day of the year, and each test
 /// rescanned the whole year). Keeping the bounds found earlier in the
 /// walk removes those rescans; the bounds returned are the same.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct ScanCache {
     years: BTreeMap<i32, (i64, i64)>,
     months: BTreeMap<(i32, MonthId), (i64, i64)>,
@@ -380,208 +377,276 @@ fn by_set_pos(all: Vec<DateTime>, pos: &[i16]) -> Vec<DateTime> {
     keep.into_iter().collect()
 }
 
-/// Expand the RRULE part (DTSTART included) for every period starting at
-/// or before `horizon`. Results whose key exceeds
-/// `plan.key_floor(horizon.civil_seconds())` may be incomplete. The end
-/// reason is `RangeEnd` when a period could not be represented
-/// (ADR-0052), `Count` or `Until` when those cut the list, and
-/// `Exhausted` when the horizon did.
-pub(crate) fn expand(plan: &Plan, horizon: DateTime) -> (Vec<Occurrence>, EndReason) {
-    let mut found: BTreeMap<i64, Occurrence> = BTreeMap::new();
-    if plan.dtstart_always {
-        found.insert(plan.dtstart_key, plan.dtstart.clone());
-    }
-    let range_end = plan.start_out_of_range || walk(plan, horizon, &mut found).is_err();
-
-    let mut out = Vec::new();
-    let mut why = if range_end {
-        EndReason::RangeEnd
-    } else {
-        EndReason::Exhausted
-    };
-    for (k, o) in found {
-        if !plan.until_exempt(k) && plan.until_key.is_some_and(|u| k > u) {
-            why = EndReason::Until;
-            break;
-        }
-        if plan
-            .count
-            .is_some_and(|c| len_u64(out.len()) >= u64::from(c))
-        {
-            why = EndReason::Count;
-            break;
-        }
-        out.push(o);
-    }
-    if why == EndReason::RangeEnd {
-        if plan
-            .count
-            .is_some_and(|c| len_u64(out.len()) >= u64::from(c))
-        {
-            why = EndReason::Count;
-        } else if plan.until_key.is_some_and(|u| u <= plan.range_end_key()) {
-            why = EndReason::Until;
-        }
-    }
-    (out, why)
+/// Lazy period-by-period expansion for Strategy 1 (the oracle, ADR-0011).
+///
+/// Walks one period at a time up to `horizon` instead of buffering the entire
+/// window up front, emitting buffered occurrences as soon as no later period
+/// can produce a smaller key.
+#[derive(Debug)]
+pub(crate) struct OracleStream {
+    plan: Plan,
+    pending: BTreeMap<i64, Occurrence>,
+    floor: i64,
+    limit: i64,
+    year: i32,
+    month_day: i64,
+    week: i64,
+    day: i64,
+    sub: i64,
+    unit: i64,
+    cache: ScanCache,
+    last: bool,
+    emitted: u64,
+    /// Set once no further periods will be walked; `true` when stopped at
+    /// `OutOfRange`, `false` when stopped by `horizon`, `never`, or budget.
+    walk_done: Option<bool>,
+    end: Option<EndReason>,
+    budgeted: bool,
 }
 
-/// The period walk. Returns `Err` when it stopped at the supported range.
-fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -> CalResult<()> {
-    let s = &plan.spec;
-    // End state, build step 4: no candidate can match.
-    if s.never {
-        return Ok(());
-    }
-    let cal = s.cal.as_ref();
-    let i = s.interval;
-    let st = s.start;
-    let limit = horizon.civil_seconds();
-
-    // Period walkers for the oracle's expansion strategy. Under
-    // WeekPolicy::WeekNumberingYear a YEARLY period is a week-numbering
-    // year, found here by scanning week starts.
-    let mut year = if s.week_years {
-        let mut wy = st.date.year + 1;
-        while scan_week1(wy, s.wkst) > st.date.days() {
-            wy -= 1;
+impl OracleStream {
+    pub(crate) fn new(plan: Plan, horizon: DateTime) -> OracleStream {
+        let mut pending = BTreeMap::new();
+        if plan.dtstart_always {
+            pending.insert(plan.dtstart_key, plan.dtstart.clone());
         }
-        wy
-    } else {
-        s.start_cal.year
-    };
-    let mut cache = ScanCache::default();
-    let mut month_day = {
-        // Day 1 of DTSTART's calendar month, by scanning.
-        scan_month(cal, st.date.days(), &mut cache)?.0
-    };
-    let mut week = st.date.days();
-    while weekday(week) != s.wkst {
-        week -= 1;
-    }
-    let mut day = st.date.days();
-    let unit = match s.freq {
-        Freq::Hourly => 3600,
-        Freq::Minutely => 60,
-        _ => 1,
-    };
-    let mut sub = st.civil_seconds() - st.civil_seconds().rem_euclid(unit);
-
-    // Set when the next period cannot be represented: this one is the last.
-    let mut last = false;
-    loop {
-        if last {
-            return Err(OutOfRange);
-        }
-        // ADR-0063: a spent step budget stops the walk; the caller reports it.
-        if !plan.meter.tick() {
-            return Ok(());
-        }
-        let (ps, pe, days): (i64, i64, BTreeSet<i64>) = match s.freq {
-            Freq::Yearly if s.week_years => {
-                let (lo, hi) = (scan_week1(year, s.wkst), scan_week1(year + 1, s.wkst));
-                if lo * 86_400 > limit {
-                    return Ok(());
-                }
-                let mut d = BTreeSet::new();
-                for z in lo..hi {
-                    if day_ok_scan(s, z, &mut cache)? {
-                        d.insert(z);
-                    }
-                }
-                match i32::try_from(i).ok().and_then(|i| year.checked_add(i)) {
-                    Some(ny) => year = ny,
-                    None => last = true,
-                }
-                (lo * 86_400, hi * 86_400, d)
+        let s = &plan.spec;
+        let cal = s.cal.as_ref();
+        let st = s.start;
+        let limit = horizon.civil_seconds();
+        let year = if s.week_years {
+            let mut wy = st.date.year + 1;
+            while scan_week1(wy, s.wkst) > st.date.days() {
+                wy -= 1;
             }
-            Freq::Yearly => {
-                // The year's first day: scan back from a day inside it.
-                let inside = if year == s.start_cal.year {
-                    st.date.days()
-                } else {
-                    cal.year_start(year)?
-                };
-                let (lo, hi) = scan_year(cal, inside, &mut cache)?;
-                if lo * 86_400 > limit {
-                    return Ok(());
+            wy
+        } else {
+            s.start_cal.year
+        };
+        let mut cache = ScanCache::default();
+        let mut range_end = plan.start_out_of_range;
+        let month_day = if range_end {
+            0
+        } else {
+            match scan_month(cal, st.date.days(), &mut cache) {
+                Ok((lo, _)) => lo,
+                Err(OutOfRange) => {
+                    range_end = true;
+                    0
                 }
-                let d = grid_days(s, year, None, &mut cache)?;
-                // ADR-0061 (B1): the next year is computed after this one is
-                // built, with checked arithmetic. A step past i32 ends the
-                // walk after this period, not before it.
-                match i32::try_from(i).ok().and_then(|i| year.checked_add(i)) {
-                    Some(ny) => year = ny,
-                    None => last = true,
-                }
-                (lo * 86_400, hi * 86_400, d)
-            }
-            Freq::Monthly => {
-                let (lo, hi) = scan_month(cal, month_day, &mut cache)?;
-                if lo * 86_400 > limit {
-                    return Ok(());
-                }
-                let cd = cal.date_from_days(lo)?;
-                let d = grid_days(s, cd.year, Some(cd.month), &mut cache)?;
-                // Step INTERVAL months ahead. A step that leaves the range
-                // ends the walk after this period, not before it (F1): the
-                // next loop's scan_month reports the range end.
-                let mut next = hi;
-                for _ in 1..i {
-                    match scan_month(cal, next, &mut cache) {
-                        Ok((_, h)) => next = h,
-                        Err(OutOfRange) => break,
-                    }
-                }
-                month_day = next;
-                (lo * 86_400, hi * 86_400, d)
-            }
-            Freq::Weekly => {
-                let mut d = BTreeSet::new();
-                for z in week..week + 7 {
-                    if day_ok_scan(s, z, &mut cache)? {
-                        d.insert(z);
-                    }
-                }
-                let r = (week * 86_400, (week + 7) * 86_400, d);
-                week += 7 * i;
-                r
-            }
-            Freq::Daily => {
-                let mut d = BTreeSet::new();
-                if day_ok_scan(s, day, &mut cache)? {
-                    d.insert(day);
-                }
-                let r = (day * 86_400, (day + 1) * 86_400, d);
-                day += i;
-                r
-            }
-            _ => {
-                let z = sub.div_euclid(86_400);
-                let mut d = BTreeSet::new();
-                if day_ok_scan(s, z, &mut cache)? {
-                    d.insert(z);
-                }
-                let r = (sub, sub + unit, d);
-                sub += i * unit;
-                r
             }
         };
-        if ps > limit {
-            return Ok(());
+        let mut week = st.date.days();
+        while weekday(week) != s.wkst {
+            week -= 1;
+        }
+        let day = st.date.days();
+        let unit = match s.freq {
+            Freq::Hourly => 3600,
+            Freq::Minutely => 60,
+            _ => 1,
+        };
+        let sub = st.civil_seconds() - st.civil_seconds().rem_euclid(unit);
+        let walk_done = if range_end {
+            Some(true)
+        } else if s.never {
+            Some(false)
+        } else {
+            None
+        };
+        let floor = if walk_done.is_some() {
+            i64::MAX
+        } else {
+            i64::MIN
+        };
+        OracleStream {
+            plan,
+            pending,
+            floor,
+            limit,
+            year,
+            month_day,
+            week,
+            day,
+            sub,
+            unit,
+            cache,
+            last: false,
+            emitted: 0,
+            walk_done,
+            end: None,
+            budgeted: true,
+        }
+    }
+
+    pub(crate) fn end_reason(&self) -> Option<EndReason> {
+        self.end
+    }
+
+    pub(crate) fn detach_budget(&mut self, idle: &Meter) {
+        self.budgeted = false;
+        self.plan.meter = idle.clone();
+    }
+
+    fn finish_walk(&mut self, range_end: bool) {
+        self.walk_done = Some(range_end);
+        self.floor = i64::MAX;
+    }
+
+    fn finish(&mut self, why: EndReason) {
+        self.walk_done.get_or_insert(false);
+        self.floor = i64::MAX;
+        self.pending.clear();
+        if self.end.is_none() {
+            self.end = Some(why);
+        }
+    }
+
+    fn floor_of(&self, civil: i64) -> i64 {
+        match &self.plan.kind {
+            Kind::Zoned(tz) => tz::key_floor(tz, civil),
+            _ => civil,
+        }
+    }
+
+    /// Advance one period into `pending` and update `floor`, or set `walk_done`.
+    fn step_period(&mut self) {
+        if self.last {
+            self.finish_walk(true);
+            return;
+        }
+        if self.budgeted {
+            if !self.plan.meter.tick() {
+                self.finish_walk(false);
+                return;
+            }
+        } else {
+            steps::tick();
+        }
+        let res: CalResult<(i64, i64, BTreeSet<i64>)> = (|| {
+            let s = &self.plan.spec;
+            let cal = s.cal.as_ref();
+            let i = s.interval;
+            let st = s.start;
+            let cache = &mut self.cache;
+            match s.freq {
+                Freq::Yearly if s.week_years => {
+                    let (lo, hi) = (
+                        scan_week1(self.year, s.wkst),
+                        scan_week1(self.year + 1, s.wkst),
+                    );
+                    if lo * 86_400 > self.limit {
+                        self.finish_walk(false);
+                        return Ok((0, 0, BTreeSet::new()));
+                    }
+                    let mut d = BTreeSet::new();
+                    for z in lo..hi {
+                        if day_ok_scan(s, z, cache)? {
+                            d.insert(z);
+                        }
+                    }
+                    match i32::try_from(i).ok().and_then(|i| self.year.checked_add(i)) {
+                        Some(ny) => self.year = ny,
+                        None => self.last = true,
+                    }
+                    Ok((lo * 86_400, hi * 86_400, d))
+                }
+                Freq::Yearly => {
+                    let inside = if self.year == s.start_cal.year {
+                        st.date.days()
+                    } else {
+                        cal.year_start(self.year)?
+                    };
+                    let (lo, hi) = scan_year(cal, inside, cache)?;
+                    if lo * 86_400 > self.limit {
+                        self.finish_walk(false);
+                        return Ok((0, 0, BTreeSet::new()));
+                    }
+                    let d = grid_days(s, self.year, None, cache)?;
+                    // ADR-0061 (B1): check the next year after building this one.
+                    match i32::try_from(i).ok().and_then(|i| self.year.checked_add(i)) {
+                        Some(ny) => self.year = ny,
+                        None => self.last = true,
+                    }
+                    Ok((lo * 86_400, hi * 86_400, d))
+                }
+                Freq::Monthly => {
+                    let (lo, hi) = scan_month(cal, self.month_day, cache)?;
+                    if lo * 86_400 > self.limit {
+                        self.finish_walk(false);
+                        return Ok((0, 0, BTreeSet::new()));
+                    }
+                    let cd = cal.date_from_days(lo)?;
+                    let d = grid_days(s, cd.year, Some(cd.month), cache)?;
+                    let mut next = hi;
+                    for _ in 1..i {
+                        match scan_month(cal, next, cache) {
+                            Ok((_, h)) => next = h,
+                            Err(OutOfRange) => break,
+                        }
+                    }
+                    self.month_day = next;
+                    Ok((lo * 86_400, hi * 86_400, d))
+                }
+                Freq::Weekly => {
+                    let mut d = BTreeSet::new();
+                    for z in self.week..self.week + 7 {
+                        if day_ok_scan(s, z, cache)? {
+                            d.insert(z);
+                        }
+                    }
+                    let r = (self.week * 86_400, (self.week + 7) * 86_400, d);
+                    self.week += 7 * i;
+                    Ok(r)
+                }
+                Freq::Daily => {
+                    let mut d = BTreeSet::new();
+                    if day_ok_scan(s, self.day, cache)? {
+                        d.insert(self.day);
+                    }
+                    let r = (self.day * 86_400, (self.day + 1) * 86_400, d);
+                    self.day += i;
+                    Ok(r)
+                }
+                _ => {
+                    let z = self.sub.div_euclid(86_400);
+                    let mut d = BTreeSet::new();
+                    if day_ok_scan(s, z, cache)? {
+                        d.insert(z);
+                    }
+                    let r = (self.sub, self.sub + self.unit, d);
+                    self.sub += i * self.unit;
+                    Ok(r)
+                }
+            }
+        })();
+        if self.walk_done.is_some() {
+            return;
+        }
+        let (ps, pe, days) = match res {
+            Ok(v) => v,
+            Err(OutOfRange) => {
+                self.finish_walk(true);
+                return;
+            }
+        };
+        if ps > self.limit {
+            self.finish_walk(false);
+            return;
         }
         if DateTime::from_civil_seconds(ps).date.year > MAX_YEAR {
-            return Err(OutOfRange);
+            self.finish_walk(true);
+            return;
         }
-        // ADR-0059: a period with a candidate day the calendar cannot
-        // represent (SKIP=FORWARD past its last day) is the range end; none
-        // of its instances are emitted, since BYSETPOS and SKIP select over
-        // the whole period.
+        let s = &self.plan.spec;
+        let cal = s.cal.as_ref();
+        // ADR-0059: a period with an unrepresentable candidate day is the range end.
         for &z in &days {
-            cal.date_from_days(z)?;
+            if cal.date_from_days(z).is_err() {
+                self.finish_walk(true);
+                return;
+            }
         }
-        // Grid days may lie outside [ps, pe) after a SKIP adjustment; the
-        // time scan for YEARLY/MONTHLY therefore covers all of them.
         let (tlo, thi) = if matches!(s.freq, Freq::Yearly | Freq::Monthly) {
             (i64::MIN, i64::MAX)
         } else {
@@ -589,23 +654,91 @@ fn walk(plan: &Plan, horizon: DateTime, found: &mut BTreeMap<i64, Occurrence>) -
         };
         for c in by_set_pos(times(s, &days, tlo, thi), &s.by_set_pos) {
             if c.date.year > MAX_YEAR {
-                return Err(OutOfRange);
+                self.finish_walk(true);
+                return;
             }
-            match plan.materialize(c) {
+            match self.plan.materialize(c) {
                 Ok(Some(o)) => {
                     let k = o.key();
-                    if k >= plan.dtstart_key {
-                        let o = if k == plan.dtstart_key {
-                            plan.dtstart.clone()
+                    if k >= self.plan.dtstart_key {
+                        let o = if k == self.plan.dtstart_key {
+                            self.plan.dtstart.clone()
                         } else {
                             o
                         };
-                        found.entry(k).or_insert(o);
+                        self.pending.entry(k).or_insert(o);
                     }
                 }
                 Ok(None) => {}
-                Err(_) => return Err(OutOfRange),
+                Err(_) => {
+                    self.finish_walk(true);
+                    return;
+                }
             }
+        }
+        // Any later period starts at civil time >= `pe` and (with SKIP=BACKWARD
+        // on YEARLY/MONTHLY) can emit at earliest 1 day before its start.
+        let back = s.skip == Skip::Backward && matches!(s.freq, Freq::Yearly | Freq::Monthly);
+        let next_civil = pe.saturating_sub(if back { 86_400 } else { 0 });
+        self.floor = self.floor_of(next_civil);
+    }
+}
+
+impl Iterator for OracleStream {
+    type Item = Occurrence;
+
+    fn next(&mut self) -> Option<Occurrence> {
+        if self.end.is_some() {
+            return None;
+        }
+        loop {
+            let ready = self
+                .pending
+                .first_key_value()
+                .is_some_and(|(&k, _)| k < self.floor || self.walk_done.is_some());
+            if ready {
+                let (&k, _) = self.pending.first_key_value().expect("non-empty");
+                if !self.plan.until_exempt(k) && self.plan.until_key.is_some_and(|u| k > u) {
+                    self.finish(EndReason::Until);
+                    return None;
+                }
+                if self
+                    .plan
+                    .count
+                    .is_some_and(|c| self.emitted >= u64::from(c))
+                {
+                    self.finish(EndReason::Count);
+                    return None;
+                }
+                let (_, o) = self.pending.pop_first().expect("non-empty");
+                self.emitted += 1;
+                return Some(o);
+            }
+            if let Some(range_end) = self.walk_done {
+                let mut why = if range_end {
+                    EndReason::RangeEnd
+                } else {
+                    EndReason::Exhausted
+                };
+                if why == EndReason::RangeEnd {
+                    if self
+                        .plan
+                        .count
+                        .is_some_and(|c| self.emitted >= u64::from(c))
+                    {
+                        why = EndReason::Count;
+                    } else if self
+                        .plan
+                        .until_key
+                        .is_some_and(|u| u <= self.plan.range_end_key())
+                    {
+                        why = EndReason::Until;
+                    }
+                }
+                self.finish(why);
+                return None;
+            }
+            self.step_period();
         }
     }
 }

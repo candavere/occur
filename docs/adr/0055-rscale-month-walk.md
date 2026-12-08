@@ -9,19 +9,15 @@ Accepted
 
 ## Context
 
-RSCALE=CHINESE;FREQ=MONTHLY;BYMONTH=11L ran past 120 s with no output, and the time grew with the square of the span (10 instances 0.34 s, 20 instances 1.8 s, 40 instances 8.75 s): `Gen::month_at(k)` stepped from DTSTART to period k for every k, one calendar year at a time, asking the calendar for each year's months.
+Stepping `Gen::month_at(k)` from DTSTART for every period caused quadratic runtime on sparse RSCALE rules such as `RSCALE=CHINESE;FREQ=MONTHLY;BYMONTH=11L`.
 
 ## Decision
 
-Period k's month is reached from the last visited period (`Gen::last_month`), not from DTSTART, and the months of recently visited years are cached (`MonthWalk`, 8 years). Gregorian keeps its closed form.
+Period k's month is reached incrementally from the last visited period (`Gen::last_month`), caching the months of up to 8 recently visited years (`MonthWalk`). Gregorian keeps closed-form month arithmetic.
 
 ## Consequences
 
-The unbounded 11L rule reaches the range end in about 0.07 s in a release build (`scripts/range_repros.sh`). The test bound is a count of calendar operations, not a time: `monthly_leap_month_rule_reaches_the_range_end_in_linear_steps` in `crates/occur-icu/tests/range_end.rs` counts them through a wrapping `Calendar` (404,143 from 2026 to the range end, about 4 per month) and fails above 1,250,000, so it cannot fail on a slow runner. A BENCHMARKS.md row times it.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: the 0.07 s figure above was measured on the Linux aarch64 VM the maintainer retired; it records the fix, it is not a performance claim. The test bound is the count of calendar operations.
+The unbounded Chinese 11L rule visits 404,143 calendar operations from 2026 to the range end (asserted `< 1,250,000` in `monthly_leap_month_rule_reaches_the_range_end_in_linear_steps`) and finishes in ~15 ms (`docs/BENCHMARKS.md`).
 
 ## Tests
 

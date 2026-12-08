@@ -9,6 +9,13 @@ cd "$(dirname "$0")/../.."
 TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 CASES=${1:-600}
 SEED=${2:-7}
+if ! pkg-config --exists icu-i18n 2>/dev/null && command -v brew >/dev/null 2>&1; then
+  ICU_PREFIX=$(brew --prefix icu4c 2>/dev/null || true)
+  if [ -n "$ICU_PREFIX" ] && [ -d "$ICU_PREFIX/lib/pkgconfig" ]; then
+    PKG_CONFIG_PATH="$ICU_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    export PKG_CONFIG_PATH
+  fi
+fi
 # shellcheck disable=SC2046 # pkg-config prints several flags that must split into separate words
 gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical)
 cargo build $OFFLINE --release -p occur-cli

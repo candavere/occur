@@ -1,5 +1,5 @@
 {
-  "name": "@occur/rrule",
+  "name": "occur-rrule",
   "version": "0.2.0",
   "private": true,
   "description": "RFC 5545 recurrence-set expansion (WebAssembly build of the Occur Rust library). Experimental, unpublished.",

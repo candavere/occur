@@ -202,3 +202,71 @@ fn cartesian_dos_inputs() {
     }
     assert!(checked >= 6, "{checked} inputs checked");
 }
+
+#[test]
+fn oracle_and_cursor_agree_on_conformance_cases_and_oracle_is_lazy() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("conformance/v1/cases");
+    let mut checked = 0usize;
+    let mut files: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "jsonl"))
+        .collect();
+    files.sort();
+    for path in files {
+        let content = fs::read_to_string(&path).unwrap();
+        for line in content.lines().filter(|l| !l.trim().is_empty()) {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            if v["expect"]["kind"].as_str() != Some("instances") {
+                continue;
+            }
+            let input = v["input"].as_str().unwrap();
+            // Skip RSCALE cases in core crate tests (handled in occur-icu) and
+            // exotic compat flags if rejected under strict.
+            let Ok(set) = RecurrenceSet::parse(input) else {
+                continue;
+            };
+            let set = set
+                .clone()
+                .with_options(set.options().clone().with_step_budget(u64::MAX))
+                .unwrap();
+            let Ok(it) = set.iter() else { continue };
+            let cursor_items: Vec<_> = it.take(32).collect();
+            let last_local = cursor_items
+                .last()
+                .map(|o| o.local())
+                .unwrap_or_else(|| set.dtstart().civil());
+            let horizon = DateTime::from_civil_seconds(last_local.civil_seconds() + 3 * 3600);
+            if horizon.civil_seconds() - set.dtstart().civil().civil_seconds() > 366 * 86_400 {
+                continue;
+            }
+            let cut = set.complete_below(horizon);
+            let a: Vec<_> = set.expand(Strategy::Cursor, horizon, 32).unwrap();
+            let b: Vec<_> = set.expand(Strategy::Oracle, horizon, 32).unwrap();
+            assert_eq!(
+                a, b,
+                "conformance parity failed for {}:\n{}",
+                v["id"], input
+            );
+            assert!(a.iter().all(|o| o.key() <= cut));
+            checked += 1;
+        }
+    }
+    assert!(
+        checked >= 50,
+        "expected >= 50 conformance cases, got {checked}"
+    );
+
+    // Strategy::Oracle walks lazily: a 10-year horizon on SECONDLY with limit=3
+    // must answer cleanly within a tiny step budget instead of expanding 10 years upfront.
+    let secondly = RecurrenceSet::parse_with(
+        "DTSTART:20250101T000000Z\nRRULE:FREQ=SECONDLY",
+        &occur::options::Options::default().with_step_budget(20),
+    )
+    .unwrap();
+    let far = DateTime::from_civil_seconds(
+        secondly.dtstart().civil().civil_seconds() + 10 * 365 * 86_400,
+    );
+    let got = secondly.expand(Strategy::Oracle, far, 3).unwrap();
+    assert_eq!(got.len(), 3);
+}

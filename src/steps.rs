@@ -72,16 +72,15 @@ pub(crate) fn add(_k: u64) {}
 /// [`Options::step_budget`](crate::options::Options::step_budget); the walks stop
 /// once it is spent, and the call returns
 /// [`Error::StepBudgetExceeded`](crate::Error::StepBudgetExceeded) instead
-/// of a result. Lazy iterators get an unlimited meter: each `next` is
-/// bounded by the termination limits of ADR-0010, and the caller decides
-/// how many to take.
+/// of a result. Lazy iterators meter setup and analysis against the set's
+/// step budget before iteration begins.
 ///
-/// End state, build step 3c: a metered call takes its counter from the
+/// A metered call takes its counter from the
 /// set's [`MeterPool`] when no other call holds it, so it does not
 /// allocate; the cell returns to the pool when the call's last `Meter`
 /// clone is dropped.
 #[derive(Debug)]
-pub(crate) struct Meter(Option<alloc::sync::Arc<MeterCell>>);
+pub(crate) struct Meter(alloc::sync::Arc<MeterCell>);
 
 #[derive(Debug)]
 pub(crate) struct MeterCell {
@@ -108,10 +107,9 @@ impl MeterCell {
 
 impl Clone for Meter {
     fn clone(&self) -> Meter {
-        if let Some(c) = &self.0 {
-            c.holders
-                .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
-        }
+        self.0
+            .holders
+            .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         Meter(self.0.clone())
     }
 }
@@ -119,11 +117,9 @@ impl Clone for Meter {
 impl Drop for Meter {
     fn drop(&mut self) {
         use core::sync::atomic::Ordering;
-        if let Some(c) = &self.0
-            && c.holders.fetch_sub(1, Ordering::AcqRel) == 1
-        {
+        if self.0.holders.fetch_sub(1, Ordering::AcqRel) == 1 {
             // The last holder of the call is gone: the cell is free.
-            c.busy.store(false, Ordering::Release);
+            self.0.busy.store(false, Ordering::Release);
         }
     }
 }
@@ -150,7 +146,7 @@ impl MeterPool {
             c.used.set(0);
             c.budget.set(budget);
             c.holders.store(1, Ordering::Release);
-            return Meter(Some(self.0.clone()));
+            return Meter(self.0.clone());
         }
         Meter::with_budget(budget)
     }
@@ -213,29 +209,15 @@ impl Counter {
 }
 
 impl Meter {
-    /// A meter that never runs out (lazy iterators).
-    pub(crate) const fn unlimited() -> Meter {
-        Meter(None)
-    }
-
     pub(crate) fn with_budget(budget: u64) -> Meter {
-        Meter(Some(alloc::sync::Arc::new(MeterCell::new(budget, true, 1))))
-    }
-
-    pub(crate) fn is_limited(&self) -> bool {
-        self.0.is_some()
+        Meter(alloc::sync::Arc::new(MeterCell::new(budget, true, 1)))
     }
 
     /// Count one step. `false` once the budget is spent: the walk must stop.
     pub(crate) fn tick(&self) -> bool {
         tick();
-        match &self.0 {
-            None => true,
-            Some(c) => {
-                let used = c.used.bump(1);
-                used < c.budget.get()
-            }
-        }
+        let used = self.0.used.bump(1);
+        used < self.0.budget.get()
     }
 
     /// Count `k` more steps at once: candidates a period materializes
@@ -246,24 +228,17 @@ impl Meter {
             return true;
         }
         add(k);
-        match &self.0 {
-            None => true,
-            Some(c) => {
-                let before = c.used.bump(k);
-                before.saturating_add(k) <= c.budget.get()
-            }
-        }
+        let before = self.0.used.bump(k);
+        before.saturating_add(k) <= self.0.budget.get()
     }
 
     /// Whether a walk stopped because the budget was spent.
     pub(crate) fn exceeded(&self) -> bool {
-        self.0
-            .as_ref()
-            .is_some_and(|c| c.used.get() > c.budget.get())
+        self.0.used.get() > self.0.budget.get()
     }
 
     pub(crate) fn budget(&self) -> u64 {
-        self.0.as_ref().map_or(u64::MAX, |c| c.budget.get())
+        self.0.budget.get()
     }
 }
 

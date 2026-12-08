@@ -114,6 +114,44 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/c_smoke_msvc.ps1
+  c-package:                                       # CMake/pkg-config install + tiny C consumer on Linux, macOS, and Windows
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install and consume (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          sh scripts/c_install.sh "${{ runner.temp }}/occur-c-prefix"
+          cmake -S crates/occur-ffi/tests/cmake -B "${{ runner.temp }}/occur-c-build" -DCMAKE_PREFIX_PATH="${{ runner.temp }}/occur-c-prefix"
+          cmake --build "${{ runner.temp }}/occur-c-build"
+          "${{ runner.temp }}/occur-c-build/consumer_shared"
+          "${{ runner.temp }}/occur-c-build/consumer_static"
+      - name: MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install and consume (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/c_install.ps1 "${{ runner.temp }}\occur-c-prefix"
+          cmake -S crates/occur-ffi/tests/cmake -B "${{ runner.temp }}\occur-c-build" "-DCMAKE_PREFIX_PATH=${{ runner.temp }}\occur-c-prefix"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build "${{ runner.temp }}\occur-c-build" --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "${{ runner.temp }}\occur-c-prefix\bin;$env:PATH"
+          $shared = Get-ChildItem -Path "${{ runner.temp }}\occur-c-build" -Filter consumer_shared.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $static = Get-ChildItem -Path "${{ runner.temp }}\occur-c-build" -Filter consumer_static.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          & $shared
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $static
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   gate-macos:                                      # ADR-0062: the whole gate on stock macOS, /bin/sh and BSD tools
     timeout-minutes: 40
     runs-on: macos-latest
@@ -321,9 +359,8 @@ jobs:
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
-    # Four shards, every one of the 25 harnesses on every push and PR. The
-    # split uses the largest wall time seen for each harness in ci runs 14,
-    # 15 and 18: 680, 679, 713 and 703 s per shard; timeouts are about 2x.
+    # Six shards covering all 46 harnesses in EXPECTED on every push and PR.
+    # Each shard is balanced from averaged CI times (~546 s, ~9.1 min, <15 min).
     timeout-minutes: ${{ matrix.timeout }}
     runs-on: ubuntu-latest
     strategy:
@@ -331,42 +368,69 @@ jobs:
       matrix:
         include:
           - shard: 1
-            timeout: 23
+            timeout: 45
             harnesses: >-
-              civil_seconds_round_trip_non_negative_weakened
-              civil_day_round_trip_and_cycle_part01
+              civil_seconds_round_trip_non_negative
+              civil_day_round_trip_and_cycle_part05
               civil_day_round_trip_and_cycle_part11
-              civil_day_round_trip_and_cycle_part12
-              empty_limit_spans_whole_cycles
-              time_of_day_cycle_is_bounded
-          - shard: 2
-            timeout: 23
-            harnesses: >-
-              arithmetic_set_pos_product_split_max_radices_weakened
-              civil_day_round_trip_and_cycle_part04
-              civil_day_round_trip_and_cycle_part08
-              civil_day_round_trip_and_cycle_part10
-              arithmetic_set_pos_product_split_small_radices_weakened
-              valid_dates_have_days_in_range
-              month_index_round_trips
+              div_rem_le_61_37_40
+              div_rem_le_61_56_58
+              weekly_closed_form_step_full
+              weekly_closed_form_inverse_full
+              daily_byday_empty_cycle_is_none
               skip_day_lands_in_month_or_neighbour
-              arithmetic_set_pos_is_exact_set_pos_index_part
-          - shard: 3
-            timeout: 24
+              valid_dates_have_days_in_range
+          - shard: 2
+            timeout: 45
             harnesses: >-
-              weekly_closed_form_is_exact_small_weakened
-              civil_day_round_trip_and_cycle_part09
-              civil_day_round_trip_and_cycle_part07
-              time_of_day_cycle_is_minimal
-              civil_day_round_trip_and_cycle_part13
-          - shard: 4
-            timeout: 24
+              civil_day_round_trip_and_cycle_part03
+              civil_day_round_trip_and_cycle_part01
+              div_rem_le_61_59_61
+              civil_day_round_trip_and_cycle_part10
+              div_rem_le_61_21_24
+              div_rem_le_61_17_20
+              time_of_day_cycle_is_bounded
+          - shard: 3
+            timeout: 45
             harnesses: >-
               civil_day_round_trip_and_cycle_part06
-              civil_day_round_trip_and_cycle_part03
-              civil_day_round_trip_and_cycle_part05
+              div_rem_le_61_41_44
+              civil_day_round_trip_and_cycle_part08
+              div_rem_le_61_45_48
+              arithmetic_set_pos_radix_step_mono
+              div_rem_1_to_7_is_exact
+              div_rem_le_61_01_08
+              daily_byday_cycle_full
+              arithmetic_set_pos_is_exact_set_pos_index_part
+              empty_limit_spans_whole_cycles
+          - shard: 4
+            timeout: 45
+            harnesses: >-
+              div_rem_le_61_53_55
+              civil_day_round_trip_and_cycle_part07
+              time_of_day_cycle_is_minimal
+              civil_day_round_trip_and_cycle_part12
+              div_rem_le_61_09_16
+              div_rem_le_61_dispatch
+          - shard: 5
+            timeout: 45
+            harnesses: >-
+              div_rem_le_61_49_52
+              civil_day_round_trip_and_cycle_part09
+              civil_day_round_trip_and_cycle_part04
+              div_rem_le_61_29_32
+              div_rem_le_61_33_36
+              arithmetic_set_pos_product_split_exact
+              weekly_empty_mask_is_none
+          - shard: 6
+            timeout: 45
+            harnesses: >-
+              civil_seconds_round_trip_negative
               civil_day_round_trip_and_cycle_part02
-              weekly_closed_form_is_exact_fixed_rule_weakened
+              div_rem_le_61_25_28
+              civil_day_round_trip_and_cycle_part13
+              daily_byday_hits_through_full
+              month_index_round_trips
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2

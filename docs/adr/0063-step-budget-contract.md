@@ -9,27 +9,22 @@ Accepted
 
 ## Context
 
-Round 6 left one residual cost (ADR-0061): `nth` on a set with no closed form walked every member up to the index, and a COUNT rule asked for an index past its end walked up to COUNT members to tell Count from RangeEnd. On round 6, `occur --nth 18446744073709551615` on a zoned `FREQ=SECONDLY;COUNT=4294967295` rule, the same with 2^63, and zoned SECONDLY `--nth 100000000` each ran past 30 s; `--nth 1000000` took 0.5 s. `between` with COUNT or with overrides scanned from DTSTART. Nothing bounded the work of one public call.
+Arbitrarily sparse rules or huge `nth`/`between` queries without closed forms must fail with a deterministic error instead of hanging.
 
 ## Decision
 
-A step is one period visited by the cursor, the reverse cursor or the oracle (the unit of `occur::steps`). Every public call that is not a lazy iterator gets a fresh step budget, `Options::step_budget`, default `DEFAULT_STEP_BUDGET` = 2,000,000 (about one second of zoned SECONDLY walking on the reference machine): `nth`, `nth_or_end`, `end_reason`, `between`, `between_keys`, `contains`, `expand`, and the collecting forms of `iter_rev` and `iter_rev_from`. One budget covers the whole call, every RRULE of a union, EXDATE, RDATE and overrides included. When it is spent the walk stops and the call returns `Error::StepBudgetExceeded { steps }`, never a partial or wrong answer; the CLI prints the message and exits 3 (an internal error is now exit 4). Lazy iterators (`iter`, `instances`, `rule_occurrences`, the reverse iterator of a set without COUNT or overrides) are not budgeted: each `next` is bounded by the termination limits of ADR-0010 and ADR-0054, and the caller decides how many to take. Before any walk: a uniform rule answers by its closed form (ADR-0036); when every RRULE has COUNT and the index is at or past the sum of the COUNTs, the RDATEs and the overrides, the answer is `Nth::Beyond { bound }` with zero periods visited (the CLI exits 1 and names the bound); `end_reason` gives the reason within the budget when the caller wants it. `between` starts at the window when a rule has no COUNT, when a COUNT rule's closed form counts the instances before the window's period, and when every override is RANGE=THISINSTANCE; otherwise it walks from DTSTART within the budget. An RSCALE sub-daily rule whose reachable times never fall on a BYDAY weekday ends at once (`Plan::sub_daily_unreachable` runs the weekday part of the joint analysis for every calendar).
+A step counts one period visited (or one candidate when a period materializes more than one, plus sub-daily emptiness steps and VTIMEZONE onset steps, reusing one cell per set without extra allocation). Every non-lazy query (`nth`, `nth_or_end`, `end_reason`, `between`, `between_keys`, `contains`, `expand`, collecting `iter_rev*`) runs under `Options::step_budget` (default `DEFAULT_STEP_BUDGET = 2,000,000`), returning `Error::StepBudgetExceeded { steps }` when exhausted (CLI exit 3; internal error exit 4). `occur::options::DEFAULT_COLLECTION_LIMIT` (`100,000`) bounds binding list calls. `between` starts near the window for unbounded rules, closed-form COUNT rules, `THISINSTANCE` overrides, and `THISANDFUTURE` overrides (`window_start - max_shift + 52h`); Tier 2 cycle jumping charges periods symmetrically with the walk. Lazy iterators (`iter`, `instances`, un-COUNTed `iter_rev`) remain unbudgeted and rely on ADR-0010/ADR-0054 limits. ADRs are frozen at ADR-0063; new decisions go in CHANGELOG.md and existing ADRs stay accurate via in-place edits.
 
 ## Consequences
 
-The B1 commands answer in milliseconds (exit 1); zoned SECONDLY `--nth 100000000` exits 3 after about one second. `nth` and `nth_or_end` take `u64`, so no index is narrowed to `usize` on 32-bit targets (round 7, B7). The uncapped differential no longer skips indexes: a walked index is compared with iteration, and a budget error is counted and must come after the whole budget. This supersedes the residual-cost paragraph of ADR-0061. ADRs are frozen after this one.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 3: a step is one period visited, or one step per candidate when a cursor period materializes more than one, so a period of millions of candidates cannot outrun the budget (SECURITY.md). Rules with at most one candidate per period cost what they did. The timings quoted in this ADR were measured on the Linux aarch64 VM that the maintainer retired on 2026-12-03; they are a record of the bugs and the decision, not performance claims.
-- End state (unreleased, version to be chosen by the maintainer): Build step 3b: the two analyses that ran outside the step budget, the sub-daily emptiness analysis and the VTIMEZONE onset walk, are metered (see ADR-0010 and ADR-0035). `occur::options::DEFAULT_COLLECTION_LIMIT` (100,000) is the documented default list size for the language bindings when the caller gives no limit; the library's own calls do not apply it.
-- End state (unreleased, version to be chosen by the maintainer): Build step 3c: a metered call takes its step counter from a cell the set keeps instead of allocating one (a fresh one only when another call holds it). The Tier 2 cycle count of `nth` charges each period it builds as the walk does (one step, or one per candidate; the period holding the answer only up to the answer), so it never charges more than the walk to the same instance; when a whole cycle holds no candidate it returns to the walk, which pays its own proof of exhaustion again. `between` with a THISANDFUTURE override walks from the window's start minus the largest shift plus 52 hours, metered as before.
+All query calls terminate predictably within bounded steps across both Rust and bindings (`adoption.rs`, `exit_codes.rs`, `analysis_budget.rs`, `candidate_budget.rs`).
 
 ## Tests
 
 - [`crates/occur-icu/tests/adoption.rs`](../../crates/occur-icu/tests/adoption.rs)
 - [`crates/occur-cli/tests/exit_codes.rs`](../../crates/occur-cli/tests/exit_codes.rs)
 - [`crates/occur-icu/tests/limits_differential.rs`](../../crates/occur-icu/tests/limits_differential.rs)
+- [`tests/analysis_budget.rs`](../../tests/analysis_budget.rs)
 
 ## Sources
 

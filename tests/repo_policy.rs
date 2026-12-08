@@ -271,15 +271,23 @@ fn reports_are_generated_not_typed() {
     }
 }
 
-/// Owner decision, 2026-12-03 06:01 IST: no benchmark numbers, no Apple
-/// Silicon table and no speed claims are published until the maintainer's
-/// Mac strict run exists, and the retired Linux VM run is gone.
+/// Benchmark docs record the measured Apple Silicon Mac strict run, with no
+/// stale pending notices, retired Linux VM numbers, or hype wording.
 #[test]
-fn benchmarks_are_pending_until_the_mac_run() {
-    for f in ["docs/BENCHMARKS.md", "docs/reference/benchmarks.md"] {
-        assert!(read(f).contains("pending: Mac strict run"), "{f}");
+fn benchmarks_are_measured_not_pending() {
+    for f in [
+        "docs/BENCHMARKS.md",
+        "docs/reference/benchmarks.md",
+        "docs/benchmark-rrule.md",
+        "docs/reference/README.md",
+        "docs/migration/rust-rrule.md",
+    ] {
+        let text = read(f);
+        assert!(!text.contains("pending: Mac strict run"), "{f}");
+        assert!(!text.contains("OPENCODE_BENCH_MAC.md"), "{f}");
     }
-    assert!(read("docs/benchmark-rrule.md").contains("pending: Mac strict run"));
+    assert!(read("docs/BENCHMARKS.md").contains("arm64"));
+    assert!(read("docs/benchmark-rrule.md").contains("measured (Mac strict run)"));
     assert!(!root().join("docs/verification/bench-rrule.txt").exists());
     let mut docs = vec![
         "README.md".to_string(),

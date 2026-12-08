@@ -2,12 +2,12 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # Occur for JavaScript (WebAssembly)
 
-**Experimental, unpublished, and not supported yet.** Nothing is published
-to npm. The package name is one setting, `"name"` in `package.json`; it is
-`@occur/rrule` for now and is not decided (see "Package name" below).
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. Nothing is published to npm (`"private":
+true`); the package name is `occur-rrule` (see "Package name" below).
 
 ```js
-import { parse } from "@occur/rrule";
+import { parse } from "occur-rrule";
 
 for (const t of parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "TZID=Europe/Berlin:20260105T090000")) {
   console.log(String(t)); // first 2026-01-05T09:00:00+01:00[Europe/Berlin]
@@ -74,13 +74,10 @@ WebAssembly module instead of a native binary.
 
 ## Package name
 
-npm's unscoped `occur` is taken (version 0.1.3). `@occur/rrule` needs the
-npm scope `occur`: a read-only registry check (2026-12-03 UTC) found no package
-under either `@occur/rrule` or `occur-rrule`, and the registry answers for
-the `occur` scope as for an existing one, not as for an unknown one, so the
-scope looks held; who holds it was not checked. The fallback is
-`occur-rrule`. Change `"name"` in `package.json`; the README quickstart and
-its test read it from there.
+The package name in `package.json` is `occur-rrule` (with `"private":
+true`). Unscoped `occur` was already taken on npm, so the WebAssembly
+package uses `occur-rrule`. Change `"name"` in `package.json` only; the
+README quickstart and its test read it from there.
 
 ## Building and testing
 

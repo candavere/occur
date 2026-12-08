@@ -9,19 +9,15 @@ Accepted
 
 ## Context
 
-The brief forbids invented results.
+Generated compliance and benchmark reports must reflect real tool runs and stay reproducible.
 
 ## Decision
 
-CONFORMANCE.md is written by `scripts/conformance.sh` from command output (test counts per suite, clippy, fmt, checks, smoke tests) plus the recorded Kani, fuzz and libical runs, labelled with machine, toolchain and date. BENCHMARKS.md is written by `scripts/bench_report.sh` from one labelled `cargo bench --offline --bench expand` run. Anything not run is listed as not run.
+CONFORMANCE.md is written deterministically by `scripts/conformance.sh` from real command outputs (`cargo test`, clippy, fmt, license/SPDX/leak checks, binding smoke tests, `conformance/v1` CLI/C runs, shellcheck, mdBook, lychee) plus recorded verification logs in `docs/verification/`, carrying no timestamps, host names, or durations so consecutive runs produce zero byte diff. BENCHMARKS.md is written by `scripts/bench_report.sh` from `cargo bench --bench expand` and `cargo bench -p occur-icu --bench rscale` output with host architecture, CPU count, and `rustc` version.
 
 ## Consequences
 
-Numbers are specific to the machine that ran them. Output paths are made repo-relative before they are written (`scripts/relpaths.py`, ADR-0050), so the reports name no directory of that machine.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: docs/CONFORMANCE.md no longer embeds the retired benchmark run (`scripts/conformance.sh` dropped `bench-rrule` from its list of recorded files, and docs/verification/bench-rrule.txt is deleted). docs/BENCHMARKS.md holds a pending notice until `scripts/bench_report.sh` is run on the Mac.
+All paths are normalized through `scripts/relpaths.py` before writing; any unrun optional tool is reported as not run rather than invented.
 
 ## Tests
 

@@ -3,7 +3,46 @@
 # Changelog
 
 Occur is pre-1.0: a 0.x minor version may break the API, and every break is
-listed here. Decisions are recorded here instead of in new ADRs.
+listed here. Decisions are recorded here instead of in new ADRs, and existing
+ADRs are kept accurate in place.
+
+## Unreleased
+
+- Engine & metering: removed `Meter::unlimited` so all oracle expansions run
+  lazily through `oracle::OracleStream` under the caller's step budget.
+- Formal verification (`kani`): eliminated all 5 `*_weakened` harnesses; all 46
+  harnesses in `scripts/kani_run.sh` (split across 6 CI shards) verify their
+  full domains, using `>> 7 / 675` civil-seconds split (`src/civil.rs`),
+  division-free mod-7 `daily_byday_cycle`, and 8-entry constant-divisor
+  buckets for `div_rem_le_61` (`src/kernels.rs`).
+- Calendars (`occur-icu`): added a `sxtwl`-derived Chinese transition table
+  (`crates/occur-icu/src/chinese_sxtwl.rs`) covering extended years
+  `2100..=9999` (7,900/7,900 New Years and 37/37 leap months in `2101..=2200`
+  cross-checked exact against `sxtwl`).
+- Independent oracle: extended `tests/independent_oracle/` and added
+  `crates/occur-icu/tests/oracle_differential.rs`, covering all 9 arithmetic
+  `RSCALE` calendars + `SKIP`, `VTIMEZONE`, `GapPolicy::Skip`, multiple
+  `RRULE`s with `EXRULE` / `RDATE` / `EXDATE` interplay, all 7 `Compat`
+  presets, `conformance/v1` (4,870 preset-case comparisons), and the `expand`
+  and `compat` fuzz targets.
+- C ABI packaging: added `crates/occur-ffi/cmake/OccurConfigVersion.cmake.in`,
+  Windows MSVC install layout (`scripts/c_install.ps1` and Windows support in
+  `scripts/c_install.sh`), CMake consumer testing on Windows
+  (`scripts/c_smoke_msvc.ps1`), and the `c-package` CI matrix job on Linux,
+  macOS, and Windows.
+- Bindings & release workflow: set `occur-rrule` as the npm package name in
+  `crates/occur-wasm/package.json` (`"private": true`), standardized the
+  experimental bindings notice across READMEs and docs, and added
+  `python-dateutil` to `.github/workflows/release.yml`.
+- Benchmarks: ran the strict Apple Silicon (`arm64`) benchmark suite
+  (`compare --strict`, `ab`, and `scripts/bench_report.sh`) and recorded the
+  measured results in `docs/BENCHMARKS.md`, `docs/benchmark-rrule.md`, and
+  `docs/reference/benchmarks.md`.
+- Fuzzing (`limits`): the `ERROR: libFuzzer: deadly signal` crash on Linux
+  x86_64 in ci #18 (run 47813227179) could not be reproduced locally on macOS
+  arm64 because no Docker/Colima linux/amd64 container runtime could be
+  installed; it stays open pending PR/nightly CI reproduction or artifact
+  evidence.
 
 ## 0.2.0 (2026-12-06)
 

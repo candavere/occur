@@ -9,7 +9,7 @@ Accepted
 
 ## Context
 
-The empty-span limit of ADR-0010 is a proof only for the Gregorian calendar, whose dates repeat every 146,097 days. The cursor applied the same Gregorian period counts to every calendar, and the plan-time proof is skipped for non-Gregorian calendars (`Plan::sub_daily_unreachable`). Leap-month rules with a weekday filter have gaps of more than 400 years: RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=5L;BYMONTHDAY=1;BYDAY=WE;COUNT=4 from 2026-02-17 has its fourth instance on 2658-06-23, 592 years after the third, and the cursor stopped after three while the oracle found four. The Hebrew calendar repeats exactly only every 689,472 years, longer than the supported range; the Chinese calendar has no exact cycle.
+The empty-span limit of ADR-0010 is a proof only for the Gregorian calendar, whose dates repeat every 146,097 days. Leap-month rules with weekday filters in RSCALE calendars can have gaps of more than 400 years (e.g. 592 years in Chinese 5L BYDAY=WE).
 
 ## Decision
 
@@ -17,7 +17,7 @@ For RSCALE calendars other than Occur's native Gregorian the cursor never stops 
 
 ## Consequences
 
-Cursor and oracle agree on the 592-year gap and on a property test over Chinese, Dangi and Hebrew leap-month rules with BYDAY filters run to the range end (`leap_month_weekday_rules_agree_to_the_range_end`). An RSCALE rule that can never match walks to the range end instead of stopping early; ADR-0055 keeps that walk short.
+Cursor and oracle agree on multi-century leap-month gaps; ADR-0055 keeps long RSCALE walks linear.
 
 ## Tests
 

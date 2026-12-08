@@ -9,15 +9,15 @@ Accepted
 
 ## Context
 
-`set.rs` converted a UTC value to DTSTART's zone with `Timestamp::from_second(...).expect("range")`, which panicked for an RDATE such as 99991231T230000Z (after jiff's largest instant) once a RANGE=THISANDFUTURE override applied to it.
+Unchecked timestamp conversion panicked when a `RANGE=THISANDFUTURE` override shifted an RDATE or base instance past `range::max_instant()`.
 
 ## Decision
 
-Where an override is built, a RECURRENCE-ID or new start with no local time in DTSTART's zone is `Error::OutOfRange`. During iteration, an instance whose shifted value lies past the supported range (or has no local time in DTSTART's zone) ends the set: it and everything after it are not produced, and the end reason is `RangeEnd`.
+Building an override with a RECURRENCE-ID or new start that has no local time in DTSTART's zone returns `Error::OutOfRange`. During iteration, any shifted instance past the supported range (or lacking local time in DTSTART's zone) terminates the set with `EndReason::RangeEnd`.
 
 ## Consequences
 
-The reproduction yields the three in-range instances and reports the range end. A later THISANDFUTURE override with a negative shift cannot bring instances back once the set has ended there.
+In-range instances emit cleanly followed by `RangeEnd`; later overrides cannot resume after the set ends.
 
 ## Tests
 

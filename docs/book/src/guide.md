@@ -15,7 +15,7 @@ not supported yet.
 
 ## Three layers
 
-Occur's Rust API comes in three layers (amendment A-PD). Most programs need
+Occur's Rust API comes in three layers. Most programs need
 only the first.
 
 1. **Layer 1, the crate root.** `occur::parse(rule, dtstart)` returns the

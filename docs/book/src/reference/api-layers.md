@@ -2,9 +2,9 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # API layers
 
-Every public item of the `occur` crate and the layer it belongs to
-(amendment A-PD 1). Layer 1 is the crate root, Layer 2 is the named
-modules, Layer 3 is `occur::spec`. Each item has exactly one public path.
+Every public item of the `occur` crate and the layer it belongs to. Layer 1
+is the crate root, Layer 2 is the named modules, Layer 3 is `occur::spec`.
+Each item has exactly one public path.
 
 `tests/repo_policy.rs` (`every_public_item_is_in_the_layer_table`) fails
 when an item is missing here, listed twice, listed but not public, or in
@@ -144,7 +144,7 @@ has the one path below.
 ## Python (`occur` package)
 
 The Python package (`crates/occur-py`; experimental, unpublished) follows
-the same layers (amendment A-PD 4): its first documented call is Layer 1,
+the same layers: its first documented call is Layer 1,
 `occur.parse(rule, dtstart)` with DTSTART required, and options are
 keyword arguments. It calls the internal crate `occur-bindings-core`, never
 `occur-ffi`. These rows are not part of the Rust table above and are not
@@ -171,11 +171,12 @@ checked by `every_public_item_is_in_the_layer_table`; the stubs
 
 ## JavaScript (`crates/occur-wasm` package)
 
-The JavaScript package (`crates/occur-wasm`; experimental, unpublished;
-its npm name is the one `"name"` setting in `package.json` and is not
-decided) follows the same layers (amendment A-PD 4): its first documented
-call is Layer 1, `parse(rule, dtstart)` with DTSTART required, and
-advanced options are one object. It calls the internal crate
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. The JavaScript package
+(`crates/occur-wasm`; npm name `occur-rrule`, `"private": true`) follows
+the same layers: its first documented call is Layer 1,
+`parse(rule, dtstart)` with DTSTART required, and advanced options are one
+object. It calls the internal crate
 `occur-bindings-core`, never `occur-ffi`. These rows are not part of the
 Rust table above and are not checked by
 `every_public_item_is_in_the_layer_table`; `js/index.d.ts` declares them,
@@ -204,7 +205,7 @@ are not declared in `index.d.ts` and are not API.
 ## C (`crates/occur-ffi`)
 
 The C ABI (`crates/occur-ffi`; experimental, unpublished; ABI version 4)
-follows the same layers (amendment A-PD 4): its first documented call is
+follows the same layers: its first documented call is
 Layer 1, `occur_parse(rule, dtstart, opts, &set)` with DTSTART required,
 and advanced options are one `OccurOptions` handle. It calls the internal
 crate `occur-bindings-core`. These rows are not part of the Rust table

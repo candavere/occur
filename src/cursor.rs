@@ -1608,6 +1608,10 @@ pub(crate) struct Cursor {
     /// No candidate before this civil second can have a key at or after
     /// DTSTART's.
     civil_from: i64,
+    /// Whether this cursor stops advancing when its step budget is spent.
+    /// `true` during analysis/construction and metered calls; `false` once
+    /// detached for caller-bounded lazy iteration.
+    budgeted: bool,
 }
 
 /// Candidates materialized per `advance` (and per `retreat`) of a period
@@ -1739,14 +1743,21 @@ impl OpenPeriod {
     /// Charge the meter for `n` more materialized candidates: a period
     /// costs one step, or one step per candidate it materializes when that
     /// is more (end state, build step 3). `false` once the budget is spent.
-    fn charge(&mut self, meter: &crate::steps::Meter, n: u64) -> bool {
+    fn charge(&mut self, meter: &crate::steps::Meter, n: u64, budgeted: bool) -> bool {
         let extra = if self.charged_first || n == 0 {
             n
         } else {
             self.charged_first = true;
             n - 1
         };
-        meter.charge(extra)
+        if budgeted {
+            meter.charge(extra)
+        } else {
+            if extra > 0 {
+                crate::steps::add(extra);
+            }
+            true
+        }
     }
 }
 
@@ -1819,7 +1830,13 @@ impl Cursor {
             open: None,
             skip_below: None,
             civil_from,
+            budgeted: true,
         }
+    }
+
+    pub(crate) fn detach_budget(&mut self, idle: &crate::steps::Meter) {
+        self.budgeted = false;
+        self.periods.plan.meter = idle.clone();
     }
 
     /// Skip candidates before civil second `c` without materializing them
@@ -1867,9 +1884,13 @@ impl Cursor {
         if self.open.is_none() {
             // ADR-0063: a spent step budget stops the walk; the public call
             // that owns the meter reports it as an error, never as this end.
-            if !self.periods.plan.meter.tick() {
-                self.finish(EndReason::Exhausted);
-                return self.floor;
+            if self.budgeted {
+                if !self.periods.plan.meter.tick() {
+                    self.finish(EndReason::Exhausted);
+                    return self.floor;
+                }
+            } else {
+                crate::steps::tick();
             }
             let k = self.k;
             let p = match self.periods.period(k) {
@@ -1922,7 +1943,7 @@ impl Cursor {
         let upto = open.end.min(open.pos.saturating_add(step));
         // End state, build step 3: candidates inside a period are metered,
         // so one huge period cannot run past the budget (SECURITY.md).
-        if !open.charge(&self.periods.plan.meter, upto - open.pos) {
+        if !open.charge(&self.periods.plan.meter, upto - open.pos, self.budgeted) {
             self.finish(EndReason::Exhausted);
             return self.floor;
         }
@@ -2125,6 +2146,7 @@ pub(crate) struct RevCursor {
     /// The period being visited from its last candidate down (end state,
     /// build step 3), as in [`Cursor`].
     open: Option<OpenPeriod>,
+    budgeted: bool,
 }
 
 impl RevCursor {
@@ -2157,16 +2179,26 @@ impl RevCursor {
             finished,
             civil_hi,
             open: None,
+            budgeted: true,
         }
+    }
+
+    pub(crate) fn detach_budget(&mut self, idle: &crate::steps::Meter) {
+        self.budgeted = false;
+        self.periods.plan.meter = idle.clone();
     }
 
     fn retreat(&mut self) {
         let old_k = self.k;
         if self.open.is_none() {
             // ADR-0063: see Cursor::advance.
-            if !self.periods.plan.meter.tick() {
-                self.finished = true;
-                return;
+            if self.budgeted {
+                if !self.periods.plan.meter.tick() {
+                    self.finished = true;
+                    return;
+                }
+            } else {
+                crate::steps::tick();
             }
             match self.periods.period(old_k) {
                 Ok(p) => {
@@ -2206,7 +2238,7 @@ impl RevCursor {
         // INVARIANT: opened above.
         let mut open = self.open.take().expect("open period");
         let from = open.pos.saturating_sub(CHUNK).max(open.end);
-        if !open.charge(&self.periods.plan.meter, open.pos - from) {
+        if !open.charge(&self.periods.plan.meter, open.pos - from, self.budgeted) {
             self.finished = true;
             return;
         }

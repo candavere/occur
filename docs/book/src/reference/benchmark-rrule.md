@@ -5,9 +5,65 @@
 A head-to-head comparison of Occur and [rrule](https://crates.io/crates/rrule)
 (rust-rrule) on the same rules and queries.
 
-Timings: **pending: Mac strict run.** No timings are published until the
-maintainer's run on a Mac (Apple Silicon) is recorded; see
-[the benchmark page](benchmarks.md) for how they will be produced.
+Timings: **measured (Mac strict run)** on Apple Silicon (`macos`, `aarch64`,
+8 CPUs, `--seed 20261208`, 30 rounds, 3 warmup rounds, 20 ms target per
+sample). Both timing harnesses check `compare --strict` first (`tzdb`: Occur
+`jiff-tzdb 2026f`, `rrule` `chrono-tz 2025b`; 32 queries, 2 declared
+differences, 0 undeclared, 0 vanished).
+
+## Measured results (ab harness, Apple Silicon)
+
+Absolute medians from `cargo run --release -p occur-bench --bin ab -- --seed 20261208`
+(30 samples per arm, reported in microseconds, `1 us = 1,000 ns`). The `nth`
+and `between` rows are reported as absolute times only, with no ratios. Rows
+whose identical `occur` and `occur-aa` arms differ by 2% or more are marked
+`noisy` and excluded from comparisons.
+
+### List queries
+
+| Row | occur (us) | occur-aa (us) | rrule (us) | A/A noise |
+|---|---|---|---|---|
+| list/daily/n1000 | 187.44 | 188.16 | 134.12 | 0.38% (ok) |
+| list/weekly BYDAY/n1000 | 146.74 | 143.78 | 135.66 | 2.04% (noisy) |
+| list/monthly BYSETPOS/n500 | 350.87 | 349.53 | 244.13 | 0.38% (ok) |
+| list/yearly BYWEEKNO/n200 | 154.72 | 153.26 | 248.45 | 0.95% (ok) |
+| list/zoned DST-crossing hourly/n1000 | 246.76 | 247.36 | 186.79 | 0.24% (ok) |
+| list/daily floating/n1000 | 136.97 | 138.94 | 157.67 | 1.43% (ok) |
+| list/daily UTC/n1000 | 136.74 | 136.72 | 129.86 | 0.01% (ok) |
+| list/hourly UTC/n1000 | 178.83 | 178.62 | 183.61 | 0.12% (ok) |
+
+### Random access (`nth`) queries (absolute times)
+
+| Row | occur (us) | occur-aa (us) | rrule (us) | A/A noise |
+|---|---|---|---|---|
+| nth/daily/10000 | 6.78 | 6.80 | 1321.69 | 0.36% (ok) |
+| nth/weekly BYDAY/5000 | 7.92 | 7.91 | 660.23 | 0.10% (ok) |
+| nth/monthly BYSETPOS/200 | 19.72 | 19.67 | 97.09 | 0.24% (ok) |
+| nth/yearly BYWEEKNO/50 | 22.18 | 22.21 | 62.47 | 0.13% (ok) |
+
+### Window (`between`) queries (absolute times)
+
+| Row | occur (us) | occur-aa (us) | rrule (us) | rrule-range (us) | A/A noise |
+|---|---|---|---|---|---|
+| between/daily/1898571600-1901246400 | 9.05 | 9.07 | 204.12 | 203.65 | 0.15% (ok) |
+| between/zoned DST-crossing hourly/1825545600-1825632000 | 16.86 | 16.88 | 2670.62 | 2657.94 | 0.13% (ok) |
+| between/monthly BYSETPOS/2208988800-2240611200 | 11.69 | 11.69 | 87.72 | 87.73 | 0.01% (ok) |
+| between/yearly BYWEEKNO/2524608000-2840140800 | 10.81 | 10.83 | 43.17 | 43.41 | 0.17% (ok) |
+| between/daily UTC/1898571600-1901246400 | 5.16 | 5.16 | 196.60 | 196.53 | 0.05% (ok) |
+| between/hourly UTC/1825545600-1825632000 | 5.34 | 5.34 | 2628.95 | 2612.19 | 0.07% (ok) |
+
+### Cold start (parse + first 10 instances)
+
+| Row | occur (us) | occur-aa (us) | rrule (us) | A/A noise |
+|---|---|---|---|---|
+| cold/daily/take10 | 4.08 | 4.08 | 3.08 | 0.10% (ok) |
+| cold/weekly BYDAY/take10 | 4.00 | 3.99 | 3.48 | 0.13% (ok) |
+| cold/monthly BYSETPOS/take10 | 9.60 | 9.59 | 6.65 | 0.03% (ok) |
+| cold/yearly BYWEEKNO/take10 | 9.77 | 9.81 | 14.18 | 0.36% (ok) |
+| cold/zoned DST-crossing hourly/take10 | 8.06 | 8.06 | 3.64 | 0.04% (ok) |
+| cold/daily floating/take10 | 2.98 | 2.98 | 3.17 | 0.11% (ok) |
+| cold/daily UTC/take10 | 2.97 | 2.97 | 2.85 | 0.17% (ok) |
+| cold/hourly UTC/take10 | 3.41 | 3.41 | 3.44 | 0.02% (ok) |
 
 ## Setup
 

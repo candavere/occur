@@ -94,5 +94,6 @@ details in [Incompatibilities](../incompatibilities.md#the-rrule-crate-rust-rrul
   counts from DTSTART on; Occur counts the whole period (`SetPosPolicy` is
   not implemented).
 
-Speed: no comparison is published yet; see
-[Benchmarks](../reference/benchmarks.md) (pending: Mac strict run).
+Speed: measured on Apple Silicon; see
+[Benchmarks](../reference/benchmarks.md) and the full table in
+[docs/benchmark-rrule.md](../benchmark-rrule.md).

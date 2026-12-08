@@ -46,3 +46,34 @@ $tmpC = Join-Path $env:TEMP 'occur-header-check.c'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Output 'C smoke test passed (MSVC)'
+
+# Also verify staged installation + CMake consumer (shared DLL and static lib) when cmake is present.
+if (Get-Command cmake -ErrorAction SilentlyContinue) {
+  $prefix = [System.IO.Path]::GetFullPath((Join-Path $target 'c-install-prefix'))
+  $cmakeBuild = [System.IO.Path]::GetFullPath((Join-Path $target 'cmake-consumer'))
+  if (Test-Path $prefix) { Remove-Item -Recurse -Force $prefix }
+  if (Test-Path $cmakeBuild) { Remove-Item -Recurse -Force $cmakeBuild }
+  & (Join-Path $PSScriptRoot 'c_install.ps1') $prefix
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  & cmake -S crates/occur-ffi/tests/cmake -B $cmakeBuild "-DCMAKE_PREFIX_PATH=$prefix" -G Ninja -DCMAKE_C_COMPILER=cl
+  if ($LASTEXITCODE -ne 0) {
+    Remove-Item -Recurse -Force $cmakeBuild -ErrorAction SilentlyContinue
+    & cmake -S crates/occur-ffi/tests/cmake -B $cmakeBuild "-DCMAKE_PREFIX_PATH=$prefix"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  }
+  & cmake --build $cmakeBuild --config Release
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  $oldPath = $env:PATH
+  $env:PATH = "$(Join-Path $prefix 'bin');$oldPath"
+  try {
+    foreach ($exe in @('consumer_shared.exe', 'consumer_static.exe')) {
+      $p = Get-ChildItem -Path $cmakeBuild -Filter $exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+      if (-not $p) { throw "missing $exe under $cmakeBuild" }
+      & $p
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+  } finally {
+    $env:PATH = $oldPath
+  }
+  Write-Output 'C install + CMake consumer test passed (MSVC)'
+}

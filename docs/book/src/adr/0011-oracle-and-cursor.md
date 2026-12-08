@@ -13,23 +13,19 @@ Recurrence code fails in corners that examples do not reach.
 
 ## Decision
 
-The cursor walks one FREQ period at a time with the expand/limit table. The oracle generates candidates at the finest unit FREQ and the BY* parts need (inheriting unspecified time fields from DTSTART) and filters them. They share the parsed and normalised plan (`Plan` and `Spec`, with the DTSTART-derived defaults), civil date arithmetic (`civil.rs`), the calendar module (and, under RSCALE, the calendar provider), the SKIP kernel and the output type with its `materialize` step. Only the expansion strategy is independent: the expand/limit table, period boundaries, week numbering, ordinal BYDAY and the SKIP mapping are written twice. A bug in a shared part is invisible to the agreement check; that is what the external cross-checks are for (the brute-force counts in `tests/range_end.rs`, the libical differential, and the Hebrew and Chinese calendar comparisons in ADR-0058). Because `occur-icu` uses ICU4X as its calendar backend, ICU cannot serve as an independent calendar oracle. `assert_agree` runs both on every rule-level test; property windows for SECONDLY/MINUTELY are capped.
+The cursor walks one FREQ period at a time with the expand/limit table (a set with one RRULE and no RDATE, EXDATE or override runs directly through its cursor stream without merge overhead). The internal oracle generates candidates at the finest unit FREQ and the BY* parts need (inheriting unspecified time fields from DTSTART) and filters them lazily via `oracle::OracleStream` under the caller's step budget (`Meter`). Both share the parsed plan, civil date arithmetic, calendar trait, SKIP kernel, and output `materialize` step; `Strategy` (`occur::__internal::Strategy`), `kernels`, `steps`, `value::ContentLine`, and tz floor/ceiling helpers are `#[doc(hidden)]` verification scaffolding under `occur::__internal` (not part of the semver API), while `RecurrenceSet::expand`, `complete_below`, and `nth_is_closed_form` are `#[doc(hidden)]`. Separately, an independent test oracle (`tests/independent_oracle/oracle.rs`), sharing zero code with `occur` (using jiff only for IANA zone lookups and local-to-instant resolution), parses iCalendar text independently and implements its own calendar arithmetic (`GREGORIAN`, `BUDDHIST`, `ROC`, `ETHIOPIC`, `ETHIOAA`, `COPTIC`, `ISLAMIC-CIVIL`, `ISLAMIC-TBLA`, `HEBREW`), `VTIMEZONE` compiler, `Compat` presets, and expand/limit loop. It cross-checks all cursor and access paths across the 42 RFC 5545 examples, Gregorian RFC 7529 examples, 3,000 fixed-seed randomized sets, `VTIMEZONE` sets, `GapPolicy::Skip`, multiple RRULEs + EXRULE interplay, all 7 `Compat` presets, RSCALE + SKIP (`crates/occur-icu/tests/oracle_differential.rs`), `conformance/v1`, and the `expand` and `compat` fuzz targets.
 
 ## Consequences
 
-The oracle is slow by design and only used in tests and as a CLI option with a horizon.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): The oracle is verification scaffolding, not API: `Strategy` is reached as `occur::__internal::Strategy` (it is no longer re-exported at the crate root), and `RecurrenceSet::expand`, `complete_below` and `nth_is_closed_form` are `#[doc(hidden)]`. The `kernels` and `steps` modules, `value::ContentLine` and `tz::{key_floor, key_ceiling, civil_floor, civil_ceiling}` are `#[doc(hidden)]` too and are also re-exported under `occur::__internal`, which the tests, fuzz targets, benchmarks and CLI use. Nothing behind `__internal` is covered by semver.
-- End state (unreleased, version to be chosen by the maintainer): Build step 2: an independent oracle, `tests/independent_oracle/`, shares no code with the library (own parser, calendar arithmetic and expand/limit logic; jiff only for zone lookups and the local-to-instant step) and is compared with the cursor and every access call on the RFC 5545 examples, the Gregorian RFC 7529 example and 3,000 fixed-seed random zoned, UTC, floating and DATE sets with DST transitions, RDATE, EXDATE, UNTIL, BYSETPOS and overrides. The cursor and the internal oracle described here still share the parser and the calendar arithmetic; the independent oracle is what does not. RSCALE, SKIP, VTIMEZONE, GapPolicy::Skip and multiple RRULEs are outside it (docs/testing.md).
-- End state (unreleased, version to be chosen by the maintainer): Build step 3c: a set with one RRULE and no RDATE, EXDATE or override is iterated by its cursor directly, with no merge; the merge path is unchanged for every other set. Both are compared with the independent oracle and with each other by the cursor parity checks.
+Bugs in shared planner or calendar code are exposed by the independent oracle, calendar cross-checks, and libical differential, while cursor vs internal oracle checks run across property tests (`tests/properties.rs`, `tests/rfc_examples.rs`, `crates/occur-icu/tests/limits_differential.rs`).
 
 ## Tests
 
 - [`tests/properties.rs`](https://github.com/candavere/occur/blob/main/tests/properties.rs)
 - [`tests/rfc_examples.rs`](https://github.com/candavere/occur/blob/main/tests/rfc_examples.rs)
 - [`tests/common/mod.rs`](https://github.com/candavere/occur/blob/main/tests/common/mod.rs)
+- [`tests/independent_oracle/main.rs`](https://github.com/candavere/occur/blob/main/tests/independent_oracle/main.rs)
+- [`crates/occur-icu/tests/oracle_differential.rs`](https://github.com/candavere/occur/blob/main/crates/occur-icu/tests/oracle_differential.rs)
 
 ## Sources
 

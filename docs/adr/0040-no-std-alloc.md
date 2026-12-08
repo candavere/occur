@@ -9,24 +9,20 @@ Accepted
 
 ## Context
 
-The brief asks for an alloc-only build of the Gregorian core.
+Embedded callers need a no_std + alloc build, and steady-state cursor iteration must avoid heap allocations.
 
 ## Decision
 
-The `occur` crate is `no_std` when its default `std` feature is off (`#![cfg_attr(not(feature = "std"), no_std)]`) and then needs only `alloc`. jiff is used with default features off. RSCALE/ICU, fuzzing, the CLI and the bindings use std.
+`occur` (`#![cfg_attr(not(feature = "std"), no_std)]`) and `occur-icu` (`#![no_std]`) require only `alloc` when default `std` features are disabled (`occur-icu` enables only `occur`'s `alloc` feature; CI verifies builds with and without `bundled-tzdb` for `thumbv7em-none-eabihf`). In steady-state iteration, plans are built once per set, day periods are bitmasks, forward cursors buffer inside fixed rings (allocating a map only when >64 shifted DST candidates wait), and `BYSETPOS` scratch storage is reserved once per cursor (`tests/alloc_free.rs` checks this with a counting global allocator). Fuzzing, CLI, and language bindings require `std`.
 
 ## Consequences
 
-The core builds for thumbv7em-none-eabihf.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): occur-icu is `#![no_std]` and needs only `alloc` (`alloc::sync::Arc`, `core::ops::RangeInclusive`); it depends on occur with default features off and the `alloc` feature, and its opt-in `std` feature only turns on `occur/std` (it has no std-only code). ICU4X's `compiled_data` is no_std already. CI builds `occur` (with and without `bundled-tzdb`) and `occur-icu` for thumbv7em-none-eabihf. Fuzzing, the CLI and the bindings still use std.
-- End state (unreleased, version to be chosen by the maintainer): Build step 3c: steady-state iteration allocates nothing: plans are built once per set, the forward cursor keeps found instances in a fixed ring (a map only near a DST transition where more than 64 wait), day periods are bitmasks and the BYSETPOS buffer is reserved once per cursor. tests/alloc_free.rs asserts it with a counting global allocator.
+Embedded targets run without `std`; steady-state expansion performs zero heap allocations per yielded instance.
 
 ## Tests
 
 - [`tests/repo_policy.rs`](../../tests/repo_policy.rs)
+- [`tests/alloc_free.rs`](../../tests/alloc_free.rs)
 
 ## Sources
 

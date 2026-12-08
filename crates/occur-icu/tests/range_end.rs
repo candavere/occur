@@ -43,7 +43,7 @@ fn unbounded_rscale_rules_end_at_the_range_in_every_calendar() {
         ("HEBREW", 4214, "6238-10-08"),
         ("ETHIOAA", 2482, "4506-09-30"),
         ("BUDDHIST", 7431, "9456-01-01"),
-        ("CHINESE", 7974, "9999-02-09"),
+        ("CHINESE", 7974, "9999-02-08"),
         ("DANGI", 7974, "9999-02-09"),
         ("JAPANESE", 7974, "9999-01-01"),
         ("ETHIOPIC", 7975, "9999-11-11"),
@@ -142,12 +142,18 @@ fn agree_to_range_end(dtstart: &str, rule: &str) -> Vec<Occurrence> {
 
 #[test]
 fn leap_month_rules_with_a_weekday_are_not_cut_by_a_heuristic() {
-    // ADR-0054: the cursor stopped after 400 empty Chinese years and missed
-    // 2658-06-23, 592 years after the previous instance.
+    // ADR-0054: the cursor must not stop after 400 empty Chinese years.
     let rule = "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=5L;BYMONTHDAY=1;BYDAY=WE;COUNT=4";
     let v = agree_to_range_end("VALUE=DATE:20260217", rule);
     let s: Vec<String> = v.iter().map(|o| o.to_string()).collect();
-    assert_eq!(s, ["2026-02-17", "2039-06-22", "2066-06-23", "2658-06-23"]);
+    assert_eq!(s, ["2026-02-17", "2039-06-22", "2066-06-23", "2191-06-22"]);
+    // 592-year gap between 2194-04-21 and 2786-04-21 (both 3L-01 on Monday).
+    let long_gap = agree_to_range_end(
+        "VALUE=DATE:21940421",
+        "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=3L;BYMONTHDAY=1;BYDAY=MO;COUNT=2",
+    );
+    let s2: Vec<String> = long_gap.iter().map(|o| o.to_string()).collect();
+    assert_eq!(s2, ["2194-04-21", "2786-04-21"]);
     let v = agree_to_range_end(
         "VALUE=DATE:92780524",
         "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=4L;BYDAY=TU",

@@ -33,11 +33,37 @@ fn the_joint_sub_daily_analysis_is_metered() {
         small.nth(1),
         Err(Error::StepBudgetExceeded { steps: 1_000 })
     ));
+    // Lazy iteration also meters its analysis and returns StepBudgetExceeded
+    // when the rule's analysis needs more than the budget.
+    assert!(matches!(
+        small.iter(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    assert!(matches!(
+        small.instances(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    assert!(matches!(
+        small.iter_parts(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    assert!(matches!(
+        small.iter_keys(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    assert!(matches!(
+        small.rule_occurrences(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    let from = occur::sets::parse_dtstart("DTSTART:20260101T000000").unwrap();
+    assert!(matches!(
+        small.iter_rev_from(&from),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
     // Under the default budget the answer is unchanged: DTSTART only.
     let set = RecurrenceSet::parse(JOINT_EMPTY).unwrap();
     assert_eq!(set.between_keys(lo, lo + 86_400).unwrap().len(), 1);
     assert_eq!(set.nth(1).unwrap(), None);
-    // Lazy iteration has no budget and still ends at once.
     assert_eq!(set.iter().unwrap().count(), 1);
 }
 
@@ -102,4 +128,46 @@ fn a_vtimezone_whose_rule_walks_millions_of_periods_is_refused() {
     )
     .unwrap();
     assert_eq!(set.iter().unwrap().count(), 3);
+}
+
+#[test]
+fn lazy_iterators_meter_initial_stream_setup_and_keep_yielding() {
+    // A multi-branch lazy iterator whose first stream pull walks many empty
+    // periods hits the small setup budget and returns StepBudgetExceeded.
+    let empty_rule_with_rdate = "DTSTART:20250101T090000\n\
+        RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29\n\
+        RDATE:20250102T090000";
+    let opts = Options::default()
+        .with_step_budget(100)
+        .with_compat(occur::options::Compat::dateutil());
+    let small = RecurrenceSet::parse_with(empty_rule_with_rdate, &opts).unwrap();
+    assert!(matches!(
+        small.iter(),
+        Err(Error::StepBudgetExceeded { steps: 100 })
+    ));
+    let bounded_rev = "DTSTART:20250101T090000\n\
+        RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=29;UNTIL=20300101T090000\n\
+        RDATE:20250102T090000";
+    let small_rev = RecurrenceSet::parse_with(bounded_rev, &opts).unwrap();
+    assert!(matches!(
+        small_rev.iter_rev(),
+        Err(Error::StepBudgetExceeded { steps: 100 })
+    ));
+    // Bounded reverse analysis on a sparse sub-daily rule also meters setup.
+    let sub_rev = RecurrenceSet::parse_with(
+        "DTSTART:20250106T000000\nRRULE:FREQ=MINUTELY;INTERVAL=10080;BYDAY=TU;UNTIL=20260101T000000",
+        &Options::default().with_step_budget(1_000),
+    )
+    .unwrap();
+    assert!(matches!(
+        sub_rev.iter_rev(),
+        Err(Error::StepBudgetExceeded { steps: 1_000 })
+    ));
+    // Once analysis fits in the budget, lazy iteration yields beyond `step_budget`.
+    let daily = RecurrenceSet::parse_with(
+        "DTSTART:20250101T090000\nRRULE:FREQ=DAILY",
+        &Options::default().with_step_budget(10),
+    )
+    .unwrap();
+    assert_eq!(daily.iter().unwrap().take(50).count(), 50);
 }
