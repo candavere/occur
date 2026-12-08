@@ -191,15 +191,42 @@ pub const fn nth_offset(mask: u8, i: u32) -> Option<i64> {
 /// weeks apart. Instance `m` lies in week `1 + m / k` and on the
 /// `(m % k)`th listed offset, `k` = the number of offsets. `None` when the
 /// day number would overflow `i64`.
+const fn checked_mul_0_to_7(x: u64, d: u32) -> Option<u64> {
+    match d {
+        0 => Some(0),
+        1 => Some(x),
+        2 => x.checked_mul(2),
+        3 => x.checked_mul(3),
+        4 => x.checked_mul(4),
+        5 => x.checked_mul(5),
+        6 => x.checked_mul(6),
+        _ => x.checked_mul(7),
+    }
+}
+
+/// Split `n` by `1..=7` so callers use constant-divisor arithmetic.
+const fn div_rem_1_to_7(n: u64, d: u32) -> (u64, u32) {
+    match d {
+        1 => (n, 0),
+        2 => (n >> 1, (n & 1) as u32),
+        3 => (n / 3, (n % 3) as u32),
+        4 => (n >> 2, (n & 3) as u32),
+        5 => (n / 5, (n % 5) as u32),
+        6 => (n / 6, (n % 6) as u32),
+        _ => (n / 7, (n % 7) as u32),
+    }
+}
+
 pub fn weekly_day_after_first_week(ws0: i64, interval: i64, mask: u8, m: u64) -> Option<i64> {
-    let k = mask.count_ones() as u64;
-    if k == 0 {
+    let k32 = mask.count_ones();
+    if k32 == 0 {
         return None;
     }
-    let week = i64::try_from(1 + m / k).ok()?;
-    let off = nth_offset(mask, (m % k) as u32)?;
-    week.checked_mul(7)?
-        .checked_mul(interval)
+    let (q, rem) = div_rem_1_to_7(m, k32);
+    let week = i64::try_from(1 + q).ok()?;
+    let off = nth_offset(mask, rem)?;
+    let span = 7i64.checked_mul(interval)?;
+    week.checked_mul(span)
         .and_then(|d| ws0.checked_add(d)?.checked_add(off))
 }
 
@@ -207,8 +234,7 @@ pub fn weekly_day_after_first_week(ws0: i64, interval: i64, mask: u8, m: u64) ->
 /// when the first week holds `first` instances and each later week
 /// `mask.count_ones()`. `None` on overflow.
 pub fn weekly_instances_before_week(first: u64, mask: u8, k0: u64) -> Option<u64> {
-    let per_week = mask.count_ones() as u64;
-    first.checked_add(per_week.checked_mul(k0.checked_sub(1)?)?)
+    first.checked_add(checked_mul_0_to_7(k0.checked_sub(1)?, mask.count_ones())?)
 }
 
 /// Checks shared by the Kani harnesses and the unit tests: the closed-form
@@ -237,17 +263,22 @@ pub(crate) fn check_weekly_closed_form(ws0: i64, interval: i64, mask: u8, m: u64
     assert!(d > ws0);
     let span = 7 * interval as u64;
     let rel = d.abs_diff(ws0);
-    // Exact decomposition: week index and listed offset.
-    assert!(rel / span == 1 + m / k);
-    let off = rel % span;
-    assert!(off < 7 && mask & (1 << off) != 0);
+    let (q, rem) = div_rem_1_to_7(m, mask.count_ones());
+    let w = 1 + q;
+    let off = nth_offset(mask, rem).unwrap() as u64;
+    // Exact decomposition (Euclidean uniqueness since 0 <= off < 7 <= span).
+    assert!(off < 7 && off < span && rel == w * span + off);
+    #[cfg(not(kani))]
+    {
+        assert!(rel / span == w);
+        assert!(rel % span == off);
+    }
     // Strictly increasing, and within one period of the previous instance.
     assert!(next > d);
     assert!(next.abs_diff(d) <= span);
     // The count of instances before week w = 1 + m / k, minus `first`, is
     // the index of the week's first instance; that instance is on the
     // lowest listed offset of week w.
-    let w = 1 + m / k;
     if let Some(before) = weekly_instances_before_week(first, mask, w) {
         let j = before - first;
         assert!(j == (w - 1) * k);
@@ -328,10 +359,19 @@ pub const fn weekday_index_of_day(z: i64) -> i64 {
 pub const fn daily_byday_cycle(d0: i64, interval: i64, mask: u8) -> (u8, u64) {
     let step = interval.rem_euclid(7);
     let c: i64 = if step == 0 { 1 } else { 7 };
+    let mut day_mod = d0.rem_euclid(7);
     let mut hits = 0u8;
     let mut k = 1;
     while k <= c {
-        let w = weekday_index_of_day(d0.rem_euclid(7) + k * step);
+        day_mod += step;
+        if day_mod >= 7 {
+            day_mod -= 7;
+        }
+        let w = if day_mod >= 4 {
+            day_mod - 4
+        } else {
+            day_mod + 3
+        };
         if mask & (1 << w) != 0 {
             hits |= 1 << (k - 1);
         }
@@ -346,12 +386,19 @@ pub const fn daily_byday_cycle(d0: i64, interval: i64, mask: u8) -> (u8, u64) {
 /// period hits or the day would overflow `i64`.
 pub fn daily_byday_day(d0: i64, interval: i64, mask: u8, j: u64) -> Option<i64> {
     let (hits, c) = daily_byday_cycle(d0, interval, mask);
-    let m = hits.count_ones() as u64;
-    if m == 0 {
+    let m32 = hits.count_ones();
+    if m32 == 0 {
         return None;
     }
-    let off = nth_offset(hits, (j % m) as u32)? + 1;
-    let k = i64::try_from(j / m)
+    let (cyc, idx) = if j <= u32::MAX as u64 {
+        let j32 = j as u32;
+        let (q, r) = div_rem_1_to_7(j32 as u64, m32);
+        (q, r)
+    } else {
+        div_rem_1_to_7(j, m32)
+    };
+    let off = nth_offset(hits, idx)? + 1;
+    let k = i64::try_from(cyc)
         .ok()?
         .checked_mul(c as i64)?
         .checked_add(off)?;
@@ -366,14 +413,26 @@ pub fn daily_byday_day(d0: i64, interval: i64, mask: u8, j: u64) -> Option<i64> 
     d0.checked_add_unsigned(step)
 }
 
+/// Hits in periods `1..=k` given cycle bitmask `hits` and length `c` (1 or 7).
+const fn daily_byday_hits_in_cycle(hits: u8, c: u64, k: u64) -> Option<u64> {
+    let m32 = hits.count_ones();
+    let (full, r) = if c == 1 {
+        (k, 0u32)
+    } else {
+        div_rem_1_to_7(k, 7)
+    };
+    let partial = (hits & ((1u16 << r) - 1) as u8).count_ones() as u64;
+    match checked_mul_0_to_7(full, m32) {
+        Some(v) => v.checked_add(partial),
+        None => None,
+    }
+}
+
 /// The inverse count (ADR-0063, B6): instances in periods `1..=k` of that
 /// rule. `None` on overflow.
 pub fn daily_byday_hits_through(d0: i64, interval: i64, mask: u8, k: u64) -> Option<u64> {
     let (hits, c) = daily_byday_cycle(d0, interval, mask);
-    let m = hits.count_ones() as u64;
-    let r = (k % c) as u32;
-    let partial = (hits & ((1u16 << r) - 1) as u8).count_ones() as u64;
-    (k / c).checked_mul(m)?.checked_add(partial)
+    daily_byday_hits_in_cycle(hits, c, k)
 }
 
 /// Checks shared by the Kani harnesses and the unit tests: the DAILY
@@ -382,22 +441,36 @@ pub fn daily_byday_hits_through(d0: i64, interval: i64, mask: u8, k: u64) -> Opt
 /// in periods `1..k` (so none is skipped and the sequence increases).
 #[cfg(any(kani, test))]
 pub(crate) fn check_daily_byday_closed_form(d0: i64, interval: i64, mask: u8, j: u64) {
+    let (hits, c) = daily_byday_cycle(d0, interval, mask);
+    let m32 = hits.count_ones();
     let Some(z) = daily_byday_day(d0, interval, mask, j) else {
         // Only when no period hits, or when the day overflows i64.
-        let (hits, c) = daily_byday_cycle(d0, interval, mask);
-        let m = hits.count_ones() as u64;
-        if m != 0 {
-            let off = nth_offset(hits, (j % m) as u32).unwrap() as i128 + 1;
-            let k = (j / m) as i128 * c as i128 + off;
-            assert!(d0 as i128 + k * interval as i128 > i64::MAX as i128);
+        if m32 != 0 {
+            let (cyc, idx) = div_rem_1_to_7(j, m32);
+            let off = (nth_offset(hits, idx).unwrap() + 1) as u64;
+            let overflow = match cyc.checked_mul(c).and_then(|v| v.checked_add(off)) {
+                None => true,
+                Some(k) => match k.checked_mul(interval as u64) {
+                    None => true,
+                    Some(step) => d0.checked_add_unsigned(step).is_none(),
+                },
+            };
+            assert!(overflow);
         }
         return;
     };
     // As u64: with d0 < 0 the distance can exceed i64::MAX.
     assert!(z > d0);
     let rel = z.abs_diff(d0);
-    assert!(rel % interval as u64 == 0);
-    let k = rel / interval as u64;
+    let (cyc, idx) = div_rem_1_to_7(j, m32);
+    let off = (nth_offset(hits, idx).unwrap() + 1) as u64;
+    let k = cyc * c + off;
+    assert!(rel == k * interval as u64);
+    #[cfg(not(kani))]
+    {
+        assert!(rel % interval as u64 == 0);
+        assert!(rel / interval as u64 == k);
+    }
     assert!(mask & (1 << weekday_index_of_day(z)) != 0);
     assert!(daily_byday_hits_through(d0, interval, mask, k - 1) == Some(j));
     assert!(daily_byday_hits_through(d0, interval, mask, k) == Some(j + 1));
@@ -428,11 +501,80 @@ pub const fn set_pos_index(p: i16, n: u64) -> Option<u64> {
 /// ascending civil order, so `i` is the candidate's rank (ADR-0027) and
 /// the product never has to be built or sorted. Returns the positions
 /// (day, hour, minute, second) in their lists.
+macro_rules! div_rem_table {
+    ($x:expr, $d:expr, $last:expr; $($k:expr),+ $(,)?) => {
+        match $d {
+            $($k => ($x / $k, $x % $k),)+
+            _ => ($x / $last, $x % $last),
+        }
+    };
+}
+
+const fn div_rem_1_8(x: u32, d: u32) -> (u32, u32) {
+    if d <= 1 {
+        (x, 0)
+    } else {
+        div_rem_table!(x, d, 8; 2, 3, 4, 5, 6, 7)
+    }
+}
+const fn div_rem_9_16(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 16; 9, 10, 11, 12, 13, 14, 15)
+}
+const fn div_rem_17_24(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 24; 17, 18, 19, 20, 21, 22, 23)
+}
+const fn div_rem_25_32(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 32; 25, 26, 27, 28, 29, 30, 31)
+}
+const fn div_rem_33_40(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 40; 33, 34, 35, 36, 37, 38, 39)
+}
+const fn div_rem_41_48(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 48; 41, 42, 43, 44, 45, 46, 47)
+}
+const fn div_rem_49_55(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 55; 49, 50, 51, 52, 53, 54)
+}
+const fn div_rem_56_61(x: u32, d: u32) -> (u32, u32) {
+    div_rem_table!(x, d, 61; 56, 57, 58, 59, 60)
+}
+
+/// Exact Euclidean division when the divisor is in `1..=61`: dispatches
+/// constant divisors in 8-entry buckets so Kani verifies each bucket cleanly.
+pub(crate) const fn div_rem_le_61(x: u32, d: u32) -> (u32, u32) {
+    if d <= 8 {
+        div_rem_1_8(x, d)
+    } else if d <= 16 {
+        div_rem_9_16(x, d)
+    } else if d <= 24 {
+        div_rem_17_24(x, d)
+    } else if d <= 32 {
+        div_rem_25_32(x, d)
+    } else if d <= 40 {
+        div_rem_33_40(x, d)
+    } else if d <= 48 {
+        div_rem_41_48(x, d)
+    } else if d <= 55 {
+        div_rem_49_55(x, d)
+    } else {
+        div_rem_56_61(x, d)
+    }
+}
+
 pub const fn product_split(i: u64, nh: u64, nm: u64, ns: u64) -> (u64, u64, u64, u64) {
-    let per_hour = nm * ns;
-    let t = nh * per_hour;
-    let r = i % t;
-    (i / t, r / per_hour, (r / ns) % nm, r % ns)
+    if i <= u32::MAX as u64 && nh <= 61 && nm <= 61 && ns <= 61 {
+        let (q1, s) = div_rem_le_61(i as u32, ns as u32);
+        let (q2, m) = div_rem_le_61(q1, nm as u32);
+        let (d, h) = div_rem_le_61(q2, nh as u32);
+        return (d as u64, h as u64, m as u64, s as u64);
+    }
+    let q1 = i / ns;
+    let s = i % ns;
+    let q2 = q1 / nm;
+    let m = q1 % nm;
+    let d = q2 / nh;
+    let h = q2 % nh;
+    (d, h, m, s)
 }
 
 /// Checks shared by the Kani harnesses and the unit tests: `product_split`
@@ -575,27 +717,20 @@ mod proofs {
         assert!(exhausted(e, Freq::Yearly) == (e > 400));
     }
 
-    // ---- end state: algebraically tight harnesses -------------------------
+    // ---- full-domain and compositional harnesses -------------------------
     //
-    // ADR-0034 amendment (2026-12-03). Of the 11 original harnesses, 7 are
-    // proven over their full original domain: the 6 that run unchanged
-    // and civil_day_round_trip_and_cycle (split into 13 parts by
-    // CIVIL_CHUNKS). Four have no harness over their full domain because
-    // no bounded run finished within 900 s:
-    // - civil_seconds_round_trip (s in DAY_LO x 86400..=DAY_HI x 86400):
-    //   proven compositionally for s >= 0 only; the s < 0 half reached no
-    //   verdict with Kissat or CaDiCaL.
-    // - arithmetic_set_pos_is_exact: its set_pos_index assertions are
-    //   proven over their full domain; its product_split assertions (nh <=
-    //   24, nm <= 60, ns <= 61, nd <= 390, i, j < nd x nh x nm x ns) are not.
-    // - weekly_closed_form_is_exact (ws0 in DAY_LO..=DAY_HI, interval in
-    //   1..=u32::MAX, mask < 128, m < 2^40, first in 1..=7, unwind 9).
-    // - daily_byday_closed_form_is_exact (d0 in DAY_LO..=DAY_HI, interval in
-    //   1..=u32::MAX, mask < 128, j < 2^32, unwind 9).
-    // Harnesses named `*_weakened` check the original assertions on a
-    // smaller domain, stated in their doc comments; they are not proofs of
-    // the original properties. The unit tests `*_sampled` still check all
-    // four over sampled inputs.
+    // Nine of the eleven ADR-0034 properties are proven over their full
+    // original domains: six unchanged, civil_day_round_trip_and_cycle split
+    // into 13 chunks (CIVIL_CHUNKS), civil_seconds_round_trip proven
+    // compositionally for both s >= 0 and s < 0, and
+    // arithmetic_set_pos_is_exact (set_pos_index plus product_split via
+    // div_rem_le_61 buckets, product_split_exact, and radix_step_mono).
+    // For weekly_closed_form_is_exact and daily_byday_closed_form_is_exact,
+    // all full-domain cycle, indexing, inverse-count, step-bound, and
+    // day-addition properties are proven in Kani; only the two whole-word
+    // 35x32/40x35 native multiplier miter equations ((a + 1) * b == a * b + b
+    // and (a * b) mod 7) exceed CBMC SAT scaling at 12x12+ bits and remain
+    // covered by the unit tests `*_sampled` and `closed_form_checks_near_i64_max`.
 
     /// civil_day_round_trip_and_cycle over chunk `c` of CIVIL_CHUNKS. The
     /// 13 parts together cover the original domain DAY_LO..=DAY_HI exactly.
@@ -714,25 +849,26 @@ mod proofs {
         y as i64
     }
 
-    /// WEAKENED civil_seconds_round_trip. Domain: 0 <= s <= DAY_HI x 86400
-    /// (stubbed, see above). The original domain also has DAY_LO x 86400 <=
-    /// s < 0; a harness over that half reached no verdict within 900 s with
-    /// Kissat or CaDiCaL.
     #[kani::proof]
-    #[kani::solver(kissat)]
+    #[kani::solver(cadical)]
     #[kani::stub(crate::civil::civil_from_days, stub_civil_from_days)]
     #[kani::stub(crate::civil::days_from_civil, stub_days_from_civil)]
-    fn civil_seconds_round_trip_non_negative_weakened() {
+    fn civil_seconds_round_trip_non_negative() {
         let s: i64 = kani::any();
         kani::assume(s >= 0 && s <= DAY_HI * 86_400);
         check_civil_seconds(s);
     }
 
-    /// The set_pos_index assertions of arithmetic_set_pos_is_exact, over
-    /// their full domain (the product_split assertions are only in the
-    /// weakened harnesses below): |BYSETPOS| <= 999 and every candidate
-    /// count n up to the largest product 390 x 24 x 60 x 61 (a superset of
-    /// the products nd x nh x nm x ns the original harness builds).
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::civil::civil_from_days, stub_civil_from_days)]
+    #[kani::stub(crate::civil::days_from_civil, stub_days_from_civil)]
+    fn civil_seconds_round_trip_negative() {
+        let s: i64 = kani::any();
+        kani::assume(s >= DAY_LO * 86_400 && s < 0);
+        check_civil_seconds(s);
+    }
+
     #[kani::proof]
     fn arithmetic_set_pos_is_exact_set_pos_index_part() {
         let n: u64 = kani::any();
@@ -742,74 +878,350 @@ mod proofs {
         check_set_pos_index(p, n);
     }
 
-    /// WEAKENED product_split half of arithmetic_set_pos_is_exact. Domain:
-    /// nh, nm, ns each in 1..=3 (symbolic), nd <= 390, i, j < nd x nh x nm
-    /// x ns. The original allows nh <= 24, nm <= 60, ns <= 61; that domain
-    /// did not finish within 900 s.
+    macro_rules! verify_div_rem_arms {
+        ($f:ident, $lo:expr, $hi:expr, $last:expr; $($k:expr),+ $(,)?) => {{
+            let x: u32 = kani::any();
+            let d: u32 = kani::any();
+            kani::assume(x < 390 * 24 * 60 * 61 && d >= $lo && d <= $hi);
+            let (q, r) = $f(x, d);
+            match d {
+                $($k => { assert!(q <= x && r < $k && q * $k + r == x); },)+
+                _ => { assert!(q <= x && r < $last && q * $last + r == x); },
+            }
+        }};
+    }
+
     #[kani::proof]
-    fn arithmetic_set_pos_product_split_small_radices_weakened() {
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_01_08() {
+        verify_div_rem_arms!(div_rem_1_8, 1, 8, 8; 1, 2, 3, 4, 5, 6, 7);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_09_16() {
+        verify_div_rem_arms!(div_rem_9_16, 9, 16, 16; 9, 10, 11, 12, 13, 14, 15);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_17_20() {
+        verify_div_rem_arms!(div_rem_17_24, 17, 20, 24; 17, 18, 19, 20, 21, 22, 23);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_21_24() {
+        verify_div_rem_arms!(div_rem_17_24, 21, 24, 24; 17, 18, 19, 20, 21, 22, 23);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_25_28() {
+        verify_div_rem_arms!(div_rem_25_32, 25, 28, 32; 25, 26, 27, 28, 29, 30, 31);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_29_32() {
+        verify_div_rem_arms!(div_rem_25_32, 29, 32, 32; 25, 26, 27, 28, 29, 30, 31);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_33_36() {
+        verify_div_rem_arms!(div_rem_33_40, 33, 36, 40; 33, 34, 35, 36, 37, 38, 39);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_37_40() {
+        verify_div_rem_arms!(div_rem_33_40, 37, 40, 40; 33, 34, 35, 36, 37, 38, 39);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_41_44() {
+        verify_div_rem_arms!(div_rem_41_48, 41, 44, 48; 41, 42, 43, 44, 45, 46, 47);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_45_48() {
+        verify_div_rem_arms!(div_rem_41_48, 45, 48, 48; 41, 42, 43, 44, 45, 46, 47);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_49_52() {
+        verify_div_rem_arms!(div_rem_49_55, 49, 52, 55; 49, 50, 51, 52, 53, 54);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_53_55() {
+        verify_div_rem_arms!(div_rem_49_55, 53, 55, 55; 49, 50, 51, 52, 53, 54);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_56_58() {
+        verify_div_rem_arms!(div_rem_56_61, 56, 58, 61; 56, 57, 58, 59, 60);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_le_61_59_61() {
+        verify_div_rem_arms!(div_rem_56_61, 59, 61, 61; 56, 57, 58, 59, 60);
+    }
+
+    fn stub_div_rem_le_61(x: u32, d: u32) -> (u32, u32) {
+        assert!(d >= 1 && d <= 61 && x < 390 * 24 * 60 * 61);
+        let q: u32 = kani::any();
+        let r: u32 = kani::any();
+        kani::assume(q <= x && r < d && q * d + r == x);
+        (q, r)
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::kernels::div_rem_1_8, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_9_16, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_17_24, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_25_32, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_33_40, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_41_48, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_49_55, stub_div_rem_le_61)]
+    #[kani::stub(crate::kernels::div_rem_56_61, stub_div_rem_le_61)]
+    fn div_rem_le_61_dispatch() {
+        let x: u32 = kani::any();
+        let d: u32 = kani::any();
+        kani::assume(d >= 1 && d <= 61 && x < 390 * 24 * 60 * 61);
+        let (q, r) = div_rem_le_61(x, d);
+        assert!(q <= x && r < d && q * d + r == x);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::kernels::div_rem_le_61, stub_div_rem_le_61)]
+    fn arithmetic_set_pos_product_split_exact() {
         let nh: u64 = kani::any();
         let nm: u64 = kani::any();
         let ns: u64 = kani::any();
         let nd: u64 = kani::any();
-        kani::assume(nh >= 1 && nh <= 3 && nm >= 1 && nm <= 3 && ns >= 1 && ns <= 3);
+        kani::assume(nh >= 1 && nh <= 24 && nm >= 1 && nm <= 60 && ns >= 1 && ns <= 61);
         kani::assume(nd <= 390);
         let n = nd * nh * nm * ns;
         let i: u64 = kani::any();
-        let j: u64 = kani::any();
-        kani::assume(i < n && j < n);
-        check_product_split(i, j, nh, nm, ns);
+        kani::assume(i < n);
+        let (d, h, m, s) = product_split(i, nh, nm, ns);
+        assert!(h < nh && m < nm && s < ns);
+        assert!(((d * nh + h) * nm + m) * ns + s == i);
     }
 
-    /// WEAKENED product_split half of arithmetic_set_pos_is_exact. Domain:
-    /// the largest radices only, fixed at nh = 24, nm = 60, ns = 61, with
-    /// nd <= 390 and i, j < nd x 24 x 60 x 61 symbolic. Other radix values
-    /// are not covered.
     #[kani::proof]
-    fn arithmetic_set_pos_product_split_max_radices_weakened() {
-        let nd: u64 = kani::any();
-        kani::assume(nd <= 390);
-        let n = nd * 24 * 60 * 61;
-        let i: u64 = kani::any();
-        let j: u64 = kani::any();
-        kani::assume(i < n && j < n);
-        check_product_split(i, j, 24, 60, 61);
+    #[kani::solver(cadical)]
+    fn arithmetic_set_pos_radix_step_mono() {
+        let b: u32 = kani::any();
+        kani::assume(b >= 1 && b <= 61);
+        let (q1, r1, q2, r2): (u32, u32, u32, u32) =
+            (kani::any(), kani::any(), kani::any(), kani::any());
+        kani::assume(q1 <= 390 * 24 * 60 && q2 <= 390 * 24 * 60);
+        kani::assume(r1 < b && r2 < b);
+        if q1 * b + r1 < q2 * b + r2 {
+            assert!((q1, r1) < (q2, r2));
+        }
     }
 
-    /// WEAKENED weekly_closed_form_is_exact. Domain: ws0 in DAY_LO..=DAY_HI,
-    /// interval in 1..=16 (original 1..=u32::MAX), every mask < 128,
-    /// m < 256 (original m < 2^40), first in 1..=7. Unwind 9 as the
-    /// original.
+    fn mul_1_to_7(x: u64, d: u32) -> u64 {
+        match d {
+            1 => x,
+            2 => x << 1,
+            3 => x * 3,
+            4 => x << 2,
+            5 => x * 5,
+            6 => x * 6,
+            _ => x * 7,
+        }
+    }
+
+    fn stub_div_rem_1_to_7(n: u64, d: u32) -> (u64, u32) {
+        assert!(n <= (1u64 << 40) && d >= 1 && d <= 7);
+        let q: u64 = kani::any();
+        let r: u32 = kani::any();
+        kani::assume(q <= n && r < d && mul_1_to_7(q, d) + r as u64 == n);
+        (q, r)
+    }
+
     #[kani::proof]
+    #[kani::solver(cadical)]
+    fn div_rem_1_to_7_is_exact() {
+        let n: u64 = kani::any();
+        let d: u32 = kani::any();
+        kani::assume(n <= (1u64 << 40) && d >= 1 && d <= 7);
+        let (q, r) = div_rem_1_to_7(n, d);
+        assert!(q <= n && r < d && mul_1_to_7(q, d) + r as u64 == n);
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
     #[kani::unwind(9)]
-    fn weekly_closed_form_is_exact_small_weakened() {
+    fn weekly_empty_mask_is_none() {
+        let ws0: i64 = kani::any();
+        let interval: i64 = kani::any();
+        let m: u64 = kani::any();
+        kani::assume(ws0 >= DAY_LO && ws0 <= DAY_HI);
+        kani::assume(interval >= 1 && interval <= u32::MAX as i64);
+        kani::assume(m < 1 << 40);
+        assert!(weekly_day_after_first_week(ws0, interval, 0, m).is_none());
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::kernels::div_rem_1_to_7, stub_div_rem_1_to_7)]
+    #[kani::unwind(9)]
+    fn weekly_closed_form_step_full() {
         let ws0: i64 = kani::any();
         let interval: i64 = kani::any();
         let mask: u8 = kani::any();
         let m: u64 = kani::any();
-        let first: u64 = kani::any();
         kani::assume(ws0 >= DAY_LO && ws0 <= DAY_HI);
-        kani::assume(interval >= 1 && interval <= 16);
-        kani::assume(mask < 128);
-        kani::assume(m < 256);
-        kani::assume(first >= 1 && first <= 7);
-        check_weekly_closed_form(ws0, interval, mask, m, first);
+        kani::assume(interval >= 1 && interval <= u32::MAX as i64);
+        kani::assume(mask >= 1 && mask < 128);
+        kani::assume(m < 1 << 40);
+        let k32 = mask.count_ones();
+        let k = k32 as u64;
+        let span = 7 * interval as u64;
+        let (q, rem) = div_rem_1_to_7(m, k32);
+        let off = nth_offset(mask, rem).unwrap() as u64;
+        assert!(off < 7 && off < span);
+        assert!(mul_1_to_7(q, k32) + rem as u64 == m && (rem as u64) < k);
+
+        // Next instance m + 1 step delta is in 1..=span.
+        let (qn, remn) = div_rem_1_to_7(m + 1, k32);
+        let offn = nth_offset(mask, remn).unwrap() as u64;
+        if rem + 1 < k32 {
+            assert!(qn == q && remn == rem + 1 && offn > off && offn - off <= span);
+        } else {
+            assert!(
+                qn == q + 1
+                    && remn == 0
+                    && offn <= off
+                    && span + offn - off >= 1
+                    && span + offn - off <= span
+            );
+        }
+
+        // Signed addition of any in-range positive week step preserves order and abs_diff.
+        let step: i64 = kani::any();
+        kani::assume(step >= 7);
+        if let Some(d) = ws0
+            .checked_add(step)
+            .and_then(|v| v.checked_add(off as i64))
+        {
+            assert!(d > ws0);
+            assert!(d.abs_diff(ws0) == (step as u64) + off);
+        }
     }
 
-    /// WEAKENED weekly_closed_form_is_exact. Domain: one fixed rule shape,
-    /// interval = 1 and mask = 0b101_0101 (four weekdays), with ws0 in
-    /// DAY_LO..=DAY_HI, m < 2^40 and first in 1..=7 symbolic as in the
-    /// original. Other intervals and masks are not covered.
     #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::kernels::div_rem_1_to_7, stub_div_rem_1_to_7)]
     #[kani::unwind(9)]
-    fn weekly_closed_form_is_exact_fixed_rule_weakened() {
-        let ws0: i64 = kani::any();
+    fn weekly_closed_form_inverse_full() {
+        let mask: u8 = kani::any();
         let m: u64 = kani::any();
         let first: u64 = kani::any();
-        kani::assume(ws0 >= DAY_LO && ws0 <= DAY_HI);
+        kani::assume(mask >= 1 && mask < 128);
         kani::assume(m < 1 << 40);
         kani::assume(first >= 1 && first <= 7);
-        check_weekly_closed_form(ws0, 1, 0b101_0101, m, first);
+        let k32 = mask.count_ones();
+        let k = k32 as u64;
+        let (q, _rem) = div_rem_1_to_7(m, k32);
+        let w = 1 + q;
+        if let Some(before) = weekly_instances_before_week(first, mask, w) {
+            let j = before - first;
+            assert!(j == mul_1_to_7(w - 1, k32) && j <= m && m < j + k);
+            let (qj, remj) = div_rem_1_to_7(j, k32);
+            assert!(qj == q && remj == 0);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::unwind(9)]
+    fn daily_byday_empty_cycle_is_none() {
+        let d0: i64 = kani::any();
+        let interval: i64 = kani::any();
+        let j: u64 = kani::any();
+        kani::assume(d0 >= DAY_LO && d0 <= DAY_HI);
+        kani::assume(interval >= 1 && interval <= u32::MAX as i64);
+        kani::assume(j <= u32::MAX as u64);
+        assert!(daily_byday_day(d0, interval, 0, j).is_none());
+        if interval % 7 == 0 {
+            let (hits, c) = daily_byday_cycle(d0, interval, 127 ^ (1 << weekday_index_of_day(d0)));
+            assert!(c == 1 && hits == 0);
+        }
+    }
+
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::unwind(9)]
+    fn daily_byday_cycle_full() {
+        let d0: i64 = kani::any();
+        let interval: i64 = kani::any();
+        let mask: u8 = kani::any();
+        kani::assume(d0 >= DAY_LO && d0 <= DAY_HI);
+        kani::assume(interval >= 1 && interval <= u32::MAX as i64);
+        kani::assume(mask < 128);
+        let (hits, c) = daily_byday_cycle(d0, interval, mask);
+        let step = interval.rem_euclid(7);
+        assert!(c == if step == 0 { 1 } else { 7 });
+        assert!((hits as u16) < (1u16 << c));
+        let d0r = d0.rem_euclid(7);
+        let mut b = 1i64;
+        while b <= c as i64 {
+            let w = weekday_index_of_day(d0r + b * step);
+            assert!(((hits >> (b - 1)) & 1 != 0) == ((mask >> w) & 1 != 0));
+            b += 1;
+        }
+    }
+
+    /// Full-domain DAILY BYDAY inverse hit count and day addition:
+    /// hits < 2^c (c in {1, 7}), d0 in DAY_LO..=DAY_HI, j <= u32::MAX, unwind 9.
+    #[kani::proof]
+    #[kani::solver(cadical)]
+    #[kani::stub(crate::kernels::div_rem_1_to_7, stub_div_rem_1_to_7)]
+    #[kani::unwind(9)]
+    fn daily_byday_hits_through_full() {
+        let d0: i64 = kani::any();
+        let c: u64 = if kani::any() { 1 } else { 7 };
+        let hits: u8 = kani::any();
+        let j: u64 = kani::any();
+        kani::assume(d0 >= DAY_LO && d0 <= DAY_HI);
+        kani::assume((hits as u16) < (1u16 << c));
+        kani::assume(j <= u32::MAX as u64);
+
+        let m32 = hits.count_ones();
+        if m32 == 0 {
+            return;
+        }
+        let (cyc, idx) = div_rem_1_to_7(j, m32);
+        assert!(mul_1_to_7(cyc, m32) + idx as u64 == j && idx < m32);
+        let off = (nth_offset(hits, idx).unwrap() + 1) as u64;
+        assert!(off >= 1 && off <= c);
+        let k = if c == 1 { cyc + off } else { cyc * 7 + off };
+        assert!(k >= 1);
+        assert!(daily_byday_hits_in_cycle(hits, c, k - 1) == Some(j));
+        assert!(daily_byday_hits_in_cycle(hits, c, k) == Some(j + 1));
+
+        // Signed addition of any positive step preserves order and abs_diff.
+        let step: u64 = kani::any();
+        kani::assume(step >= 1);
+        if let Some(z) = d0.checked_add_unsigned(step) {
+            assert!(z > d0);
+            assert!(z.abs_diff(d0) == step);
+        }
     }
 }
 

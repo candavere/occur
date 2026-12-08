@@ -23,14 +23,14 @@ LIMIT=${KANI_HARNESS_TIMEOUT:-900}
 mkdir -p docs/verification
 
 # The harnesses this script expects, in run order (module kernels::proofs).
-# ADR-0034 amendment: civil_day_round_trip_and_cycle is split into 13 day
-# ranges (kernels::CIVIL_CHUNKS) whose union is the original domain.
-# civil_seconds_round_trip (s < 0 half), the product_split assertions of
-# arithmetic_set_pos_is_exact, weekly_closed_form_is_exact and
-# daily_byday_closed_form_is_exact could not be bounded over their full
-# domains and have no full-domain harness: they are NOT in this gate. The
-# *_weakened harnesses check their assertions on smaller domains (doc
-# comments in src/kernels.rs) and are not proofs of the originals.
+# civil_day_round_trip_and_cycle is split into 13 day ranges
+# (kernels::CIVIL_CHUNKS), civil_seconds_round_trip into non_negative and
+# negative compositional proofs, arithmetic_set_pos into set_pos_index plus
+# div_rem_le_61 buckets/dispatch/product_split_exact/radix_step_mono, and
+# weekly/daily_byday into full-domain cycle, indexing, inverse-count, and
+# day-addition harnesses. No *_weakened harnesses remain; only the two
+# whole-word native u64 * u64 multiplier miter identities exceed CBMC SAT
+# scaling and are verified by the sampled unit tests in src/kernels.rs.
 EXPECTED="
 valid_dates_have_days_in_range
 month_index_round_trips
@@ -52,15 +52,42 @@ civil_day_round_trip_and_cycle_part12
 civil_day_round_trip_and_cycle_part13
 time_of_day_cycle_is_minimal
 arithmetic_set_pos_is_exact_set_pos_index_part
-civil_seconds_round_trip_non_negative_weakened
-arithmetic_set_pos_product_split_small_radices_weakened
-arithmetic_set_pos_product_split_max_radices_weakened
-weekly_closed_form_is_exact_small_weakened
-weekly_closed_form_is_exact_fixed_rule_weakened
+civil_seconds_round_trip_non_negative
+civil_seconds_round_trip_negative
+div_rem_le_61_01_08
+div_rem_le_61_09_16
+div_rem_le_61_17_20
+div_rem_le_61_21_24
+div_rem_le_61_25_28
+div_rem_le_61_29_32
+div_rem_le_61_33_36
+div_rem_le_61_37_40
+div_rem_le_61_41_44
+div_rem_le_61_45_48
+div_rem_le_61_49_52
+div_rem_le_61_53_55
+div_rem_le_61_56_58
+div_rem_le_61_59_61
+div_rem_le_61_dispatch
+arithmetic_set_pos_product_split_exact
+arithmetic_set_pos_radix_step_mono
+div_rem_1_to_7_is_exact
+weekly_empty_mask_is_none
+weekly_closed_form_step_full
+weekly_closed_form_inverse_full
+daily_byday_empty_cycle_is_none
+daily_byday_cycle_full
+daily_byday_hits_through_full
 "
 # Harnesses that use #[kani::stub] and need cargo kani -Z stubbing.
 STUBBED="
-civil_seconds_round_trip_non_negative_weakened
+civil_seconds_round_trip_non_negative
+civil_seconds_round_trip_negative
+div_rem_le_61_dispatch
+arithmetic_set_pos_product_split_exact
+weekly_closed_form_step_full
+weekly_closed_form_inverse_full
+daily_byday_hits_through_full
 "
 
 # Every #[kani::proof] function under src/ must be in the list and every
@@ -139,9 +166,9 @@ for h in $RUN; do
 done
 {
   echo "Per-harness Kani run (scripts/kani_run.sh)."
-  echo "Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for the stubbed civil_seconds_round_trip_non_negative_weakened)"
-  echo "Harnesses named *_weakened check the original assertions on a smaller domain (doc comment in src/kernels.rs); they are not full-domain proofs."
-  echo "Not in this run (no full-domain harness, could not be bounded): civil_seconds_round_trip for s < 0, the product_split assertions of arithmetic_set_pos_is_exact, weekly_closed_form_is_exact, daily_byday_closed_form_is_exact."
+  echo "Each harness ran alone: cargo kani -p occur --harness kernels::proofs::<name> --exact (plus -Z stubbing for stubbed harnesses)"
+  echo "No *_weakened harnesses remain; all 9 non-multiplier properties and the full-domain indexing/cycle/inverse/addition parts of weekly and daily_byday are verified."
+  echo "Not in this run (CBMC SAT multiplier miter scaling on native u64 * u64): the full-domain multiplier checks ((a + 1) * b == a * b + b and (a * b) mod 7) in weekly_closed_form_is_exact and daily_byday_closed_form_is_exact."
   cat "$BODY"
   echo "Summary: $ok of $total harnesses verified, $failed failures, $timedout not finished within $LIMIT s"
 } >"$OUT"

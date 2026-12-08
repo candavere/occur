@@ -220,12 +220,28 @@ impl DateTime {
     }
 
     pub fn from_civil_seconds(s: i64) -> DateTime {
-        let days = s.div_euclid(86_400);
-        let rem = s.rem_euclid(86_400);
+        // Unsigned division for non-negative values; for negative values in
+        // the supported civil range, shift into non-negative range and factor
+        // out 128 = 2^7 so the single division is unsigned by 675.
+        const SHIFT_DAYS: i64 = 4_382_910;
+        const SHIFT_SECS: i64 = SHIFT_DAYS * 86_400;
+        let (days, rem) = if s >= 0 {
+            let u = s as u64;
+            ((u / 86_400) as i64, (u % 86_400) as u32)
+        } else if s >= -SHIFT_SECS {
+            let u = (s + SHIFT_SECS) as u64;
+            let low = (u & 127) as u32;
+            let q = u >> 7;
+            let days = (q / 675) as i64 - SHIFT_DAYS;
+            let q_rem = (q % 675) as u32;
+            (days, (q_rem << 7) | low)
+        } else {
+            (s.div_euclid(86_400), s.rem_euclid(86_400) as u32)
+        };
         DateTime {
             date: Date::from_days(days),
             hour: (rem / 3600) as u8,
-            minute: (rem % 3600 / 60) as u8,
+            minute: ((rem % 3600) / 60) as u8,
             second: (rem % 60) as u8,
         }
     }
