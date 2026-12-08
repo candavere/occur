@@ -360,7 +360,7 @@ jobs:
         timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
     # Four shards covering all 46 harnesses in EXPECTED on every push and PR.
-    # Each shard is balanced to 788-789 s CI harness time (<15 min total per shard).
+    # Each shard is balanced from averaged CI times (833-834 s, ~13.9 min).
     timeout-minutes: ${{ matrix.timeout }}
     runs-on: ubuntu-latest
     strategy:
@@ -370,61 +370,61 @@ jobs:
           - shard: 1
             timeout: 45
             harnesses: >-
-              civil_day_round_trip_and_cycle_part06
-              civil_day_round_trip_and_cycle_part03
-              civil_day_round_trip_and_cycle_part09
+              civil_seconds_round_trip_non_negative
+              div_rem_le_61_49_52
+              civil_day_round_trip_and_cycle_part01
               civil_day_round_trip_and_cycle_part05
-              civil_day_round_trip_and_cycle_part02
-              div_rem_le_61_37_40
-              div_rem_le_61_33_36
-              div_rem_le_61_21_24
-              daily_byday_hits_through_full
-              div_rem_le_61_01_08
-              skip_day_lands_in_month_or_neighbour
-              weekly_empty_mask_is_none
+              div_rem_le_61_45_48
+              div_rem_le_61_29_32
+              div_rem_le_61_56_58
+              arithmetic_set_pos_radix_step_mono
+              arithmetic_set_pos_product_split_exact
+              div_rem_le_61_17_20
+              weekly_closed_form_step_full
+              empty_limit_spans_whole_cycles
           - shard: 2
             timeout: 45
             harnesses: >-
               div_rem_le_61_53_55
-              div_rem_le_61_41_44
-              div_rem_le_61_59_61
               civil_day_round_trip_and_cycle_part08
-              div_rem_le_61_25_28
+              civil_day_round_trip_and_cycle_part07
+              div_rem_le_61_41_44
+              civil_day_round_trip_and_cycle_part03
+              div_rem_le_61_59_61
               civil_day_round_trip_and_cycle_part12
+              div_rem_le_61_25_28
               div_rem_le_61_09_16
-              div_rem_le_61_dispatch
               div_rem_1_to_7_is_exact
-              weekly_closed_form_inverse_full
+              div_rem_le_61_01_08
               daily_byday_empty_cycle_is_none
-              time_of_day_cycle_is_bounded
           - shard: 3
             timeout: 45
             harnesses: >-
-              civil_seconds_round_trip_non_negative
-              div_rem_le_61_49_52
-              civil_day_round_trip_and_cycle_part01
-              civil_day_round_trip_and_cycle_part07
-              time_of_day_cycle_is_minimal
-              div_rem_le_61_45_48
-              div_rem_le_61_29_32
-              div_rem_le_61_56_58
-              div_rem_le_61_17_20
-              arithmetic_set_pos_is_exact_set_pos_index_part
-              month_index_round_trips
-              empty_limit_spans_whole_cycles
+              civil_day_round_trip_and_cycle_part06
+              civil_day_round_trip_and_cycle_part09
+              civil_day_round_trip_and_cycle_part02
+              civil_day_round_trip_and_cycle_part11
+              div_rem_le_61_37_40
+              div_rem_le_61_21_24
+              div_rem_le_61_33_36
+              div_rem_le_61_dispatch
+              civil_day_round_trip_and_cycle_part13
+              weekly_closed_form_inverse_full
+              valid_dates_have_days_in_range
+              weekly_empty_mask_is_none
           - shard: 4
             timeout: 45
             harnesses: >-
               civil_seconds_round_trip_negative
               civil_day_round_trip_and_cycle_part04
-              civil_day_round_trip_and_cycle_part11
+              time_of_day_cycle_is_minimal
               civil_day_round_trip_and_cycle_part10
-              arithmetic_set_pos_radix_step_mono
-              civil_day_round_trip_and_cycle_part13
-              arithmetic_set_pos_product_split_exact
-              weekly_closed_form_step_full
+              daily_byday_hits_through_full
               daily_byday_cycle_full
-              valid_dates_have_days_in_range
+              month_index_round_trips
+              arithmetic_set_pos_is_exact_set_pos_index_part
+              time_of_day_cycle_is_bounded
+              skip_day_lands_in_month_or_neighbour
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
