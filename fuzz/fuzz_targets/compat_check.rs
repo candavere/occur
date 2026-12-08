@@ -23,6 +23,10 @@
 //!   the policies that change membership, so this checks that the walk and
 //!   the seek agree under them).
 
+#[path = "../../tests/independent_oracle/oracle.rs"]
+#[allow(dead_code)]
+mod oracle;
+
 use occur::Occurrence;
 use occur::options::{
     Compat, DtstartPolicy, EmptyPartsPolicy, ExrulePolicy, LeapSecondPolicy, MultipleRrules,
@@ -31,6 +35,37 @@ use occur::options::{
 use occur::sets::RecurrenceSet;
 use occur::spec::InferencePolicy;
 use occur::tz::GapPolicy;
+
+fn oracle_policy_for(name: &str, compat: &Compat, unknown: UnknownProperties) -> oracle::Policy {
+    let mut p = match name {
+        "libical" => oracle::Policy::libical(),
+        "dateutil" => oracle::Policy::dateutil(),
+        "rust-rrule" => oracle::Policy::rust_rrule(),
+        "rrule-js" => oracle::Policy::rrule_js(),
+        "shipmonk" => oracle::Policy::shipmonk(),
+        "rfc8984" | "rfc8984-ignore-unknown" => oracle::Policy::rfc8984(),
+        _ => oracle::Policy::strict(),
+    };
+    if unknown == UnknownProperties::Ignore {
+        p.ignore_unknown = true;
+    }
+    p.gap_skip = matches!(compat.gap(), GapPolicy::Skip);
+    p.dtstart_only_if_matching = matches!(compat.dtstart(), DtstartPolicy::OnlyIfMatching);
+    p.inference_rfc8984 = matches!(compat.inference(), InferencePolicy::Rfc8984);
+    p.no_second_60 = matches!(compat.leap_second(), LeapSecondPolicy::NoSecond60);
+    p.until = match compat.until() {
+        UntilPolicy::Strict => oracle::UntilMode::Strict,
+        UntilPolicy::LocalInStartZone => oracle::UntilMode::LocalInStartZone,
+        UntilPolicy::Lenient => oracle::UntilMode::Lenient,
+        _ => unreachable!(),
+    };
+    p.exrule_exclude = matches!(compat.exrule(), ExrulePolicy::Exclude);
+    p.multiple_rrules_union = matches!(compat.multiple_rrules(), MultipleRrules::Union);
+    p.empty_parts_ignore = matches!(compat.empty_parts(), EmptyPartsPolicy::Ignore);
+    p.week_numbering_year = matches!(compat.week(), WeekPolicy::WeekNumberingYear);
+    p.rscale_skip_without_rscale = compat.rscale_skip_without_rscale();
+    p
+}
 
 /// Members compared per input.
 pub const LIMIT: usize = 48;
@@ -168,6 +203,46 @@ pub fn check(data: &[u8]) -> usize {
                     strs(&v[1..v.len() - 1]),
                     "{name}: between differs: {text:?}"
                 );
+            }
+        }
+        // Independent oracle cross-check under each compatibility configuration.
+        let policy = oracle_policy_for(&name, &compat, unknown);
+        if let Ok(os) = oracle::parse_set_with(&text, &policy)
+            && !v.is_empty()
+        {
+            let last = v.last().unwrap();
+            let cut = set.complete_below(last.local()).min(last.key());
+            let dt0 = oracle::resolve(os.dtstart.civil, &os.dtstart.kind);
+            let min_unit = os
+                .rules
+                .iter()
+                .map(|r| {
+                    let u: i64 = match r.freq {
+                        oracle::Freq::Secondly => 1,
+                        oracle::Freq::Minutely => 60,
+                        oracle::Freq::Hourly => 3600,
+                        oracle::Freq::Daily => 86_400,
+                        oracle::Freq::Weekly => 7 * 86_400,
+                        oracle::Freq::Monthly => 28 * 86_400,
+                        oracle::Freq::Yearly => 365 * 86_400,
+                    };
+                    u.saturating_mul(r.interval.max(1))
+                })
+                .min()
+                .unwrap_or(86_400);
+            if cut.saturating_sub(dt0.key) / min_unit.max(1) <= 20_000 {
+                let (insts, _) = oracle::expand_instances_with(&os, cut + 1, &policy);
+                let want: Vec<String> = insts
+                    .into_iter()
+                    .filter(|i| i.start.key <= cut)
+                    .map(|i| i.start.canon())
+                    .collect();
+                let got: Vec<String> = v
+                    .iter()
+                    .filter(|o| o.key() <= cut)
+                    .map(|o| format!("{}|{}|{:?}", o.key(), o.local(), o.offset_seconds()))
+                    .collect();
+                assert_eq!(got, want, "{name}: independent oracle differ: {text:?}");
             }
         }
         let Some(d) = &default_out else { continue };

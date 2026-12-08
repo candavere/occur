@@ -618,6 +618,7 @@ name = "occur-icu"
 version = "0.2.0"
 dependencies = [
  "icu_calendar",
+ "jiff",
  "occur",
  "proptest",
 ]

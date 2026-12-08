@@ -244,6 +244,7 @@ dependencies = [
 name = "occur-fuzz"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "libfuzzer-sys",
  "occur",
  "occur-icu",

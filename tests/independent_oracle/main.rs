@@ -18,24 +18,30 @@
 //!   BYxxx parts, BYSETPOS, COUNT / UNTIL, RDATE, EXDATE and RECURRENCE-ID
 //!   overrides (THISINSTANCE, THISANDFUTURE, cancelled).
 //!
-//! Excluded, with the reason: RSCALE and SKIP (non-Gregorian calendars and
-//! RFC 7529 SKIP need a calendar implementation the oracle would have to
-//! duplicate from ICU4X or CLDR data; the RFC 7529 examples and the
-//! calendar cross-checks cover them); VTIMEZONE; GapPolicy::Skip; more than
-//! one RRULE (outside RFC 5545, ADR-0038); `Compat` presets (they arrive in
-//! build step 4). A call that answers `StepBudgetExceeded` (ADR-0063) is
-//! counted and not compared; the test reports the count and fails if it is
-//! more than 1% of the calls.
+//! Excluded, with the reason: `RSCALE` and `SKIP` live in
+//! `crates/occur-icu/tests/oracle_differential.rs` (the root test cannot
+//! depend on `occur-icu`, which depends on `occur`), covering all 9
+//! arithmetic RSCALE calendars (`GREGORIAN`, `BUDDHIST`, `ROC`, `ETHIOPIC`,
+//! `ETHIOAA`, `COPTIC`, `ISLAMIC-CIVIL`, `ISLAMIC-TBLA`, `HEBREW`), all 3
+//! `SKIP` modes, and the full `conformance/v1` differential run. This file
+//! also covers `VTIMEZONE`, `GapPolicy::Skip`, multiple `RRULE`s with
+//! `EXRULE` / `RDATE` / `EXDATE` interplay, and all 7 `Compat` presets. A
+//! call that answers `StepBudgetExceeded` (ADR-0063) is counted and not
+//! compared; the test reports the count and fails if it is more than 1% of
+//! the calls.
 //!
 //! Every disagreement is reported with the input; the test fails on any.
 
 mod gen_cases;
+#[allow(dead_code)]
 mod oracle;
 
+use occur::options::{Compat, ExrulePolicy, MultipleRrules, Options};
 use occur::sets::parse_dtstart;
 use occur::sets::{Override, Range, RecurrenceSet};
+use occur::tz::GapPolicy;
 use occur::{Error, Occurrence};
-use oracle::{Civil, Inst, Kind, Member};
+use oracle::{Civil, Inst, Kind, Member, Policy};
 
 /// Random cases. The default run is the CI run; set
 /// `OCCUR_ORACLE_CASES` for a longer one.
@@ -67,7 +73,9 @@ fn stamp_text(kind: &Kind, tzid: Option<&str>, c: Civil) -> String {
         Kind::Date => format!("DTSTART;VALUE=DATE:{}", gen_cases::fmt_date(c)),
         Kind::Floating => format!("DTSTART:{}", gen_cases::fmt_dt(c)),
         Kind::Utc => format!("DTSTART:{}Z", gen_cases::fmt_dt(c)),
-        Kind::Zoned(_) => format!("DTSTART;TZID={}:{}", tzid.unwrap(), gen_cases::fmt_dt(c)),
+        Kind::Zoned(_) | Kind::Vtz(_) => {
+            format!("DTSTART;TZID={}:{}", tzid.unwrap(), gen_cases::fmt_dt(c))
+        }
     }
 }
 
@@ -82,7 +90,29 @@ struct Stats {
     rejected_by_occur: u64,
 }
 
-/// Run every comparison for one set. Returns the disagreements.
+fn stamp_in_set(set_text: &str, kind: &Kind, line: &str) -> occur::sets::Stamp {
+    if matches!(kind, Kind::Vtz(_))
+        && let (Some(a), Some(b)) = (
+            set_text.find("BEGIN:VTIMEZONE"),
+            set_text.find("END:VTIMEZONE"),
+        )
+    {
+        let vtz = &set_text[a..b + "END:VTIMEZONE".len()];
+        let tmp = format!("{vtz}\n{line}");
+        return RecurrenceSet::parse(&tmp)
+            .expect("vtz stamp")
+            .dtstart()
+            .clone();
+    }
+    parse_dtstart(line).expect("stamp")
+}
+
+/// Parse a `Stamp` in `text`'s timezone context (handles custom VTIMEZONEs).
+fn parse_stamp(set_text: &str, kind: &Kind, tzid: Option<&str>, c: Civil) -> occur::sets::Stamp {
+    stamp_in_set(set_text, kind, &stamp_text(kind, tzid, c))
+}
+
+/// Run every comparison for one set with default strict options.
 fn compare(
     text: &str,
     tzid: Option<&str>,
@@ -90,19 +120,68 @@ fn compare(
     horizon_span: i64,
     st: &mut Stats,
 ) -> Vec<String> {
+    compare_with(
+        text,
+        tzid,
+        overrides,
+        horizon_span,
+        &Options::default(),
+        &Policy::strict(),
+        st,
+    )
+}
+
+/// Run every comparison for one set under an explicit [`Options`] and oracle [`Policy`].
+fn compare_with(
+    text: &str,
+    tzid: Option<&str>,
+    overrides: &[(String, Option<String>, bool)],
+    horizon_span: i64,
+    options: &Options,
+    policy: &Policy,
+    st: &mut Stats,
+) -> Vec<String> {
     let mut bad = Vec::new();
-    let mut os = oracle::parse_set(text);
-    for (rid, start, taf) in overrides {
+    let mut os = match oracle::parse_set_with(text, policy) {
+        Ok(s) => s,
+        Err(e) => return vec![format!("oracle rejected the set: {e}\n{text}")],
+    };
+    let mut overrides_parsed = overrides.to_vec();
+    for (rid, start, taf) in &mut overrides_parsed {
         os.overrides.push(oracle::Override {
-            rid: oracle_value(rid),
-            start: start.as_deref().map(oracle_value),
+            rid: oracle::parse_set_with(
+                &if matches!(os.dtstart.kind, Kind::Vtz(_)) {
+                    let a = text.find("BEGIN:VTIMEZONE").unwrap();
+                    let b = text.find("END:VTIMEZONE").unwrap() + "END:VTIMEZONE".len();
+                    format!("{}\n{rid}", &text[a..b])
+                } else {
+                    rid.clone()
+                },
+                policy,
+            )
+            .unwrap()
+            .dtstart,
+            start: start.as_deref().map(|st| {
+                oracle::parse_set_with(
+                    &if matches!(os.dtstart.kind, Kind::Vtz(_)) {
+                        let a = text.find("BEGIN:VTIMEZONE").unwrap();
+                        let b = text.find("END:VTIMEZONE").unwrap() + "END:VTIMEZONE".len();
+                        format!("{}\n{st}", &text[a..b])
+                    } else {
+                        st.to_string()
+                    },
+                    policy,
+                )
+                .unwrap()
+                .dtstart
+            }),
             this_and_future: *taf,
         });
     }
     let kind = os.dtstart.kind.clone();
     let dt0 = oracle::resolve(os.dtstart.civil, &kind);
     let horizon = dt0.key + horizon_span;
-    let mut set = match RecurrenceSet::parse(text) {
+    let mut set = match RecurrenceSet::parse_with(text, options) {
         Ok(s) => s,
         Err(e) => {
             st.rejected_by_occur += 1;
@@ -110,12 +189,12 @@ fn compare(
         }
     };
     for (rid, start, taf) in overrides {
-        let rid_s = parse_dtstart(rid).expect("rid stamp");
+        let rid_s = parse_stamp_str(text, &kind, rid);
         let o = match start {
             None => Override::cancelled(rid_s),
             Some(s) => Override::new(
                 rid_s,
-                parse_dtstart(s).expect("start stamp"),
+                parse_stamp_str(text, &kind, s),
                 if *taf {
                     Range::ThisAndFuture
                 } else {
@@ -129,7 +208,7 @@ fn compare(
         };
     }
     st.cases += 1;
-    let (insts, finished) = oracle::expand_instances(&os, horizon);
+    let (insts, finished) = oracle::expand_instances_with(&os, horizon, policy);
     let starts: Vec<Member> = insts.iter().map(|i| i.start.clone()).collect();
     let want = mcanon(&starts);
     st.members += want.len() as u64;
@@ -230,8 +309,8 @@ fn compare(
     // 4. between with Stamps, cut at members.
     if n >= 3 {
         let (a, b) = (&starts[1], &starts[n - 1]);
-        let sa = parse_dtstart(&stamp_text(&kind, tzid, a.local)).expect("stamp");
-        let sb = parse_dtstart(&stamp_text(&kind, tzid, b.local)).expect("stamp");
+        let sa = parse_stamp(text, &kind, tzid, a.local);
+        let sb = parse_stamp(text, &kind, tzid, b.local);
         // Half-open by key: every instance starting in [a, b), however many
         // share a start (two overrides can move instances onto one time).
         let inside = |i: &&Inst| (a.key..b.key).contains(&i.start.key);
@@ -320,7 +399,7 @@ fn compare(
                 if key >= horizon {
                     continue;
                 }
-                let s = parse_dtstart(&stamp_text(&kind, tzid, c)).expect("stamp");
+                let s = parse_stamp(text, &kind, tzid, c);
                 call(
                     set.contains(&s).map(|got| {
                         if got != want_in {
@@ -336,9 +415,9 @@ fn compare(
     // 7. Reverse iteration of a finite set.
     if complete
         && os
-            .rule
-            .as_ref()
-            .is_none_or(|r| r.count.is_some() || r.until.is_some())
+            .rules
+            .iter()
+            .all(|r| r.count.is_some() || r.until.is_some())
     {
         let mut wr = want.clone();
         wr.reverse();
@@ -370,9 +449,8 @@ fn compare(
     bad
 }
 
-fn oracle_value(line: &str) -> oracle::Value {
-    let s = oracle::parse_set(line);
-    s.dtstart
+fn parse_stamp_str(set_text: &str, kind: &Kind, line: &str) -> occur::sets::Stamp {
+    stamp_in_set(set_text, kind, line)
 }
 
 // ---- RFC examples -------------------------------------------------------------
@@ -736,4 +814,416 @@ fn oracle_shares_no_code_with_occur() {
             assert!(!code.contains("occur"), "{name} names the library: {line}");
         }
     }
+}
+
+fn assert_clean(label: &str, bad: &[String], st: &Stats) {
+    assert!(
+        bad.is_empty(),
+        "{label}: {} disagreements:\n{}",
+        bad.len(),
+        bad[..bad.len().min(10)].join("\n\n")
+    );
+    assert!(
+        st.budget * 100 <= st.calls,
+        "{label}: {} of {} calls hit step budget",
+        st.budget,
+        st.calls
+    );
+}
+
+#[test]
+fn vtimezone_oracle_cursor_access() {
+    let ny_full = "BEGIN:VTIMEZONE
+TZID:Custom/New_York
+LAST-MODIFIED:20050809T050000Z
+BEGIN:DAYLIGHT
+DTSTART:19670430T020000
+RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=-1SU;UNTIL=19730429T070000Z
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:19671029T020000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU;UNTIL=20061029T060000Z
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19740106T020000
+RDATE:19750223T020000
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:DAYLIGHT
+DTSTART:19760425T020000
+RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=-1SU;UNTIL=19860427T070000Z
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:DAYLIGHT
+DTSTART:19870405T020000
+RRULE:FREQ=YEARLY;BYMONTH=4;BYDAY=1SU;UNTIL=20060402T070000Z
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:DAYLIGHT
+DTSTART:20070311T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+TZNAME:EDT
+END:DAYLIGHT
+BEGIN:STANDARD
+DTSTART:20071104T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+TZNAME:EST
+END:STANDARD
+END:VTIMEZONE";
+
+    let fictitious = "BEGIN:VTIMEZONE
+TZID:Custom/Fictitious
+BEGIN:STANDARD
+DTSTART:19671029T020000
+RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19870405T020000
+RRULE:FREQ=YEARLY;BYDAY=1SU;BYMONTH=4;UNTIL=19980404T070000Z
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+END:DAYLIGHT
+END:VTIMEZONE";
+
+    let obs_rdate_exdate = "BEGIN:VTIMEZONE
+TZID:Custom/ObsEx
+BEGIN:STANDARD
+DTSTART:20201101T020000
+RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU
+TZOFFSETFROM:-0400
+TZOFFSETTO:-0500
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:20200308T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU
+EXDATE:20220313T020000
+RDATE:20220403T020000
+TZOFFSETFROM:-0500
+TZOFFSETTO:-0400
+END:DAYLIGHT
+END:VTIMEZONE";
+
+    let ny_slash = ny_full.replace("TZID:Custom/New_York", "TZID:/Custom/New_York");
+    let cases = [
+        (
+            format!(
+                "{ny_full}\nDTSTART;TZID=Custom/New_York:20250307T023000\nRRULE:FREQ=DAILY;COUNT=6"
+            ),
+            "Custom/New_York",
+            30 * 86_400,
+        ),
+        (
+            format!(
+                "{ny_full}\nDTSTART;TZID=Custom/New_York:20251102T000000\nRRULE:FREQ=HOURLY;COUNT=8"
+            ),
+            "Custom/New_York",
+            2 * 86_400,
+        ),
+        (
+            format!(
+                "{ny_full}\nDTSTART;TZID=Custom/New_York:19730401T023000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=29;UNTIL=19760501T000000Z"
+            ),
+            "Custom/New_York",
+            4 * 366 * 86_400,
+        ),
+        (
+            format!(
+                "{ny_slash}\nDTSTART;TZID=/Custom/New_York:20250308T013000\nRRULE:FREQ=DAILY;COUNT=4"
+            ),
+            "/Custom/New_York",
+            10 * 86_400,
+        ),
+        (
+            format!(
+                "{fictitious}\nDTSTART;TZID=Custom/Fictitious:19970401T023000\nRRULE:FREQ=MONTHLY;COUNT=24"
+            ),
+            "Custom/Fictitious",
+            800 * 86_400,
+        ),
+        (
+            format!(
+                "{obs_rdate_exdate}\nDTSTART;TZID=Custom/ObsEx:20220301T023000\nRRULE:FREQ=WEEKLY;COUNT=10"
+            ),
+            "Custom/ObsEx",
+            100 * 86_400,
+        ),
+    ];
+    let mut st = Stats::default();
+    let mut bad = vec![];
+    for (text, tzid, span) in &cases {
+        bad.extend(compare(text, Some(tzid), &[], *span, &mut st));
+    }
+    assert_clean("vtimezone", &bad, &st);
+}
+
+#[test]
+fn gap_policy_skip_oracle_cursor_access() {
+    let opts = Options::default().with_gap(GapPolicy::Skip);
+    let mut policy = Policy::strict();
+    policy.gap_skip = true;
+    let mut st = Stats::default();
+    let mut bad = vec![];
+
+    let targeted = [
+        (
+            "DTSTART;TZID=America/New_York:20250307T023000\nRRULE:FREQ=DAILY;COUNT=6",
+            "America/New_York",
+            20 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250309T023000\nRRULE:FREQ=DAILY;COUNT=4",
+            "America/New_York",
+            10 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250309T003000\nRRULE:FREQ=HOURLY;COUNT=8",
+            "America/New_York",
+            2 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250301T000000\nRRULE:FREQ=MONTHLY;BYDAY=SU,MO;BYHOUR=1,2,3;COUNT=12",
+            "America/New_York",
+            40 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=Australia/Lord_Howe:20251004T021500\nRRULE:FREQ=DAILY;COUNT=5",
+            "Australia/Lord_Howe",
+            10 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=Pacific/Apia:20111227T190000\nRRULE:FREQ=DAILY;COUNT=10",
+            "Pacific/Apia",
+            20 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=Europe/London:20250329T013000\nRRULE:FREQ=DAILY;UNTIL=20250403T120000Z",
+            "Europe/London",
+            10 * 86_400,
+        ),
+    ];
+    for (text, tzid, span) in targeted {
+        bad.extend(compare_with(
+            text,
+            Some(tzid),
+            &[],
+            span,
+            &opts,
+            &policy,
+            &mut st,
+        ));
+    }
+
+    let mut rng = gen_cases::Rng(0x0CC0_6A95_5C19);
+    let zones = [
+        "America/New_York",
+        "Europe/London",
+        "Australia/Lord_Howe",
+        "Pacific/Apia",
+    ];
+    let starts = [
+        ("America/New_York", "20250308T021500"),
+        ("Europe/London", "20250329T011500"),
+        ("Australia/Lord_Howe", "20251004T021500"),
+        ("Pacific/Apia", "20111228T100000"),
+    ];
+    for idx in 0..200 {
+        let zidx = idx % zones.len();
+        let (tz, dt) = starts[zidx];
+        let freq = match idx % 4 {
+            0 => "DAILY",
+            1 => "HOURLY",
+            2 => "MINUTELY;INTERVAL=15",
+            _ => "WEEKLY;BYDAY=SA,SU,MO",
+        };
+        let tail = if idx % 3 == 0 {
+            ";COUNT=12"
+        } else if idx % 3 == 1 {
+            ";UNTIL=20251201T000000Z"
+        } else {
+            ""
+        };
+        let hh = rng.range(1, 3);
+        let text = format!("DTSTART;TZID={tz}:{dt}\nRRULE:FREQ={freq};BYHOUR={hh},12{tail}");
+        let span = if idx % 4 == 2 {
+            4 * 86_400
+        } else {
+            45 * 86_400
+        };
+        if RecurrenceSet::parse_with(&text, &opts).is_ok() {
+            bad.extend(compare_with(
+                &text,
+                Some(tz),
+                &[],
+                span,
+                &opts,
+                &policy,
+                &mut st,
+            ));
+        }
+    }
+    assert_clean("gap_policy_skip", &bad, &st);
+}
+
+#[test]
+fn multiple_rrules_exrule_oracle_cursor_access() {
+    let opts = Options::default().with_compat(
+        Compat::strict()
+            .with_multiple_rrules(MultipleRrules::Union)
+            .with_exrule(ExrulePolicy::Exclude),
+    );
+    let mut policy = Policy::strict();
+    policy.multiple_rrules_union = true;
+    policy.exrule_exclude = true;
+    let mut st = Stats::default();
+    let mut bad = vec![];
+
+    let cases = [
+        (
+            "DTSTART:20250101T090000Z\n\
+             RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=6\n\
+             RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=6",
+            None,
+            60 * 86_400,
+        ),
+        (
+            "DTSTART;TZID=America/New_York:20250301T023000\n\
+             RRULE:FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=8\n\
+             RRULE:FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=4\n\
+             EXRULE:FREQ=WEEKLY;BYDAY=FR\n\
+             RDATE;TZID=America/New_York:20250304T120000\n\
+             EXDATE;TZID=America/New_York:20250305T023000",
+            Some("America/New_York"),
+            90 * 86_400,
+        ),
+        (
+            "DTSTART:20250101T000000\n\
+             RRULE:FREQ=MONTHLY;BYMONTHDAY=1;UNTIL=20250701T000000\n\
+             RRULE:FREQ=MONTHLY;BYMONTHDAY=15;UNTIL=20250701T000000\n\
+             EXRULE:FREQ=YEARLY;BYMONTH=4",
+            None,
+            220 * 86_400,
+        ),
+    ];
+    for (text, tzid, span) in cases {
+        bad.extend(compare_with(text, tzid, &[], span, &opts, &policy, &mut st));
+    }
+
+    // Also compare with an override on a multi-RRULE + EXRULE set.
+    bad.extend(compare_with(
+        cases[1].0,
+        cases[1].1,
+        &[(
+            "DTSTART;TZID=America/New_York:20250310T023000".to_string(),
+            Some("DTSTART;TZID=America/New_York:20250310T150000".to_string()),
+            false,
+        )],
+        cases[1].2,
+        &opts,
+        &policy,
+        &mut st,
+    ));
+    assert_clean("multiple_rrules_exrule", &bad, &st);
+}
+
+#[test]
+fn compat_presets_oracle_cursor_access() {
+    let sets: [(&str, Option<&str>, i64); 8] = [
+        // 1. Non-matching DTSTART (Strict keeps DTSTART, dateutil/libical drop it).
+        (
+            "DTSTART:20250101T090000Z\nRRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=4",
+            None,
+            40 * 86_400,
+        ),
+        // 2. Empty trailing rule part (libical only).
+        (
+            "DTSTART:20250101T090000Z\nRRULE:FREQ=DAILY;COUNT=4;",
+            None,
+            10 * 86_400,
+        ),
+        // 3. Multiple RRULEs + EXRULE + lenient UNTIL.
+        (
+            "DTSTART;TZID=America/New_York:20250305T090000\n\
+             RRULE:FREQ=DAILY;COUNT=6\n\
+             RRULE:FREQ=WEEKLY;BYDAY=SU;UNTIL=20250401T090000\n\
+             EXRULE:FREQ=WEEKLY;BYDAY=SA",
+            Some("America/New_York"),
+            40 * 86_400,
+        ),
+        // 4. BYSECOND=60 (strict/dateutil/libical read as 59; shipmonk/rfc8984 omit).
+        (
+            "DTSTART:20250101T090000Z\nRRULE:FREQ=DAILY;BYSECOND=0,60;COUNT=4",
+            None,
+            10 * 86_400,
+        ),
+        // 5. WeekNumberingYear vs CalendarYear on boundary Jan 1.
+        (
+            "DTSTART:20241230T090000Z\nRRULE:FREQ=YEARLY;INTERVAL=1;BYWEEKNO=1;BYDAY=MO;COUNT=4",
+            None,
+            5 * 366 * 86_400,
+        ),
+        // 6. SKIP without RSCALE (shipmonk & rfc8984 only).
+        (
+            "DTSTART;VALUE=DATE:20240131\nRRULE:FREQ=MONTHLY;SKIP=BACKWARD;COUNT=5",
+            None,
+            180 * 86_400,
+        ),
+        // 7. RFC 8984 YEARLY inference.
+        (
+            "DTSTART:20250315T090000Z\nRRULE:FREQ=YEARLY;BYDAY=1SA;COUNT=3",
+            None,
+            4 * 366 * 86_400,
+        ),
+        // 8. Standard zoned rule valid under all 7 presets.
+        (
+            "DTSTART;TZID=America/New_York:20250308T023000\nRRULE:FREQ=DAILY;COUNT=5",
+            Some("America/New_York"),
+            10 * 86_400,
+        ),
+    ];
+
+    let mut st = Stats::default();
+    let mut bad = vec![];
+    for name in Compat::NAMES {
+        let compat = Compat::from_name(name).unwrap();
+        let policy = Policy::from_name(name).unwrap();
+        let opts = Options::default().with_compat(compat);
+        for (text, tzid, span) in &sets {
+            let p_ok = oracle::parse_set_with(text, &policy).is_ok();
+            let o_ok = RecurrenceSet::parse_with(text, &opts).is_ok();
+            assert_eq!(
+                p_ok, o_ok,
+                "preset {name} parse agreement differed on:\n{text}"
+            );
+            if p_ok {
+                bad.extend(compare_with(
+                    text,
+                    *tzid,
+                    &[],
+                    *span,
+                    &opts,
+                    &policy,
+                    &mut st,
+                ));
+            }
+        }
+    }
+    assert_clean("compat_presets", &bad, &st);
 }

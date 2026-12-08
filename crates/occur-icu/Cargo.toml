@@ -37,6 +37,7 @@ std = ["occur/std"]
 # ADR-0061: the cost-bound tests count steps instead of timing them.
 occur = { path = "../..", features = ["std", "step-count"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+jiff = { version = "1.0.3", default-features = false, features = ["alloc", "std", "tzdb-bundle-always"] }
 
 [[bench]]
 # ADR-0019, ADR-0055: RSCALE expansion timings, plain Instant harness.
