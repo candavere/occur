@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 // Every JavaScript block of the documentation pages (docs/**/*.md and this
-// package's README) runs (end state, build step 9: every doc example is
+// package's README) runs (every doc example is
 // tested). Each block runs as its own ES module in a child process, with
 // this checkout's Node entry in place of the package name (read from
 // package.json, its one setting) and temporal-polyfill resolved through

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-// Types of Occur's JavaScript API (end state, build step 7): one facade for
+// Types of Occur's JavaScript API: one facade for
 // every entry (node.mjs, web.mjs). Experimental and unpublished. Checked
 // with `tsc --strict` by scripts/wasm_test.sh (tests/typecheck_sample.ts).
 

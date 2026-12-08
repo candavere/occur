@@ -76,7 +76,7 @@ pub fn max_instant() -> i64 {
 /// Occur version and `Cargo.lock`; this string names the tzdb they used.
 ///
 /// Only with the `bundled-tzdb` feature (on by default and with `std`;
-/// ADR-0002, amended): a no_std build without it bundles no tzdb.
+/// ADR-0002): a no_std build without it bundles no tzdb.
 #[cfg(feature = "bundled-tzdb")]
 pub fn tzdb_version() -> &'static str {
     jiff_tzdb::VERSION

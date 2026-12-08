@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Compatibility policies (end state, build step 4). Every `Compat` preset,
+//! Compatibility policies. Every `Compat` preset,
 //! each single opt-in policy on top of the strict default, and the other
 //! parse options are run on one input. Shared by the `compat` fuzz target
 //! and its replay in tests/fuzz_regressions.rs.

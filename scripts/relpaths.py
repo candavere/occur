@@ -74,12 +74,27 @@ def rules():
 # and machine descriptors carry no evidence about the result.
 VOLATILE = [
     (re.compile(r"finished in [0-9]+(\.[0-9]+)?s(ec)?\b"), "finished in <time>"),
-    (re.compile(r"\bin (?:[0-9]+h )?(?:[0-9]+m )?[0-9]+(?:\.[0-9]+)?s(?:\s*\([0-9]+:[0-9]{2}:[0-9]{2}\))?"), "in <time>"),
+    (
+        re.compile(
+            r"\bin (?:[0-9]+h )?(?:[0-9]+m )?[0-9]+(?:\.[0-9]+)?s(?:\s*\([0-9]+:[0-9]{2}:[0-9]{2}\))?"
+        ),
+        "in <time>",
+    ),
     (re.compile(r"(instances, )[0-9]+ ms\b"), r"\1<time>"),
     (re.compile(r"\(in [0-9]+(\.[0-9]+)?m?s\)"), "(in <time>)"),
     (re.compile(r"in [0-9]+ second\(s\)"), "in <time>"),
     (re.compile(r"^.*, started [0-9]{4}-[0-9]{2}-[0-9]{2}T[^\n]*\n?", re.M), ""),
     (re.compile(r"^Run on [^\n]*\n?", re.M), ""),
+    # Lychee decorates its summary with status emoji; the report records the
+    # counts only (the numbers come from the run, never from this filter).
+    (
+        re.compile(
+            r"^[^\d\n]*(\d+ Total \(in <time>\))[^\d\n]*(\d+ Unique)[^\d\n]*"
+            r"(\d+ OK)[^\d\n]*(\d+ Errors)[^\d\n]*(\d+ Excluded)[^\n]*$",
+            re.M,
+        ),
+        r"\1  \2  \3  \4  \5",
+    ),
 ]
 
 

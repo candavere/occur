@@ -69,7 +69,7 @@ fn monthly_31_forward() {
     );
 }
 
-/// ... and BACKWARD: the last day of the short month.
+///.. and BACKWARD: the last day of the short month.
 #[test]
 fn monthly_31_backward() {
     assert_eq!(

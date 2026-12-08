@@ -3,7 +3,7 @@
 //! Expanding any rule that parses never panics, output is strictly
 //! increasing, and the two strategies agree on a short window (ADR-0042).
 //! An oracle error is a failure unless the cursor, over the same horizon,
-//! fails with the same error kind (end-state amendment of ADR-0042; before
+//! fails with the same error kind (before
 //! it, an oracle error skipped the comparison silently).
 #![no_main]
 #[path = "../../tests/independent_oracle/oracle.rs"]

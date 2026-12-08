@@ -16,8 +16,7 @@
 //!   less than a day). That holds only while the zone skips no whole day: a
 //!   gap of 24 hours or more (Pacific/Apia, 2011-12-30) merges two days, so
 //!   the closed forms check the zone's transitions up to the answer and
-//!   fall back to iteration when one is found (end-state amendment, found
-//!   by the independent oracle). Sub-daily zoned rules are excluded because
+//!   fall back to iteration when one is found by the independent oracle. Sub-daily zoned rules are excluded because
 //!   a fold maps two civil times to one walk position and a gap can merge
 //!   two.
 //! * U2: FREQ=WEEKLY with a plain (ordinal-free) BYDAY and no other BYxxx
@@ -25,14 +24,14 @@
 //!   explicitly (DTSTART is always instance 0, ADR-0009); every later week
 //!   yields exactly |BYDAY| instances in WKST order.
 //!
-//! * U3 (end state, build step 3): FREQ=DAILY with a plain BYDAY and no
+//! * U3: FREQ=DAILY with a plain BYDAY and no
 //!   other BYxxx part, same zone condition. DTSTART is instance 0; period
 //!   `k` hits when day `d0 + k x INTERVAL` has a listed weekday, which
 //!   repeats every 7 periods (every period when INTERVAL is a multiple of
 //!   7), so instance `n` is found by cycle arithmetic
 //!   (`kernels::daily_byday_day`).
 //!
-//! * U4 (end state, build step 3b): FREQ=MONTHLY whose BYMONTHDAY values
+//! * U4: FREQ=MONTHLY whose BYMONTHDAY values
 //!   (or DTSTART's day, when there is no day part) all lie in 1..=28, with
 //!   no other BYxxx part, same zone condition. Every month has those days,
 //!   so every period after the first yields exactly |BYMONTHDAY| instances
@@ -74,7 +73,7 @@ fn zone_ok(p: &Plan, sub_daily: bool) -> bool {
     }
 }
 
-/// ADR-0036 (amended in the end state): the DAILY and WEEKLY closed forms
+/// ADR-0036: the DAILY and WEEKLY closed forms
 /// assume every civil day gives its own instant. A gap of a day or more
 /// (a skipped calendar day: Pacific/Apia and Pacific/Fakaofo on
 /// 2011-12-30, Kwajalein in 1993, or a VTIMEZONE that defines one) shifts
@@ -109,7 +108,7 @@ fn no_day_long_gap(p: &Plan, from: i64, to: i64) -> bool {
 /// `Some(result)` when a closed form applies, `None` otherwise. The result
 /// is the instance, or why the set ends before it (ADR-0052).
 pub(crate) fn nth_uniform(p: &Plan, n: u64) -> Option<Result<Occurrence, EndReason>> {
-    // End state, build step 4: closed forms assume the default semantics.
+    // Closed forms assume the default semantics.
     if !p.closed_forms_ok() {
         return None;
     }
@@ -148,7 +147,7 @@ fn nth_uncounted(p: &Plan, n: u64) -> Option<Result<Occurrence, EndReason>> {
         && s.by_week_no.is_empty()
         && s.by_set_pos.is_empty();
     let civil: Option<i64> = match s.freq {
-        // End state, build step 3 (ADR-0036 tier 1): DAILY with a plain
+        // ADR-0036 tier 1: DAILY with a plain
         // BYDAY and nothing else. DTSTART is instance 0 (ADR-0009); the
         // later instances follow the weekday cycle of the period days,
         // proved by the Kani harness `daily_byday_closed_form_is_exact`.
@@ -207,7 +206,7 @@ fn nth_uncounted(p: &Plan, n: u64) -> Option<Result<Occurrence, EndReason>> {
             let ws0 = d0 - (Weekday::from_index(d0 + 3).index() - s.wkst.index()).rem_euclid(7);
             let mask = weekday_mask(s);
             // Week 0: DTSTART, then the BYDAY days after it (the offsets
-            // above DTSTART's). End state, build step 3: a bitmask, no Vec.
+            // above DTSTART's). It is a bitmask, not a Vec.
             let after = first_week_after_mask(mask, d0 - ws0);
             let first_len = 1 + u64::from(after.count_ones());
             // ADR-0060: checked arithmetic throughout; `n` may be up to u64::MAX.
@@ -254,7 +253,7 @@ fn nth_uncounted(p: &Plan, n: u64) -> Option<Result<Occurrence, EndReason>> {
             };
             day.and_then(|z| z.checked_mul(86_400)?.checked_add(t))
         }
-        // End state, build step 3c: the period forms (constant-count
+        // Period forms (constant-count
         // MONTHLY and YEARLY shapes).
         Freq::Monthly | Freq::Yearly => period_form(p, n)?,
     };
@@ -297,7 +296,7 @@ fn finish(p: &Plan, n: u64, civil: Option<i64>) -> Option<Result<Occurrence, End
             Err(_) => return Some(range_end()),
         }
     };
-    // ADR-0036 (amended): a skipped calendar day before this instance
+    // ADR-0036: a skipped calendar day before this instance
     // merges two days; forward iteration counts that correctly.
     if !no_day_long_gap(p, p.dtstart_key, occ.key()) {
         return None;
@@ -316,7 +315,7 @@ pub(crate) fn instances_before_period(p: &Plan, k0: i64) -> Option<u64> {
         return None;
     }
     nth_uncounted(p, 0)?.ok()?;
-    // ADR-0036 (amended): no skipped calendar day before period k0 (its
+    // ADR-0036: no skipped calendar day before period k0 (its
     // last day, as a civil bound read as UTC plus a day for any offset).
     let days = match p.spec.freq {
         Freq::Weekly => 7,
@@ -351,7 +350,7 @@ pub(crate) fn instances_before_period(p: &Plan, k0: i64) -> Option<u64> {
             .checked_add(1);
     }
     if matches!(s.freq, Freq::Monthly | Freq::Yearly) && monthly_day_mask(s).is_none() {
-        // End state, build step 3c: the period forms.
+        // Period forms.
         if k0 == 0 {
             return Some(0);
         }
@@ -477,8 +476,8 @@ fn month_day(s: &crate::plan::Spec, k: u64, d: u32) -> Option<i64> {
     Some(Date::new(year, month, u8::try_from(d).ok()?)?.days())
 }
 
-/// The closed form that answers `nth` for one rule (end state, build step
-/// 3c), for `RecurrenceSet::access_form`: `"U1"` to `"U4"` and the
+/// The closed form that answers `nth` for one rule, for
+/// `RecurrenceSet::access_form`: `"U1"` to `"U4"` and the
 /// `"T1-..."` period forms (Tier 1), `"CYCLE"` (Tier 2), or `None` when
 /// `nth` walks (Tier 3).
 pub(crate) fn form_name(p: &Plan) -> Option<&'static str> {
@@ -504,7 +503,7 @@ pub(crate) fn form_name(p: &Plan) -> Option<&'static str> {
     })
 }
 
-// ---- Tier 1, constant-count periods (end state, build step 3c) ----------
+// ---- Tier 1, constant-count periods ----------
 
 /// The MONTHLY and YEARLY shapes the period forms take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -601,7 +600,7 @@ fn constant_per_period(p: &Plan, g: &mut Gen) -> Option<u64> {
     (seen == all).then_some(count?).filter(|&c| c > 0)
 }
 
-/// Tier 1 (end state, build step 3c): instance `n` of a MONTHLY or YEARLY
+/// Tier 1: instance `n` of a MONTHLY or YEARLY
 /// rule whose periods all hold [`constant_per_period`] candidates, as a
 /// civil time. DTSTART is instance 0 (ADR-0009); period 0's candidates on
 /// later days follow; instance `n` past those lies in period `1 + j / per`
@@ -661,7 +660,7 @@ fn period_form_before(p: &Plan, k0: u64) -> Option<u64> {
     (k0 - 1).checked_mul(per)?.checked_add(f0)?.checked_add(1)
 }
 
-// ---- Tier 2, the 400-year cycle (end state, build step 3c) --------------
+// ---- Tier 2, the 400-year cycle --------------
 
 /// Periods in one cycle of a rule's candidates and the cycle's length in
 /// days. The Gregorian calendar repeats every 146,097 days (400 years,
@@ -715,7 +714,7 @@ pub(crate) fn cycle_applies(p: &Plan) -> bool {
     cycle(s).is_some()
 }
 
-/// Tier 2 (end state, build step 3c): instance `n` of a rule
+/// Tier 2: instance `n` of a rule
 /// [`cycle_applies`] to, for `n` below COUNT (the caller answers the rest
 /// from COUNT). The periods after period 0 are visited in order, each
 /// charged to the step budget as the walk charges it (one step per period,

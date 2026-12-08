@@ -29,7 +29,7 @@
 
 /* The OCCUR_ERR_* code an occur_iter_next_string return value carries, or
  * 0 when it is a length (or the end). */
-#define OCCUR_STRING_ERR(n) ((n) > (size_t)PTRDIFF_MAX ? (int)(ptrdiff_t)(n) : 0)
+#define OCCUR_STRING_ERR(n) ((n) > (size_t)PTRDIFF_MAX ? (int)(ptrdiff_t)(n): 0)
 
 /*
  The ABI version this header describes; `occur_abi_version()` returns
@@ -221,7 +221,7 @@ const char *occur_last_error_kind(void);
 
 /*
  The last error on this thread as one plain line, without RFC or ADR
- references (Amendment A-PD 5); "" when there is none. Lifetime as
+ references ; "" when there is none. Lifetime as
  `occur_last_error_kind`.
  */
 const char *occur_last_error_message(void);
@@ -235,7 +235,7 @@ const char *occur_last_error_detail(void);
 
 /*
  The iCalendar property the last error is about (`RRULE`, `DTSTART`,
- ...), or NULL when unknown. Lifetime as `occur_last_error_kind`.
+..), or NULL when unknown. Lifetime as `occur_last_error_kind`.
  */
 const char *occur_last_error_property(void);
 

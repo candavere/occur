@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The compiled half of the Python package `occur` (ADR-0041; end state,
-//! build step 6): the extension module `occur._occur`. Experimental and
+//! The compiled half of the Python package `occur` (ADR-0041): the
+//! extension module `occur._occur`. Experimental and
 //! unpublished. The Python API is `python/occur/__init__.py`, which turns
 //! the plain tuples returned here into `datetime` values; this module is
 //! private to it.
@@ -65,7 +65,7 @@ fn class_name(kind: core::ErrorKind) -> &'static str {
 
 /// The Python exception for a binding error: the class of its kind from
 /// `occur._errors`, built with the one-line message, the kind name and a
-/// dict of details (A-PD 5).
+/// dict of details .
 fn pyerr(py: Python<'_>, e: BindingError) -> PyErr {
     let made = (|| -> PyResult<PyErr> {
         let cls = py.import("occur._errors")?.getattr(class_name(e.kind()))?;

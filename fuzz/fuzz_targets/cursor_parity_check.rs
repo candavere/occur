@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Cursor parity (end state, ADR-0042 amended): the access calls agree
+//! Cursor parity (ADR-0042): the access calls agree
 //! with forward iteration of the cursor on any set that parses. `nth`,
 //! `between_keys`, `contains`, `instances` and (for a set whose forward
 //! walk ended) `iter_rev` must give exactly the cursor's members. A call

@@ -4,12 +4,12 @@
 //! `include/occur.h` is generated from this file by cbindgen
 //! (`scripts/gen_c_header.sh`; `--check` fails when it is out of date).
 //!
-//! ABI version 4 (end state, build step 8). Every call goes through
+//! ABI version 4. Every call goes through
 //! `occur-bindings-core`, the layer the Python and JavaScript packages
 //! use, so options, errors and the collection limit mean the same in C:
 //!
 //! - Layer 1 first: `occur_parse(rule, dtstart, opts, &set)`; DTSTART is
-//!   required (Amendment A-PD 1 and 4). `occur_set_parse` reads content
+//!   required . `occur_set_parse` reads content
 //!   lines.
 //! - Opaque handles with explicit ownership: `OccurOptions`, `OccurSet`
 //!   and `OccurIter` are created by the library and freed by the caller
@@ -20,7 +20,7 @@
 //! - Status codes: `OCCUR_SOME` (1) / `OCCUR_NONE` (0) or `OCCUR_OK` (0)
 //!   on success, a negative `OCCUR_ERR_*` code on failure. After a
 //!   failure the `occur_last_error_*` getters give the error's kind, a
-//!   one-line message, and its details (Amendment A-PD 5).
+//!   one-line message, and its details .
 //! - Results come back in caller-provided structs and arrays
 //!   (`OccurInstance`, `occur_set_between`) or through iterator handles
 //!   (`occur_iter_new`, `occur_set_iter_rev`).
@@ -393,7 +393,7 @@ pub extern "C" fn occur_last_error_kind() -> *const c_char {
 }
 
 /// The last error on this thread as one plain line, without RFC or ADR
-/// references (Amendment A-PD 5); "" when there is none. Lifetime as
+/// references ; "" when there is none. Lifetime as
 /// `occur_last_error_kind`.
 #[unsafe(no_mangle)]
 pub extern "C" fn occur_last_error_message() -> *const c_char {
@@ -409,7 +409,7 @@ pub extern "C" fn occur_last_error_detail() -> *const c_char {
 }
 
 /// The iCalendar property the last error is about (`RRULE`, `DTSTART`,
-/// ...), or NULL when unknown. Lifetime as `occur_last_error_kind`.
+///..), or NULL when unknown. Lifetime as `occur_last_error_kind`.
 #[unsafe(no_mangle)]
 pub extern "C" fn occur_last_error_property() -> *const c_char {
     last(|e| {

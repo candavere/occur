@@ -9,7 +9,7 @@
 //! zoneinfo, so results are reproducible and tests run offline. The tzdb
 //! version is pinned by the `jiff-tzdb` entry in `Cargo.lock`.
 //!
-//! ADR-0002 (amended): the bundle is the `bundled-tzdb` feature, which
+//! ADR-0002: the bundle is the `bundled-tzdb` feature, which
 //! `std` and the default features enable. A no_std build without it has an
 //! empty bundled database: an IANA TZID is then found only in a database
 //! passed with `Options::with_tzdb`, and is otherwise an unknown TZID.
@@ -20,7 +20,7 @@
 
 use crate::civil::DateTime;
 use crate::error::Error;
-// A-PD: the DST-gap policy and the tzdb version are part of the Layer 2
+// the DST-gap policy and the tzdb version are part of the Layer 2
 // time-zone module (they were at the crate root before 0.2).
 pub use crate::plan::GapPolicy;
 #[cfg(feature = "bundled-tzdb")]
@@ -222,7 +222,7 @@ pub fn civil_ceiling(tz: &TimeZone, k: i64) -> i64 {
 }
 
 /// The offset bracket around the instants a forward cursor is visiting
-/// (end state, build step 3c): every instant in `[lo, hi)` has offset
+///: every instant in `[lo, hi)` has offset
 /// `off`, read from the zone's transitions with `to_offset`, `preceding`
 /// and `following`. Inside the bracket, away from its edges, the key bounds
 /// and the resolution of a local time need no zone lookup:
@@ -317,7 +317,7 @@ mod tests {
 
     /// `TzCache` gives exactly `key_floor` and `resolve`, hour by hour
     /// across New York's, London's and Lord Howe's transitions and a fixed
-    /// offset zone (end state, build step 3c).
+    /// offset zone.
     #[cfg(feature = "bundled-tzdb")]
     #[test]
     fn tz_cache_matches_the_lookups() {

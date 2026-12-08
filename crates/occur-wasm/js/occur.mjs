@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-// The JavaScript API of Occur's WebAssembly build (end state, build step 7).
+// The JavaScript API of Occur's WebAssembly build.
 // Experimental and unpublished. Types: index.d.ts.
 //
 // Every operation is a call into the wasm-bindgen module (src/lib.rs),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-// An rrule.js-style drop-in (end state, build step 7): RRule, RRuleSet,
+// An rrule.js-style drop-in: RRule, RRuleSet,
 // rrulestr, Frequency and the weekdays, expanded by Occur under the
 // `rrule-js` compat preset unless an option names another. Experimental
 // and unpublished.

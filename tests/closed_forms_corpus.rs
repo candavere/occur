@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 //! Every closed form and access tier of `nth` and `between`, checked
-//! against brute-force expansion on the conformance corpus (end state,
-//! build step 3c).
+//! against brute-force expansion on the conformance corpus.
 //!
 //! Corpus: the vendored shipmonk corpus
 //! (`crates/occur-icu/tests/corpus/shipmonk/outcomes.tsv`, the inputs of the
@@ -529,7 +528,7 @@ fn rank_adjustment_with_overrides_matches_brute_force() {
     }
 }
 
-/// THISANDFUTURE seek (end state, build step 3c): `between_keys` and
+/// THISANDFUTURE seek: `between_keys` and
 /// `between_instances` of sets with THISANDFUTURE overrides (shifts of up
 /// to 40 days either way, zoned across DST, with COUNT, with a moved and a
 /// cancelled THISINSTANCE override) equal brute force, the oracle's
@@ -647,7 +646,7 @@ fn thisandfuture_between_matches_brute_force() {
 /// `nth` far past the end of a Tier 1 period form with UNTIL is the end,
 /// not an overflow in the month arithmetic (a panic in debug builds, a
 /// wrapped month in release). Found by `closed_forms_corpus_long` (end
-/// state, build step 3c).
+/// state, ).
 #[test]
 fn period_form_far_past_until_is_the_end() {
     let sets = [

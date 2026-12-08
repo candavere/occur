@@ -9,7 +9,7 @@
 //! and its order. The result of `from_*` is validated with [`Rule::parse`].
 
 pub mod jcal;
-// End state, build step 4: RFC 8984 RecurrenceRule objects.
+// RFC 8984 RecurrenceRule objects.
 pub mod jscal;
 pub mod xcal;
 

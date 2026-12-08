@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Interleaved A/B timing harness for the Occur-vs-rrule benchmark (build
-//! step 5). Written for the maintainer's Mac strict run
-//! (docs/BENCHMARKS.md); it has not been run for timings anywhere.
+//! Interleaved A/B timing harness for the Occur-vs-rrule benchmark. Its
+//! measured Apple Silicon results are in `docs/BENCHMARKS.md`.
 //!
 //! For every row (one query of `occur_bench`), the arms are Occur, a second
 //! identical Occur arm (the A/A control), rrule's iterator and, on `between`

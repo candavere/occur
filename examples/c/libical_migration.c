@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright (C) 2026 Deep Mehta */
 /*
- * Migrating a libical recurrence loop to the Occur C ABI (end state, build
- * step 8). Built and run by scripts/c_smoke.sh; libical itself is not
+ * Migrating a libical recurrence loop to the Occur C ABI. Built and run by
+ * scripts/c_smoke.sh; libical itself is not
  * needed (its code is shown in comments, from libical 3's public API).
  *
  * libical:

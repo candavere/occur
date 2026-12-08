@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# Type stubs of the occur package (end state, build step 6). Checked with
+# Type stubs of the occur package. Checked with
 # mypy and pyright by crates/occur-py/tests/typecheck_sample.py.
 import datetime
 from typing import Any, Iterator, List, NamedTuple, Optional, Tuple, Union

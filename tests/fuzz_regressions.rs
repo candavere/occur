@@ -16,7 +16,7 @@ use occur::spec::codec::{jcal, xcal};
 use std::fs;
 use std::path::PathBuf;
 
-// The end-state fuzz targets keep their checks in a module the target and
+// The 0.2.0 fuzz targets keep their checks in a module the target and
 // this replay share, so the stable test runs exactly what the fuzzer runs.
 #[path = "../fuzz/fuzz_targets/cartesian_dos_check.rs"]
 mod cartesian_dos_check;
@@ -55,7 +55,7 @@ fn check_expand(s: &str) {
                 .map(|o| o.to_string())
                 .collect();
             // An oracle error fails unless the cursor fails the same way
-            // (the end-state fix of the silent skip in fuzz_targets/expand.rs).
+            // (0.2.0 fix of the silent skip in fuzz_targets/expand.rs).
             match set.expand(Strategy::Oracle, h, a.len()) {
                 Ok(b) => {
                     let b: Vec<String> = b.iter().map(|o| o.to_string()).collect();
@@ -191,8 +191,7 @@ fn compat_inputs() {
 
 /// Cartesian-product inputs, including the full YEARLY product (about 32
 /// million candidates in one period, SECURITY.md). The
-/// `yearly-full-product-setpos` seed failed this check before build step 3
-/// (1.07 s for `iter().take(4)` against the 500 ms bound); intra-period
+/// `yearly-full-product-setpos` seed failed this check before /// (1.07 s for `iter().take(4)` against the 500 ms bound); intra-period
 /// candidate metering and arithmetic BYSETPOS made it pass.
 #[test]
 fn cartesian_dos_inputs() {

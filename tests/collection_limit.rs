@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Collection limits (end state, build step 3b): `between_limited` and its
+//! Collection limits: `between_limited` and its
 //! variants return the first `limit` instances of `between` and stop the
 //! walk there.
 

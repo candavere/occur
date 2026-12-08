@@ -399,8 +399,8 @@ mod nth_property {
 }
 
 /// The last period the range allows is visited whole even when it holds
-/// more candidates than the cursor materializes at once (end state, build
-/// step 3c: before the fix the rule ended after the first part; found by
+/// more candidates than the cursor materializes at once: before the fix
+/// the rule ended after the first part; found by
 /// the limits differential, `crates/occur-icu/tests/limits_differential.rs`).
 #[test]
 fn the_last_period_is_visited_whole() {

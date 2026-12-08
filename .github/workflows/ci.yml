@@ -318,7 +318,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen-cli@0.2.130
-      - uses: actions/setup-python@v5             # end state, build step 6: the requires-python floor
+      - uses: actions/setup-python@v5             # the requires-python floor
         with:
           python-version: '3.9'
       # icalendar 7.3.2 requires Python >=3.10; this job tests the 3.9
@@ -326,7 +326,7 @@ jobs:
       # The docs page runs with both versions across the CI matrix.
       - run: python3 -m pip install pytest python-dateutil mypy maturin icalendar==6.3.2
       - run: sh scripts/vendor.sh
-      - name: C ABI tools for the header gate and Valgrind (end state, build step 8)
+      - name: C ABI tools for the header gate and Valgrind ()
         uses: taiki-e/cache-cargo-install-action@v3
         with:
           tool: cbindgen@0.29.2
@@ -337,7 +337,7 @@ jobs:
         run: python3 conformance/v1/runner.py --impl "python3 conformance/v1/adapters/occur_cli.py --bin target/c/occur_c_cli" --presets strict,libical,dateutil,rust-rrule,rrule-js,shipmonk,rfc8984 --require A:strict,C:strict
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
-      - name: JavaScript test packages (end state, build step 7; test-only, never bundled)
+      - name: JavaScript test packages (; test-only, never bundled)
         run: mkdir -p "$RUNNER_TEMP/js" && cd "$RUNNER_TEMP/js" && npm install --no-save --no-audit --no-fund rrule@2.8.1 typescript@5.9.3 temporal-polyfill@1.0.9
       - run: sh scripts/wasm_test.sh                # tsc, the Temporal round trip and the rrule.js comparison run here
         env:
@@ -345,7 +345,7 @@ jobs:
           OCCUR_TSC: ${{ runner.temp }}/js/node_modules/.bin/tsc
       - name: Build the abi3 wheel and the sdist (local only; nothing is uploaded)
         run: cd crates/occur-py && maturin build --release --out ../../target/wheels && maturin sdist --out ../../target/wheels
-  python-free-threaded:                            # end state, build step 6: CPython 3.13t (no abi3 there; a version-specific build)
+  python-free-threaded:                            # CPython 3.13t (no abi3 there; a version-specific build)
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:

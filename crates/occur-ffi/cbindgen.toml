@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# cbindgen configuration for include/occur.h (end state, build step 8).
+# cbindgen configuration for include/occur.h.
 # Regenerate with `sh scripts/gen_c_header.sh`; CI runs it with --check.
 language = "C"
 cpp_compat = true
@@ -37,7 +37,7 @@ after_includes = """
 
 /* The OCCUR_ERR_* code an occur_iter_next_string return value carries, or
  * 0 when it is a length (or the end). */
-#define OCCUR_STRING_ERR(n) ((n) > (size_t)PTRDIFF_MAX ? (int)(ptrdiff_t)(n) : 0)"""
+#define OCCUR_STRING_ERR(n) ((n) > (size_t)PTRDIFF_MAX ? (int)(ptrdiff_t)(n): 0)"""
 
 [export]
 item_types = ["constants", "structs", "opaque", "functions", "typedefs"]

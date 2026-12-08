@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 //! The optional `serde`, `chrono` and `time` features (ADR-0039 and
-//! ADR-0002, amended). Run with `--all-features` (or the feature named on
+//! ADR-0002). Run with `--all-features` (or the feature named on
 //! each module); without the features this file compiles to nothing.
 
 #[cfg(feature = "serde")]

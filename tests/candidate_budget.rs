@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Candidates inside one period are metered (end state, build step 3;
+//! Candidates inside one period are metered (;
 //! SECURITY.md "One period with millions of candidates").
 //!
-//! Before build step 3 the step budget counted periods only, so a period
+//! Before the step budget counted periods only, so a period
 //! of tens of thousands (or, for YEARLY, about 32 million) candidates cost
-//! one step however much work it was. These tests fail on the build step 2
-//! tree: the metered calls returned a value after two or three steps.
+//! one step however much work it was. These tests fail on the //! tree: the metered calls returned a value after two or three steps.
 
 use occur::Error;
 use occur::options::Options;
@@ -119,7 +118,7 @@ fn metered_answers_equal_forward_iteration() {
 
 /// The full YEARLY product with BYSETPOS (fuzz/seeds/cartesian_dos):
 /// BYSETPOS picks by rank, so each period costs its days, not its 32
-/// million candidates. Before build step 3 every period built and sorted
+/// million candidates. Before every period built and sorted
 /// them all (about 0.64 s a period on the build machine); the step-count
 /// form of that check is the period count here.
 #[test]

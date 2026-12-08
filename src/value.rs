@@ -386,7 +386,7 @@ pub(crate) fn parse_date_list_in(
         .to_ascii_uppercase();
     let mut out = Vec::new();
     for token in cl.value.split(',').map(str::trim) {
-        // ADR-0029 (amended): RFC 5545 §3.8.5.1/§3.8.5.2 values are
+        // ADR-0029: RFC 5545 §3.8.5.1/§3.8.5.2 values are
         // `value *("," value)`; an empty token (`a,,b`, a leading or trailing
         // ',', or an empty value) is malformed, not skipped.
         if token.is_empty() {

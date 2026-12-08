@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Steady-state iteration allocates nothing (end state, build step 3c;
+//! Steady-state iteration allocates nothing (;
 //! spec section 5, "zero-alloc GlobalAlloc CI test").
 //!
 //! This binary installs a counting global allocator. Each count is per

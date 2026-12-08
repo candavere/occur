@@ -84,7 +84,7 @@
 extern crate alloc;
 
 mod access;
-// ADR-0050, A-PD 6: the Rust examples in README.md and in the Common tasks
+// ADR-0050, the Rust examples in README.md and in the Common tasks
 // and Guide pages are compiled and run as doc-tests.
 #[cfg(all(doctest, feature = "std"))]
 #[doc = include_str!("../README.md")]
@@ -137,7 +137,7 @@ pub mod tz;
 mod value;
 mod vtimezone;
 
-// ---- Layer 1 (A-PD 1): the crate root ----------------------------------
+// ---- Layer 1: the crate root ----------------------------------
 
 pub use error::{Error, ErrorKind};
 pub use layer1::{IntoDtstart, next, parse};
@@ -146,7 +146,7 @@ pub use layer1::{IntoDtstart, next, parse};
 pub use jiff;
 pub use value::Occurrence;
 
-// ---- Layer 2 (A-PD 1): named modules ----------------------------------
+// ---- Layer 2: named modules ----------------------------------
 // `civil` and `tz` are file modules; the rest re-export items defined in
 // private modules, so every public item has exactly one public path.
 
@@ -192,7 +192,7 @@ pub mod query {
 
 /// Layer 2: parsing and compatibility options and the step budget
 /// (ADR-0038, ADR-0063), and the compatibility policies with their presets
-/// ([`Compat`](options::Compat), end state, build step 4).
+/// ([`Compat`](options::Compat), ).
 pub mod options {
     pub use crate::compat::{
         Compat, DtstartPolicy, EmptyPartsPolicy, ExrulePolicy, LeapSecondPolicy, UntilPolicy,
@@ -203,12 +203,12 @@ pub mod options {
 }
 
 /// Layer 2: the parts of an [`Error`], returned by
-/// [`Error::details`](crate::Error::details) (A-PD 5).
+/// [`Error::details`](crate::Error::details) .
 pub mod diagnostics {
     pub use crate::error::{Details, Message};
 }
 
-// ---- Layer 3 (A-PD 1): the specification -----------------------------
+// ---- Layer 3: the specification -----------------------------
 
 /// Layer 3: raw property types and RFC 7529 details. Calendars for
 /// `RSCALE`, `SKIP`, `VTIMEZONE`, the jCal and xCal codecs (RFC 7265,
@@ -220,7 +220,7 @@ pub mod spec {
 
     /// How missing rule parts are derived from DTSTART: ADR-0024 or
     /// RFC 8984 §4.3.3.1 (a field of
-    /// [`Compat`](crate::options::Compat), end state, build step 4).
+    /// [`Compat`](crate::options::Compat), ).
     pub use crate::compat::InferencePolicy;
 
     /// RFC 7529 calendar systems for `RSCALE` (ADR-0030).
@@ -242,7 +242,7 @@ pub mod spec {
             };
         }
         /// JSCalendar `RecurrenceRule` objects (RFC 8984 §4.3.3; end
-        /// state, build step 4). One rule object only: Occur parses no
+        /// state, ). One rule object only: Occur parses no
         /// JSCalendar `Event`, `Task` or `Group`.
         pub mod jscal {
             pub use crate::codec::jscal::{
@@ -255,8 +255,8 @@ pub mod spec {
         }
     }
 
-    /// Raw instances for bindings and command lines (end state, build step
-    /// 3c): key, local time and offset, with no `jiff` value. Returned by
+    /// Raw instances for bindings and command lines: key, local time and
+    /// offset, with no `jiff` value. Returned by
     /// [`RecurrenceSet::iter_parts`](crate::sets::RecurrenceSet::iter_parts),
     /// [`iter_keys`](crate::sets::RecurrenceSet::iter_keys),
     /// [`between_parts`](crate::sets::RecurrenceSet::between_parts) and

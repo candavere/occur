@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Compatibility policies (end state, build step 4): the default is strict,
+//! Compatibility policies: the default is strict,
 //! each policy is opt-in, the option setters compose in any order, and each
 //! policy changes exactly the point it documents.
 

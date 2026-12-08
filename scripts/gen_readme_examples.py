@@ -5,8 +5,7 @@
 docs/common-tasks.md, docs/guide.md, docs/testing.md,
 docs/recipes/c-libical.md and docs/ics-recipe.md between
 <!-- BEGIN GENERATED: name --> and <!-- END GENERATED: name -->
-(A-PD 2 moved the DST, fold and RSCALE blocks into the Guide and the
-quick CLI block into Common tasks):
+:
 
 - command examples: runs the `occur` CLI (built from this workspace with
   `cargo build --release -p occur-cli`) and pastes the command and its real
@@ -77,7 +76,7 @@ CNY = [
     "--rrule",
     "RSCALE=CHINESE;FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=1;COUNT=5",
 ]
-# A-PD 3: the common invocation, `occur next RRULE --start DTSTART`.
+# the common invocation, `occur next RRULE --start DTSTART`.
 NEXT = [
     "next",
     "FREQ=WEEKLY;BYDAY=MO,WE",
@@ -423,7 +422,7 @@ def block_verification(_exe):
     return "\n".join(lines) + "\n"
 
 
-# End state, build step 6: the README's Python quickstart. The code is
+# the README's Python quickstart. The code is
 # fixed here; its output is that of the built Python package when it can be
 # imported (OCCUR_PYTHON names the interpreter, OCCUR_PYTHONPATH where
 # scripts/py_test.sh put the package), otherwise the README's current
@@ -470,7 +469,7 @@ def block_python_quickstart(_exe):
     return f"```python\n{PY_QUICK}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
-# End state, build step 7: the README's JavaScript quickstart. The code is
+# the README's JavaScript quickstart. The code is
 # fixed here except the package name, which is read from
 # crates/occur-wasm/package.json (where "name" is "occur-rrule"). Its output is that of the built package when Node and the
 # wasm-bindgen module in crates/occur-wasm/pkg/node are there (scripts/
@@ -533,7 +532,7 @@ def block_js_quickstart(_exe):
     return f"```js\n{js_quick()}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
-# End state, build step 8: the README's C quickstart. The code is
+# the README's C quickstart. The code is
 # crates/occur-ffi/tests/c/quickstart.c without its two licence lines
 # (scripts/c_smoke.sh builds and runs that file against the static and the
 # shared library). Its output is that of the program built against the
@@ -607,7 +606,7 @@ def block_c_quickstart(_exe):
     return f"```c\n{c_quick()}```\n\nOutput:\n\n```text\n{out}```\n"
 
 
-# End state, build step 9: the libical recipe page shows
+# the libical recipe page shows
 # examples/c/libical_migration.c (without its two licence lines), which
 # scripts/c_smoke.sh builds and runs.
 C_LIBICAL = ROOT / "docs" / "recipes" / "c-libical.md"

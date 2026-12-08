@@ -3,8 +3,8 @@
 /*
  * A small command-line front end over the C ABI, with the occur CLI's
  * list mode and exit statuses, so conformance/v1/adapters/occur_cli.py
- * can run the conformance suite through the C library (end state, build
- * step 8; scripts/c_smoke.sh):
+ * can run the conformance suite through the C library; scripts/c_smoke.sh
+ * builds it:
  *
  *   occur_c_cli [--limit N] [--compat PRESET] [--step-budget N] < lines
  *

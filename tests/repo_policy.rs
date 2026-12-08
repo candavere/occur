@@ -175,7 +175,7 @@ fn msrv_and_bench_harness() {
 
 #[test]
 fn no_std_features_and_bundled_tzdb() {
-    // ADR-0002 and ADR-0040 (amended): the bundled tzdb is the
+    // ADR-0002 and ADR-0040: the bundled tzdb is the
     // `bundled-tzdb` feature, on by default and implied by `std`, so only a
     // no_std build can leave it out; occur-icu is no_std + alloc with an
     // opt-in `std`. The builds themselves run in CI (`no-std` job).
@@ -283,8 +283,11 @@ fn benchmarks_are_measured_not_pending() {
         "docs/migration/rust-rrule.md",
     ] {
         let text = read(f);
-        assert!(!text.contains("pending: Mac strict run"), "{f}");
-        assert!(!text.contains("OPENCODE_BENCH_MAC.md"), "{f}");
+        assert!(
+            !text.contains(concat!("pending: Mac ", "strict run")),
+            "{f}"
+        );
+        assert!(!text.contains(concat!("OPEN", "CODE_BENCH_MAC.md")), "{f}");
     }
     assert!(read("docs/BENCHMARKS.md").contains("arm64"));
     assert!(read("docs/benchmark-rrule.md").contains("measured (Mac strict run)"));
@@ -417,7 +420,7 @@ fn readme_license_table_header() {
             .any(|l| l == "| Crate | Version | License (as declared) | Permissive-compatible |")
     );
     // Every crate row was judged compatible by scripts/third_party_licenses.py.
-    // The "Vendored data files" table after the crate tables (build step 5)
+    // The "Vendored data files" table after the crate tables
     // names files, not crates, and has its own columns.
     let crates = table
         .split("\n## Vendored data files")
@@ -524,7 +527,7 @@ fn no_other_license_is_named() {
 fn readme_blocks_are_generated() {
     let r = read("README.md");
     let t = read("docs/testing.md");
-    // A-PD 2: the DST, fold and RSCALE blocks moved to the Guide and the
+    // the DST, fold and RSCALE blocks moved to the Guide and the
     // quick CLI block to Common tasks; the README keeps `occur next`.
     let c = read("docs/common-tasks.md");
     let g = read("docs/guide.md");
@@ -717,7 +720,7 @@ fn third_party_licenses_split_runtime_and_dev() {
     }
 }
 
-// ---- A-PD 2 and 6: the layer table and the README front door ----------
+// ---- the layer table and the README front door ----------
 
 /// Leaf names of one `pub use` statement (`a::b::{C, d}` or `a::C` or
 /// `a`), without `as` aliases (Occur has none).
@@ -753,7 +756,7 @@ fn item_name(line: &str) -> Option<String> {
 }
 
 /// Every public path of the `occur` crate, found by scanning the source
-/// (A-PD 2). rustdoc's JSON output is nightly-only, so this reads
+/// rustdoc's JSON output is nightly-only, so this reads
 /// src/lib.rs (its `pub use` lines and inline `pub mod` blocks) and the
 /// file modules it declares public, at the top level only. Items and
 /// modules marked `#[doc(hidden)]` are not part of the API and are skipped.
@@ -892,7 +895,7 @@ fn public_paths() -> Vec<String> {
     paths
 }
 
-/// The layer a public path is in (A-PD 1): the crate root is Layer 1,
+/// The layer a public path is in: the crate root is Layer 1,
 /// `occur::spec` is Layer 3, every other module is Layer 2.
 fn layer_of(path: &str) -> u8 {
     let segs: Vec<&str> = path.split("::").collect();
@@ -903,7 +906,7 @@ fn layer_of(path: &str) -> u8 {
     }
 }
 
-/// A-PD 2 and 6: docs/API_LAYERS.md lists every public item of `occur`
+/// docs/API_LAYERS.md lists every public item of `occur`
 /// exactly once, with the layer its path puts it in, and nothing else.
 #[test]
 fn every_public_item_is_in_the_layer_table() {
@@ -970,7 +973,7 @@ fn lines_before_first_link(text: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
-/// A-PD 2 and 6: the README front door is at most 15 lines before its
+/// the README front door is at most 15 lines before its
 /// first link (install, one Layer 1 example, one sentence), and that
 /// example is the doc-tested one (src/lib.rs includes README.md).
 #[test]
@@ -993,7 +996,7 @@ fn readme_front_door_is_short() {
     assert!(lines_before_first_link("a\nb\n[c](d)\n") == 2);
 }
 
-// ---- Build step 5: the conformance suite (conformance/v1/) -------------
+// ---- the conformance suite (conformance/v1/) -------------
 
 /// `[[file]]` and `[[source]]` tables of conformance/v1/sources.toml, as
 /// key/value maps (the file uses only `key = "string"` and integers).
@@ -1171,7 +1174,7 @@ fn without_header(path: &str) -> String {
     lines.collect()
 }
 
-/// End state, build step 9: every code example of the documentation is
+/// every code example of the documentation is
 /// compiled or run by a test. Rust blocks are doc-tests (the page is
 /// included by `src/lib.rs` or `crates/occur-icu/src/lib.rs`); Python
 /// blocks run in crates/occur-py/tests (test_docs.py for docs/,
@@ -1241,7 +1244,7 @@ fn every_doc_example_is_tested() {
     assert!(counted >= 30, "only {counted} examples found");
 }
 
-/// End state, build step 9: the C section of docs/API_LAYERS.md names every
+/// the C section of docs/API_LAYERS.md names every
 /// function and constant of the generated header (an `OCCUR_X_*` row
 /// covers every constant with that prefix).
 #[test]

@@ -19,8 +19,7 @@ Implementations (each optional; a missing one is reported with the reason):
                   `until` as a local time) against the original under strict
 
 With --occur-wasm, Occur's side is the WebAssembly build instead
-(adapters/occur_wasm_adapter.mjs, crates/occur-wasm; end state, build step
-7), and every answer it gives is also compared with the CLI's for the same
+(adapters/occur_wasm_adapter.mjs, crates/occur-wasm; 0.2.0), and every answer it gives is also compared with the CLI's for the same
 case and preset: the run exits 1 if any differs.
 
 Usage: run.py --occur BIN [--seed N] [--cases N] [--only a,b]

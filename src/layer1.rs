@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Layer 1 (A-PD 1): `occur::parse` and `occur::next`, a rule and its
+//! Layer 1: `occur::parse` and `occur::next`, a rule and its
 //! start in, instances out. Both are thin wrappers over
 //! [`RecurrenceSet::from_parts`](crate::sets::RecurrenceSet::from_parts)
 //! with default options, so they run the same checks and give the same

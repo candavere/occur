@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Compatibility policies (end state, build step 4). Each decision is an
-//! amendment to the ADR whose default the policy relaxes.
+//! Compatibility policies. Each decision records the ADR whose default
+//! the policy relaxes.
 //!
 //! [`Compat::default`] is [`Compat::strict`]: RFC 5545 with RFC 7529 and
 //! verified erratum 4271, exactly the behaviour Occur has without any
