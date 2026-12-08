@@ -20,7 +20,7 @@ name = "_occur"
 crate-type = ["cdylib"]
 
 [dependencies]
-# End state, section 4: Python goes through the shared binding layer, never
+# Python goes through the shared binding layer, never
 # through occur-ffi. The version requirement next to the path is what an
 # sdist build resolves when the path is not there.
 occur-bindings-core = { version = "0.2.0", path = "../occur-bindings-core" }

@@ -7,9 +7,9 @@ version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
-description = "Internal: the shared Rust layer of Occur's language bindings (end state, build step 6)"
+description = "Internal: the shared Rust layer of Occur's language bindings"
 repository = "https://github.com/candavere/occur"
-# Internal to this workspace; never published (end state, section 4).
+# Internal to this workspace; never published.
 publish = false
 
 [dependencies]
