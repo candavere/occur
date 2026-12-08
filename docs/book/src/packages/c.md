@@ -2,10 +2,10 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # occur-ffi: the C ABI
 
-**Experimental, unpublished, and not supported yet.** Nothing is
-published (`publish = false`, no packages, no tags). The Rust crates are
-the supported surface. ABI version 4 (`OCCUR_ABI_VERSION`); the ABI may
-still change before a release.
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. Nothing is published (`publish = false`,
+no packages, no tags). The Rust crates are the supported surface. ABI version
+4 (`OCCUR_ABI_VERSION`); the ABI may still change before a release.
 
 ```c
 #include <stdio.h>
@@ -91,32 +91,35 @@ from two at once. The last error is kept per thread.
 `cargo build --release -p occur-ffi` builds `liboccur_ffi.a` and
 `liboccur_ffi.so` (`.dylib` on macOS). A static link also needs the
 system libraries Rust uses (`-lpthread -ldl -lm` on Linux).
-`sh scripts/c_install.sh PREFIX` installs the header, both libraries,
-`lib/pkgconfig/occur.pc` and `lib/cmake/Occur/OccurConfig.cmake`:
+`sh scripts/c_install.sh PREFIX` (Unix) and `./scripts/c_install.ps1 PREFIX`
+(Windows MSVC) install the header, libraries (`bin/occur_ffi.dll`,
+`lib/occur_ffi.dll.lib`, and `lib/occur_ffi.lib` on Windows),
+`lib/pkgconfig/occur.pc`, `lib/cmake/Occur/OccurConfig.cmake`, and
+`lib/cmake/Occur/OccurConfigVersion.cmake`:
 
 ```sh
 cc app.c $(pkg-config --cflags --libs occur)            # shared
 ```
 
 ```cmake
-find_package(Occur CONFIG REQUIRED)
+find_package(Occur 0.2 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE Occur::occur)          # or Occur::occur_static
 ```
 
-The install layout is the Unix one; Windows is tested with MSVC through
-`scripts/c_smoke_msvc.ps1` only.
+Windows is tested with MSVC through `scripts/c_smoke_msvc.ps1` and
+`scripts/c_install.ps1` (including the CMake consumer check).
 
 ## Migrating from libical
 
 [examples/c/libical_migration.c](https://github.com/candavere/occur/blob/main/examples/c/libical_migration.c)
 shows a libical `icalrecur_iterator` loop and the same loop over this ABI.
 
-## Not built
+## Status
 
 Nothing is published: no packages and no registry entries. The CMake
-package has no version file, and `scripts/c_install.sh` has no Windows
-layout. Only Linux was run for this step; the macOS and Windows CI jobs
-are written but were not executed.
+package provides both `OccurConfig.cmake` and `OccurConfigVersion.cmake`,
+and the CI `c-package` job builds, installs, and consumes it from a tiny
+C program on Linux, macOS, and Windows.
 
 ## Testing
 

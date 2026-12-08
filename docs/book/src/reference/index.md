@@ -43,8 +43,8 @@ described in [compatibility presets](compat.md).
 
 ## Benchmarks
 
-[Benchmarks](benchmarks.md): pending: Mac strict run, and how the numbers
-will be produced.
+[Benchmarks](benchmarks.md): Apple Silicon (`arm64`) strict run results and
+methodology.
 
 ## Security
 

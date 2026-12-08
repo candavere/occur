@@ -2,8 +2,9 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # JavaScript: with Temporal
 
-The JavaScript package (`crates/occur-wasm`, **experimental and
-unpublished**; its npm name is not decided, see
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. The JavaScript package
+(`crates/occur-wasm`, package name `occur-rrule`, `"private": true`; see
 [crates/occur-wasm/README.md](../packages/javascript.md)) takes
 Temporal values as the start and as query bounds, and returns instances
 that convert to Temporal. It does not need a global `Temporal`: pass the
@@ -24,7 +25,7 @@ the wall clock through DST changes:
 ```js
 import assert from "node:assert/strict";
 import { Temporal } from "temporal-polyfill";
-import { parse } from "@occur/rrule";
+import { parse } from "occur-rrule";
 
 const start = Temporal.ZonedDateTime.from("2026-10-23T09:00:00[Europe/London]");
 const weeks = [...parse("FREQ=WEEKLY;COUNT=3", start)].map((o) => o.toTemporal(Temporal));
@@ -41,7 +42,7 @@ as `PlainDate`:
 ```js
 import assert from "node:assert/strict";
 import { Temporal } from "temporal-polyfill";
-import { parse } from "@occur/rrule";
+import { parse } from "occur-rrule";
 
 const birthdays = [...parse("FREQ=YEARLY;COUNT=3", Temporal.PlainDate.from("2026-02-19"))];
 const dates = birthdays.map((o) => o.toTemporal(Temporal));
@@ -56,7 +57,7 @@ is strictly between (inclusive with `inc`):
 ```js
 import assert from "node:assert/strict";
 import { Temporal } from "temporal-polyfill";
-import { RecurrenceSet } from "@occur/rrule";
+import { RecurrenceSet } from "occur-rrule";
 
 const set = new RecurrenceSet("DTSTART;TZID=America/New_York:20260105T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR");
 const lo = Temporal.ZonedDateTime.from("2026-03-01T00:00:00[America/New_York]");

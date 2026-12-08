@@ -589,9 +589,8 @@ robustness evidence. See the [conformance report](CONFORMANCE.md).
 
 ### Can I use Occur from Python, JavaScript/WASM or C?
 
-The C ABI, Python and WebAssembly bindings are built on the same Rust core and
-live in this repository, but they are experimental, unpublished, and not
-supported yet. See
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. See
 [ADR-0041](adr/0041-bindings.md). The Python package's `occur.dateutil`
 stands in for `dateutil.rrule`; its differences are listed
 [above](#python-dateutil-drop-in-occurdateutil). The JavaScript package's

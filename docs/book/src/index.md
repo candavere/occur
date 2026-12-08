@@ -76,7 +76,7 @@ The start is required here too. Options are keyword arguments, and
 
 <!-- BEGIN GENERATED: js-quickstart -->
 ```js
-import { parse } from "@occur/rrule";
+import { parse } from "occur-rrule";
 
 for (const t of parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "TZID=Europe/Berlin:20260105T090000")) {
   console.log(String(t));
@@ -97,7 +97,6 @@ The start is required here too. Options are one object, `RRule`,
 `RRuleSet` and `rrulestr` stand in for rrule.js, and instances convert to
 `Date` or Temporal values; see the
 [JavaScript package's README](packages/javascript.md).
-The npm package name is not decided yet.
 
 ## From C
 
