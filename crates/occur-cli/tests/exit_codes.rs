@@ -66,7 +66,7 @@ fn input_error_exits_2() {
     assert_eq!(code(&o), 2);
 }
 
-/// Build step 3b: `--between` collects at most one more instance than
+/// `--between` collects at most one more instance than
 /// `--limit`, so a window larger than the step budget prints its first
 /// instances instead of exiting 3. Before, the whole window was collected
 /// first and the call ran out of budget.
@@ -92,7 +92,7 @@ fn between_stops_collecting_at_the_limit() {
     assert_eq!(code(&occur(&all)), 3);
 }
 
-/// End state, build step 4: `--compat` picks a preset, `--gap` still
+/// `--compat` picks a preset, `--gap` still
 /// applies on top, an unknown name exits 2, and the RFC 8984 codec modes.
 #[test]
 fn compat_presets_and_jscal() {
