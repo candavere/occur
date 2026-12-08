@@ -49,8 +49,8 @@ Write-Output 'C smoke test passed (MSVC)'
 
 # Also verify staged installation + CMake consumer (shared DLL and static lib) when cmake is present.
 if (Get-Command cmake -ErrorAction SilentlyContinue) {
-  $prefix = Join-Path $target 'c-install-prefix'
-  $cmakeBuild = Join-Path $target 'cmake-consumer'
+  $prefix = [System.IO.Path]::GetFullPath((Join-Path $target 'c-install-prefix'))
+  $cmakeBuild = [System.IO.Path]::GetFullPath((Join-Path $target 'cmake-consumer'))
   if (Test-Path $prefix) { Remove-Item -Recurse -Force $prefix }
   if (Test-Path $cmakeBuild) { Remove-Item -Recurse -Force $cmakeBuild }
   & (Join-Path $PSScriptRoot 'c_install.ps1') $prefix
