@@ -11,7 +11,7 @@ ADRs are kept accurate in place.
 - Engine & metering: removed `Meter::unlimited` so all oracle expansions run
   lazily through `oracle::OracleStream` under the caller's step budget.
 - Formal verification (`kani`): eliminated all 5 `*_weakened` harnesses; all 46
-  harnesses in `scripts/kani_run.sh` (split across 4 CI shards) verify their
+  harnesses in `scripts/kani_run.sh` (split across 6 CI shards) verify their
   full domains, using `>> 7 / 675` civil-seconds split (`src/civil.rs`),
   division-free mod-7 `daily_byday_cycle`, and 8-entry constant-divisor
   buckets for `div_rem_le_61` (`src/kernels.rs`).

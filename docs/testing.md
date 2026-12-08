@@ -99,7 +99,7 @@ documents that report them are produced.
   mixed-radix `product_split` decomposition (using 8-entry constant-divisor
   buckets `div_rem_le_61_*`). Seven harnesses compose with the civil-day
   parts via `-Z stubbing` (`DAY_LO..=DAY_HI` identity stubs). CI runs all 46
-  harnesses across 4 shards. Each property's body is also run by unit tests
+  harnesses across 6 shards. Each property's body is also run by unit tests
   over sampled or exhaustive inputs.
 - **cargo-fuzz**, robustness evidence (no panic, bounded time), not
   correctness evidence ([ADR-0042](adr/0042-fuzz-and-differential.md)), run
