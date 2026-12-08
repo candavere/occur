@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! RFC 8984 §4.3.3 RecurrenceRule codec (end state, build step 4): round
+//! RFC 8984 §4.3.3 RecurrenceRule codec: round
 //! trips, the member mapping, strict rejection, and expansion of a decoded
 //! rule under `Compat::rfc8984`.
 
@@ -85,7 +85,7 @@ fn instants(text: &str, opts: &Options) -> Vec<i64> {
 
 /// RFC 8984 §4.3.3: `until` is a LocalDateTime read in the event's
 /// timeZone, so a UTC UNTIL is written as the local time of that instant in
-/// DTSTART's zone (owner decision of 2026-12-03). Only a DTSTART with no
+/// DTSTART's zone. Only a DTSTART with no
 /// time zone (floating or DATE), or no DTSTART at all, leaves it with no
 /// JSCalendar form.
 #[test]

@@ -62,12 +62,11 @@ pub(crate) struct Spec {
     /// RFC 7529 SKIP (OMIT when absent, which is RFC 5545 behaviour).
     pub skip: Skip,
     /// No candidate can match: every BYSECOND value was 60 under
-    /// `LeapSecondPolicy::NoSecond60` (end state, build step 4).
+    /// `LeapSecondPolicy::NoSecond60`.
     pub never: bool,
     /// FREQ=YEARLY with BYWEEKNO under `WeekPolicy::WeekNumberingYear`:
     /// the periods are week-numbering years (Gregorian only, ADR-0033),
-    /// counted from the one holding DTSTART (owner decision of
-    /// 2026-12-03 on ADR-0023).
+    /// counted from the one holding DTSTART (ADR-0023).
     pub week_years: bool,
 }
 
@@ -94,8 +93,7 @@ impl Spec {
 /// Everything an expansion strategy needs.
 #[derive(Clone, Debug)]
 pub(crate) struct Plan {
-    /// Shared, so a plan clones without allocating (end state, build
-    /// step 3c).
+    /// Shared, so a plan clones without allocating.
     pub spec: Arc<Spec>,
     pub count: Option<u32>,
     /// Inclusive bound on [`Occurrence::key`].
@@ -111,13 +109,13 @@ pub(crate) struct Plan {
     pub meter: crate::steps::Meter,
     /// DTSTART is an instance even when the rule does not produce it
     /// (ADR-0009; `false` under `DtstartPolicy::OnlyIfMatching` and for an
-    /// EXRULE, end state, build step 4).
+    /// EXRULE, ).
     pub dtstart_always: bool,
 }
 
 /// The key of an UNTIL whose value type differs from DTSTART's, under
 /// [`UntilPolicy::LocalInStartZone`] or [`UntilPolicy::Lenient`] (end
-/// state, build step 4). A mismatch the policy does not cover is the
+/// state, ). A mismatch the policy does not cover is the
 /// strict error.
 fn lenient_until_key(u: Until, k: &Kind, policy: UntilPolicy) -> Result<Option<i64>, Error> {
     let lenient = policy == UntilPolicy::Lenient;
@@ -155,8 +153,8 @@ impl Plan {
         Plan::with_compat(rule, dtstart, &Compat::strict().with_gap(gap), cal)
     }
 
-    /// A plan under the compatibility policies of `compat` (end state,
-    /// build step 4). [`Compat::strict`] gives exactly [`Plan::new`].
+    /// A plan under the compatibility policies of `compat`.
+    /// [`Compat::strict`] gives exactly [`Plan::new`].
     pub fn with_compat(
         rule: &Rule,
         dtstart: &Stamp,
@@ -185,7 +183,7 @@ impl Plan {
             (Some(Until::Date(d)), Kind::Date) => Some(d.days() * 86_400),
             (Some(Until::Floating(dt)), Kind::Floating) => Some(dt.civil_seconds()),
             (Some(Until::Utc(dt)), Kind::Utc | Kind::Zoned(_)) => Some(dt.civil_seconds()),
-            // End state, build step 4: the opt-in UntilPolicy readings.
+            // the opt-in UntilPolicy readings.
             (Some(u), k) if compat.until() != UntilPolicy::Strict => {
                 lenient_until_key(*u, k, compat.until())?
             }
@@ -247,7 +245,7 @@ impl Plan {
                 && rule.freq == Freq::Yearly
                 && !rule.by_week_no.is_empty(),
         };
-        // ADR-0025 and its build step 4 amendment: BYSECOND=60 is 59 by
+        // ADR-0025: BYSECOND=60 is 59 by
         // default (a parsed or built rule already says 59), or matches no
         // second under LeapSecondPolicy::NoSecond60.
         if spec.seconds.contains(&60) {
@@ -357,9 +355,9 @@ impl Plan {
     /// answer for this plan. They are derived for Occur's default
     /// semantics, so a plan under a policy that changes which candidates
     /// are members (or how DTSTART counts) takes the step-budgeted walk
-    /// (end state, build step 4).
+    ///.
     pub(crate) fn closed_forms_ok(&self) -> bool {
-        // Owner decision of 2026-12-03: the closed forms are derived for
+        //: the closed forms are derived for
         // calendar-year YEARLY periods, so week-numbering-year periods take
         // the walk too.
         self.dtstart_always && !self.spec.never && !self.spec.week_years
@@ -409,7 +407,7 @@ impl Plan {
     /// fuzzing: FREQ=MINUTELY;BYDAY=TU;BYSETPOS=3 otherwise walks the full
     /// 400 x INTERVAL empty span one hour at a time.
     pub(crate) fn set_pos_unreachable(&self) -> bool {
-        // End state, build step 4: a rule that matches no second at all
+        // a rule that matches no second at all
         // ends the same way.
         if self.spec.never {
             return true;
@@ -441,7 +439,7 @@ impl Plan {
     /// e.g. FREQ=MINUTELY;INTERVAL=7;BYHOUR=6,14,16;BYMINUTE=55,57;BYDAY=FR,
     /// where each time of day falls on only one weekday.
     ///
-    /// Metered (end state, build step 3b; SECURITY.md): every time of day
+    /// Metered (; SECURITY.md): every time of day
     /// and every day the analysis examines is one step of the plan's meter,
     /// so a joint analysis (up to one day's units plus 146,097 days) is
     /// charged to the call's `step_budget`. When the budget runs out the
@@ -501,7 +499,7 @@ impl Plan {
         let mut classes = vec![false; m.max(1) as usize];
         let mut n_classes = 0usize;
         // Only the times with u0 - t divisible by a can be reached, so the
-        // walk visits those alone (build step 3b; the others were skipped
+        // walk visits those alone (; the others were skipped
         // by a remainder test inside the loop before).
         for t in (u0.rem_euclid(a)..per_day).step_by(a as usize) {
             if !steps.step() {
@@ -637,7 +635,7 @@ fn check_calendar_ranges(rule: &Rule, cal: &dyn Calendar) -> Result<(), Error> {
             cal.cldr_name()
         )));
     }
-    // ADR-0029 (amended): a BYSETPOS value out of range is reported as
+    // ADR-0029: a BYSETPOS value out of range is reported as
     // BYSETPOS, not as BYYEARDAY. The parser already bounds it at 999.
     if rule.by_set_pos.iter().any(|n| n.abs() > 999) {
         return Err(Error::rule(format!(
@@ -651,7 +649,7 @@ fn check_calendar_ranges(rule: &Rule, cal: &dyn Calendar) -> Result<(), Error> {
 /// Days in one 400-year Gregorian cycle.
 const DAYS_PER_CYCLE: i64 = 146_097;
 
-/// Batched metering for a loop (end state, build step 3b): one step per
+/// Batched metering for a loop: one step per
 /// iteration, charged to the meter every [`Charge::BATCH`] iterations and
 /// at [`Charge::flush`].
 struct Charge<'a> {

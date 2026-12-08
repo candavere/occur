@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The shared Rust layer of Occur's language bindings (end state, section
-//! 4; build step 6). Internal to this workspace and never published.
+//! The shared Rust layer of Occur's language bindings. Internal to this
+//! workspace and never published.
 //!
 //! Every binding (Python, JavaScript and the C ABI)
 //! calls this crate instead of `occur` directly, so options, errors,
@@ -13,7 +13,7 @@
 //!   defaults to [`DEFAULT_COLLECTION_LIMIT`].
 //! - [`BindingError`] and [`ErrorKind`]: a one-line plain message first,
 //!   the property, rule part position and RFC reference in
-//!   [`BindingError::details`] (Amendment A-PD 5).
+//!   [`BindingError::details`] .
 //! - [`Set`]: a recurrence set with `iter`, `iter_rev`, `instances`,
 //!   `after` / `before` / `between` with an inclusive flag (as in
 //!   python-dateutil), `nth_or_end`, `contains`, `overrides` and `to_text`.
@@ -88,7 +88,7 @@ impl fmt::Display for ErrorKind {
     }
 }
 
-/// The detail behind a [`BindingError`]'s one-line message (A-PD 5).
+/// The detail behind a [`BindingError`]'s one-line message .
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Details {
     /// The full technical message, RFC and ADR references included (empty
@@ -747,7 +747,7 @@ impl Set {
     }
 
     /// The instances with `lo <= key < hi` and their RECURRENCE-IDs (end
-    /// state, build step 8, for the C ABI's `occur_set_between_instances`),
+    /// state, for the C ABI's `occur_set_between_instances`),
     /// at most the collection limit; `truncated` says whether more were
     /// left out.
     pub fn between_instances(&self, lo: i64, hi: i64) -> Result<CollectedInstances> {
@@ -881,7 +881,7 @@ pub fn rule_to_text(rule: &str) -> Result<String> {
 /// The value a DTSTART-style string stands for
 /// (`TZID=Europe/Berlin:20260105T090000`, `20260105T090000Z`,
 /// `VALUE=DATE:20260105`, ...): its key, kind and local fields, the same
-/// key an instance at that time has (end state, build step 8, for the C
+/// key an instance at that time has (for the C
 /// ABI's `occur_parse_key`).
 pub fn parse_key(value: &str) -> Result<Value> {
     Value::of_stamp(&parse_dtstart(value)?)

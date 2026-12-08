@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The public conformance suite (`conformance/v1/`, build step 5) through
+//! The public conformance suite (`conformance/v1/`, ) through
 //! the library, under every `Compat` preset.
 //!
 //! `conformance/v1/runner.py` runs the same cases against the occur CLI
@@ -187,8 +187,8 @@ fn counts(all: &[Json]) -> BTreeMap<String, Vec<usize>> {
     out
 }
 
-/// Frozen: the counts `runner.py` printed for the occur CLI on the build
-/// step 5 tree (conformance/v1/README.md). Columns: cases, then strict,
+/// Frozen: the counts `runner.py` printed for the occur CLI
+/// (conformance/v1/README.md). Columns: cases, then strict,
 /// libical, dateutil, rust-rrule, rrule-js, shipmonk, rfc8984.
 #[test]
 fn conformance_v1_counts_are_frozen() {

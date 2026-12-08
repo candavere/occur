@@ -164,7 +164,7 @@ def design():
 REPO_URL = "https://github.com/candavere/occur"
 BOOK_PAGES = {
     "README.md": "index.md",
-    # Part I (end state section 6, A-PD 2): the user guide, the ecosystem
+    # Part I (0.2.0 section 6, ): the user guide, the ecosystem
     # recipes and the packages.
     "docs/common-tasks.md": "common-tasks.md",
     "docs/guide.md": "guide.md",
@@ -245,7 +245,7 @@ BOOK_ORDER = [
     ("  Contributing", "CONTRIBUTING.md"),
     ("  Changelog", "CHANGELOG.md"),
 ]
-# Pages that must be in the book (end state, build step 9: the SUMMARY
+# Pages that must be in the book (the SUMMARY
 # covers every page): every Markdown file under docs/ except the generated
 # book and the ADRs (added below), and every crate README.
 

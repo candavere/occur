@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Deep Mehta
 //! `occur`: expand an iCalendar recurrence set from the command line.
 //!
-//! The common case (A-PD 3) is `occur next "<RRULE>" --start <DTSTART>`,
+//! The common case is `occur next "<RRULE>" --start <DTSTART>`,
 //! which prints the first 10 instances (`--count N` for another number).
 //! `--help` lists only the common options; `--help-all` lists every one.
 //!
@@ -33,7 +33,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-/// `occur --help` (A-PD 3): the common invocation and its flags only.
+/// `occur --help`: the common invocation and its flags only.
 /// Every other option is in [`USAGE`], printed by `--help-all`.
 const SHORT_USAGE: &str = "usage: occur next \"<RRULE>\" --start <DTSTART> [--count N]
 
@@ -53,10 +53,10 @@ options:
   --version              the version and the bundled tzdb version
 ";
 
-/// The default `--count` of `occur next` (A-PD 3).
+/// The default `--count` of `occur next`.
 const NEXT_DEFAULT_COUNT: usize = 10;
 
-/// `occur --help-all`: every option (before A-PD this was `--help`).
+/// `occur --help-all`: every option.
 const USAGE: &str = "usage: occur next \"<RRULE>\" --start <DTSTART> [--count N] [OPTIONS]
        occur [INPUT] [MODE] [OPTIONS]
 
@@ -109,7 +109,6 @@ options:
 exit status: 0 success (including a set that ends at the supported range,
 noted on stderr); 1 --nth found no such instance; 2 usage or parse error;
 3 step budget exceeded (raise it with --step-budget); 4 internal error
-(before 0.1.0, exit 3 meant an internal error)
 ";
 
 /// Set when a library call stopped at the step budget (ADR-0063), so that
@@ -193,7 +192,7 @@ fn stamp(s: &str, set: &RecurrenceSet) -> Result<Stamp, String> {
     parse_dtstart(s).map_err(|e| e.to_string())
 }
 
-/// `occur next RRULE --start DTSTART [--count N] [OPTIONS]` (A-PD 3) as
+/// `occur next RRULE --start DTSTART [--count N] [OPTIONS]` as
 /// the equivalent `--dtstart`, `--rrule` and `--limit` arguments, so it
 /// shares one code path with every other mode. `None` when `args` is not a
 /// `next` invocation.
@@ -506,7 +505,7 @@ fn run(args: Vec<String>, out: &mut dyn Write, err: &mut dyn Write) -> Result<Ou
         },
         "--between" => {
             let (a, b) = (stamp(&mode_args[0], &set)?, stamp(&mode_args[1], &set)?);
-            // Build step 3b: collect at most one more than --limit, so the
+            // Collect at most one more than --limit, so the
             // walk stops there instead of collecting the whole window.
             let v = set
                 .between_instances_limited(&a, &b, lim.saturating_add(1))

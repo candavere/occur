@@ -27,7 +27,7 @@ pub struct Case {
 }
 
 /// The cases. Indexes 0 to 4 are the rows of the first harness and keep
-/// their positions; 5 to 7 are the floating and UTC rows (build step 5).
+/// their positions; 5 to 7 are the floating and UTC rows.
 pub const CASES: &[Case] = &[
     Case {
         name: "daily",
@@ -81,7 +81,7 @@ pub const CASES: &[Case] = &[
 ];
 
 /// `nth` queries: the case index and the 0-based index asked for. The
-/// MONTHLY BYSETPOS=-1 and YEARLY BYWEEKNO rows (build step 5) ask for an
+/// MONTHLY BYSETPOS=-1 and YEARLY BYWEEKNO rows ask for an
 /// instance before 2100 (2042-09 and 2076-05), since rrule's time-zone data
 /// has no New York transition after 2099 (docs/benchmark-rrule.md).
 pub const NTH: &[(usize, usize)] = &[(0, 10_000), (1, 5_000), (2, 200), (3, 50)];
@@ -103,7 +103,7 @@ pub const BETWEEN: &[(usize, i64, i64)] = &[
 ];
 
 /// Cold-start rows: parse the content lines and take this many instances,
-/// for every case (build step 5).
+/// for every case.
 pub const COLD_TAKE: usize = 10;
 
 pub fn occur_set(text: &str) -> RecurrenceSet {

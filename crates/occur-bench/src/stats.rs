@@ -6,7 +6,7 @@
 
 /// The A/A noise gate: a row whose two identical Occur arms differ by this
 /// much or more (in percent of their mean median) is marked noisy and is
-/// left out of every claim. Owner amendment: applied only to the
+/// left out of every claim. Applied only to the
 /// maintainer's idle Mac run, and never loosened silently.
 pub const AA_GATE_PERCENT: f64 = 2.0;
 

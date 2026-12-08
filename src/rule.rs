@@ -57,7 +57,7 @@ impl Freq {
 
 /// One BYDAY entry: an optional ordinal (`1FR`, `-2SA`) and a weekday.
 ///
-/// Ordered canonically (ADR-0029, amended): by weekday (Monday first), then
+/// Ordered canonically (ADR-0029): by weekday (Monday first), then
 /// a plain weekday before its ordinals, then ordinals ascending. A parsed or
 /// built [`Rule`] keeps its BYDAY list in this order, so two rules that
 /// differ only in BYDAY order are equal.
@@ -164,14 +164,14 @@ pub(crate) fn strip_rrule_prefix(s: &str) -> &str {
 /// The rule parts of an RRULE value, after trimming and stripping an
 /// optional `RRULE:` prefix. An empty part (`;;`, a leading or trailing
 /// `;`, or an empty value) is an error: RFC 5545 §3.3.10 `recur` is
-/// `recur-rule-part *( ";" recur-rule-part )` (ADR-0029, amended).
+/// `recur-rule-part *( ";" recur-rule-part )` (ADR-0029).
 pub(crate) fn split_rule_parts(s: &str) -> Result<Vec<&str>, Error> {
     split_rule_parts_with(s, EmptyPartsPolicy::Reject)
 }
 
 /// [`split_rule_parts`] under an [`EmptyPartsPolicy`]: with
 /// [`EmptyPartsPolicy::Ignore`] empty parts are dropped, but a value with
-/// no part at all is still an error (end state, build step 4).
+/// no part at all is still an error.
 fn split_rule_parts_with(s: &str, empty: EmptyPartsPolicy) -> Result<Vec<&str>, Error> {
     let s = strip_rrule_prefix(s.trim());
     if s.trim().is_empty() {
@@ -185,7 +185,7 @@ fn split_rule_parts_with(s: &str, empty: EmptyPartsPolicy) -> Result<Vec<&str>, 
         }
     }
     if let Some(i) = parts.iter().position(|p| p.trim().is_empty()) {
-        // A-PD 5: a message a beginner can act on; the grammar reference
+        // a message a beginner can act on; the grammar reference
         // and the part number are in `Error::details`.
         let hint = if i == 0 {
             "empty part (the rule starts with a semicolon)"
@@ -371,7 +371,7 @@ impl Rule {
     }
 
     /// [`Rule::parse`] under the compatibility policies of `options`
-    /// (end state, build step 4): [`EmptyPartsPolicy`] and
+    ///: [`EmptyPartsPolicy`] and
     /// [`Compat::with_rscale_skip_without_rscale`] change what parses.
     /// The other options do not apply to a rule alone.
     ///
@@ -399,7 +399,7 @@ impl Rule {
             .into_iter()
             .enumerate()
         {
-            // A-PD 5: every error from one rule part records its position.
+            // every error from one rule part records its position.
             (|| -> Result<(), Error> {
                 let (k, v) = part
                     .split_once('=')
@@ -467,7 +467,7 @@ impl Rule {
                     // per §3.3.5 ("SHOULD interpret the second 60 as equivalent
                     // to the second 59").
                     "BYSECOND" => {
-                        // End state, build step 4: LeapSecondPolicy::NoSecond60
+                        // LeapSecondPolicy::NoSecond60
                         // keeps 60 (the plan then matches no second for it).
                         let keep60 = compat.leap_second() == LeapSecondPolicy::NoSecond60;
                         let mut l: Vec<u8> = int_list(&k, v, |n: u8| n <= 60)?
@@ -595,7 +595,7 @@ impl Rule {
             return Err(Error::rule("COUNT must be a positive integer"));
         }
         // 60 only from a parse under LeapSecondPolicy::NoSecond60; every
-        // plan reads it by the policy of its set (end state, build step 4).
+        // plan reads it by the policy of its set.
         if self.by_second.iter().any(|&n| n > 60) {
             return Err(Error::rule("BYSECOND out of range"));
         }

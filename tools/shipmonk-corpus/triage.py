@@ -104,7 +104,7 @@ def classify(r):
         if src.startswith("dateutil"):
             return ("fail:disagreement", "dateutil rejects a rule that can never match after DTSTART; corpus note says RFC 5545 allows it; Occur yields DTSTART only")
         if src.startswith("lib-recur"):
-            return ("fail:occur", "empty rule part (';;') accepted (0.1.1 only; rejected since the end state, ADR-0029 amendment)")
+            return ("fail:occur", "empty rule part (';;') accepted (0.1.1 only; rejected since 0.2.0, ADR-0029)")
         return ("fail:open", "accepts input the source rejects")
     c = C.get(r["id"], {})
     text = c.get("recurrence", "")

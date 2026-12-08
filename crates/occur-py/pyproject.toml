@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 # Python packaging metadata for the PyO3 module (ADR-0041, ADR-0022; end
-# state, build step 6). Experimental and unpublished.
+# state, ). Experimental and unpublished.
 #
 # Build a wheel with `maturin build --release` from this directory; the
 # tests run through scripts/py_test.sh. The package name is the one setting

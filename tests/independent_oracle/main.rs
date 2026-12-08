@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! IndependentOracle == Cursor == access API (end state, ADR-0011 amended).
+//! IndependentOracle == Cursor == access API (ADR-0011).
 //!
 //! `oracle.rs` expands recurrence sets from the RFC 5545 text with no code
 //! shared with the library (it uses jiff only for zone lookups and the
@@ -587,7 +587,7 @@ fn rfc7529_gregorian_examples_oracle_cursor_access() {
 }
 
 /// Periods with more candidates than the cursor materializes at once (end
-/// state, build step 3: lazy day x time products, intra-period key floors
+/// state, lazy day x time products, intra-period key floors
 /// and ceilings, seeks inside a period, arithmetic BYSETPOS), across DST
 /// gaps (where a shifted candidate meets an existing one) and folds. The
 /// randomized generator rarely builds products this large.

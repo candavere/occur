@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Cartesian-product cost (end state, SECURITY.md): a rule whose BYxxx
+//! Cartesian-product cost (SECURITY.md): a rule whose BYxxx
 //! lists multiply into a huge candidate set per period (up to
 //! 12 x 31 x 24 x 60 x 60 = 32,140,800 for YEARLY with every BYMONTH,
 //! BYMONTHDAY, BYHOUR, BYMINUTE and BYSECOND value) must not cost more
@@ -10,10 +10,9 @@
 //! (scripts/fuzz_run.sh runs this target with `--sanitizer none`, like
 //! `slow`).
 //!
-//! Status: at build step 2 the step budget counted periods, not candidates
+//! Status: at the step budget counted periods, not candidates
 //! inside a period, and the full YEARLY product with BYSETPOS took about
-//! 1.07 s for `iter().take(4)` in an optimised test build. Build step 3
-//! meters each candidate a period materializes, visits large periods lazily
+//! 1.07 s for `iter().take(4)` in an optimised test build. //! meters each candidate a period materializes, visits large periods lazily
 //! and applies BYSETPOS by rank, and the seed
 //! `fuzz/seeds/cartesian_dos/yearly-full-product-setpos` now passes; its
 //! stable replay is `cartesian_dos_inputs` in tests/fuzz_regressions.rs.

@@ -128,7 +128,7 @@ pub enum Strategy {
 }
 
 /// The default number of instances one collecting call of `occur-cli` or a
-/// language binding returns (end state, build step 3b; SECURITY.md).
+/// language binding returns (; SECURITY.md).
 ///
 /// The library's own collecting calls ([`RecurrenceSet::between`] and its
 /// variants) are bounded by the step budget alone. A front end that turns a
@@ -179,7 +179,7 @@ pub struct Options {
     /// Calendar systems for RSCALE (ADR-0030). Default: Gregorian only.
     calendars: Arc<dyn CalendarProvider>,
     /// The compatibility policies, the DST-gap policy and the
-    /// multiple-RRULE policy among them (end state, build step 4), so
+    /// multiple-RRULE policy among them, so
     /// `with_gap`, `with_multiple_rrules` and `with_compat` all change one
     /// value and the last call wins.
     compat: Compat,
@@ -220,7 +220,7 @@ impl Options {
         self.compat = self.compat.with_multiple_rrules(m);
         self
     }
-    /// Every compatibility policy at once (end state, build step 4),
+    /// Every compatibility policy at once,
     /// replacing the gap and multiple-RRULE policies set before; a later
     /// [`with_gap`](Options::with_gap) or
     /// [`with_multiple_rrules`](Options::with_multiple_rrules) changes only
@@ -406,13 +406,12 @@ impl Instance {
 #[derive(Clone)]
 pub struct RecurrenceSet {
     dtstart: Stamp,
-    // End state, build step 3c: shared, so the copy a metered call makes
+    // shared, so the copy a metered call makes
     // (`metered`) does not allocate.
     rrules: Arc<Vec<Rule>>,
     rdates: Arc<Vec<Stamp>>,
     exdates: Arc<Vec<Stamp>>,
-    /// EXRULEs, under `ExrulePolicy::Exclude` only (end state, build step
-    /// 4).
+    /// EXRULEs, under `ExrulePolicy::Exclude` only.
     exrules: Arc<Vec<Rule>>,
     overrides: Arc<Vec<Override>>,
     options: Options,
@@ -420,14 +419,13 @@ pub struct RecurrenceSet {
     /// (ADR-0063). `None` on every value a caller holds.
     meter: Option<Meter>,
     /// One plan per RRULE, built when the set is built or changed (end
-    /// state, build step 3c). Empty when building
+    /// state, ). Empty when building
     /// them failed; [`plans`](Self::plans) then builds them again and
     /// reports the error.
     plans: Arc<Vec<Plan>>,
     /// One plan per EXRULE, built with the RRULE plans.
     explans: Arc<Vec<Plan>>,
-    /// The reusable step counter of metered calls (end state, build step
-    /// 3c).
+    /// The reusable step counter of metered calls.
     pool: MeterPool,
     /// Pre-allocated meter handle used when detaching a lazy iterator from
     /// `pool` without allocating.
@@ -536,14 +534,14 @@ impl RecurrenceSet {
                     dtstart = Some(value::parse_single(l, "DTSTART", &zones)?);
                 }
                 "RRULE" => {
-                    // ADR-0029 (amended): the value follows the first ':'
+                    // ADR-0029: the value follows the first ':'
                     // outside a quoted parameter value (RFC 5545 §3.1).
                     let cl = value::ContentLine::parse(l)?;
                     rrules.push(Rule::parse_compat(&cl.value, &options.compat)?);
                 }
                 "RDATE" => rdates.extend(value::parse_date_list_in(l, "RDATE", &zones)?),
                 "EXDATE" => exdates.extend(value::parse_date_list_in(l, "EXDATE", &zones)?),
-                // End state, build step 4: ExrulePolicy::Exclude.
+                // ExrulePolicy::Exclude.
                 "EXRULE" if options.compat.exrule() == ExrulePolicy::Exclude => {
                     let cl = value::ContentLine::parse(l)?;
                     exrules.push(Rule::parse_compat(&cl.value, &options.compat)?);
@@ -650,12 +648,12 @@ impl RecurrenceSet {
     pub fn exdates(&self) -> &[Stamp] {
         &self.exdates
     }
-    /// The EXRULEs (end state, build step 4); empty unless the options
+    /// The EXRULEs; empty unless the options
     /// have [`ExrulePolicy::Exclude`](crate::options::ExrulePolicy::Exclude).
     pub fn exrules(&self) -> &[Rule] {
         &self.exrules
     }
-    /// Add an EXRULE (end state, build step 4). An error unless the set's
+    /// Add an EXRULE. An error unless the set's
     /// options have [`ExrulePolicy::Exclude`](crate::options::ExrulePolicy::Exclude),
     /// since RFC 5545 removed EXRULE.
     pub fn with_exrule(mut self, rule: Rule) -> Result<Self, Error> {
@@ -802,7 +800,7 @@ impl RecurrenceSet {
                 "EXRULE was removed in RFC 5545; opt in with ExrulePolicy::Exclude",
             ));
         }
-        // End state, build step 3c: the plans are built once here.
+        // the plans are built once here.
         self.plans = Arc::new(self.build_plans()?);
         self.explans = Arc::new(self.build_explans()?);
         Ok(self)
@@ -828,7 +826,7 @@ impl RecurrenceSet {
 
     /// The one plan of a set that is a single RRULE with no RDATE, EXDATE
     /// or override: the sets the unboxed single-stream iterator and the
-    /// raw access serve (end state, build step 3c). No allocation.
+    /// raw access serve. No allocation.
     fn direct_plan(&self) -> Option<Plan> {
         if self.rrules.len() != 1
             || self.plans.len() != 1
@@ -859,7 +857,7 @@ impl RecurrenceSet {
             .collect()
     }
 
-    /// One plan per EXRULE (end state, build step 4): the set's policies,
+    /// One plan per EXRULE: the set's policies,
     /// except that DTSTART is an instance only when the EXRULE produces it
     /// (RFC 8984 §4.3.4).
     fn build_explans(&self) -> Result<Vec<Plan>, Error> {
@@ -991,7 +989,7 @@ impl RecurrenceSet {
     /// stops once `cap` are collected.
     fn base_between(&self, lo: i64, hi: i64, cap: usize) -> Result<Vec<Occurrence>, Error> {
         if let Some(p) = self.direct_plan() {
-            // End state, build step 3c: one RRULE and nothing else is the
+            // one RRULE and nothing else is the
             // cursor itself, with no merge.
             let mut out = Vec::new();
             if hi > lo {
@@ -1069,7 +1067,7 @@ impl RecurrenceSet {
         let build = |s: &RecurrenceSet| -> Result<Instances, Error> {
             Ok(Instances {
                 inner: if let Some(p) = s.direct_plan() {
-                    // End state, build step 3c: one RRULE and nothing else is the
+                    // one RRULE and nothing else is the
                     // cursor itself, with no merge.
                     InstancesInner::Direct(Cursor::new(p))
                 } else if s.overrides.is_empty() {
@@ -1132,7 +1130,7 @@ impl RecurrenceSet {
 
     /// The first `limit` instances of [`between`](Self::between): the walk
     /// stops once `limit` are collected, so memory follows `limit`, not the
-    /// window (end state, build step 3b). Ask for `limit + 1` to learn
+    /// window. Ask for `limit + 1` to learn
     /// whether the window holds more than `limit`. The CLI and the bindings
     /// use [`DEFAULT_COLLECTION_LIMIT`](crate::options::DEFAULT_COLLECTION_LIMIT)
     /// unless the caller asks for another limit.
@@ -1237,7 +1235,7 @@ impl RecurrenceSet {
             return Ok(v.into_iter().map(|(_, _, i)| i).collect());
         }
         // THISANDFUTURE shifts every later instance by at most `max_shift`
-        // (end state, build step 3c): the base walk starts near
+        //: the base walk starts near
         // `lo - max_shift` instead of at DTSTART, within the step budget.
         Ok(OverrideIter::from_key(self, Some(lo))?
             .skip_while(|i| i.start.key() < lo)
@@ -1323,7 +1321,7 @@ impl RecurrenceSet {
     fn metered(&self) -> RecurrenceSet {
         let mut s = self.clone();
         if s.meter.is_none() {
-            // End state, build step 3c: the set's pooled counter when free.
+            // the set's pooled counter when free.
             s.meter = Some(self.pool.meter(self.options.step_budget));
         }
         s
@@ -1348,7 +1346,7 @@ impl RecurrenceSet {
             .any(|o| o.key() == k))
     }
 
-    /// The full set as raw parts (end state, build step 3c): the same
+    /// The full set as raw parts: the same
     /// instances as [`iter`](Self::iter), each as a
     /// [`RawOccurrence`](crate::spec::raw::RawOccurrence). For a single
     /// RRULE with no RDATE, EXDATE or override, no `jiff` value is built
@@ -1378,16 +1376,14 @@ impl RecurrenceSet {
         Ok(RawKeys(self.iter_parts()?))
     }
 
-    /// [`between_keys`](Self::between_keys) as raw parts (end state, build
-    /// step 3c), within the step budget.
+    /// [`between_keys`](Self::between_keys) as raw parts, within the step budget.
     pub fn between_parts(&self, lo: i64, hi: i64) -> Result<Vec<RawOccurrence>, Error> {
         let mut out = Vec::new();
         self.between_raw(lo, hi, |r| out.push(r))?;
         Ok(out)
     }
 
-    /// [`between_keys`](Self::between_keys) as keys only (end state, build
-    /// step 3c), within the step budget.
+    /// [`between_keys`](Self::between_keys) as keys only, within the step budget.
     pub fn between_keys_fast(&self, lo: i64, hi: i64) -> Result<Vec<i64>, Error> {
         let mut out = Vec::new();
         self.between_raw(lo, hi, |r| out.push(r.key()))?;
@@ -1472,7 +1468,7 @@ impl RecurrenceSet {
         if n >= self.max_members()? {
             return Ok(Nth::End(self.end_reason_inner()?));
         }
-        // End state, build step 3c (Tier 2): one Gregorian rule of DAILY or
+        // (Tier 2): one Gregorian rule of DAILY or
         // coarser counts one 400-year cycle and jumps whole cycles, within
         // the step budget.
         if let Some(p) = self.direct_plan()
@@ -1535,7 +1531,7 @@ impl RecurrenceSet {
             hi = hi.max(k);
         }
         if self.plans.len() == self.rrules.len() {
-            // End state, build step 3c: the cached plans, no allocation.
+            // the cached plans, no allocation.
             for p in self.plans.iter() {
                 hi = hi.max(p.range_end_key());
             }
@@ -1590,7 +1586,7 @@ impl RecurrenceSet {
     }
 
     /// The access tier and closed form that answers [`nth`](Self::nth) for
-    /// this set (end state, build step 3c), for the tests and the
+    /// this set, for the tests and the
     /// verification report: `"U1"` to `"U4"` and the `"T1-..."` period
     /// forms (Tier 1, ADR-0036), `"RANK"` (Tier 1 with RDATE, EXDATE or
     /// THISINSTANCE overrides), `"CYCLE"` (Tier 2, the 400-year jump), or
@@ -1604,7 +1600,7 @@ impl RecurrenceSet {
         crate::access::form_name(&p)
     }
 
-    /// Tier 1 rank adjustment (end state, build step 3c): `nth` of one RRULE
+    /// Tier 1 rank adjustment: `nth` of one RRULE
     /// with a closed form plus at most [`ADJUST_MAX`] RDATE, EXDATE and
     /// THISINSTANCE override values. The members are the rule's instances
     /// minus the removed keys (EXDATEs and RECURRENCE-IDs that are rule
@@ -1772,10 +1768,10 @@ impl RecurrenceSet {
             || !self.exrules.is_empty()
             || !self.overrides.is_empty()
         {
-            // End state, build step 3c: the rank adjustment.
+            // the rank adjustment.
             return self.nth_adjusted(n);
         }
-        // End state, build step 3c: the cached plan, no allocation.
+        // the cached plan, no allocation.
         let Some(plan) = self.plans.first() else {
             let plan = self.plans()?.remove(0);
             return Ok(crate::access::nth_uniform(&plan, n));
@@ -1875,7 +1871,7 @@ impl RecurrenceSet {
             .iter()
             .map(|e| e.to_occurrence().map(|o| o.key()))
             .collect::<Result<_, _>>()?;
-        // End state, build step 4: an EXRULE with COUNT is walked forward
+        // an EXRULE with COUNT is walked forward
         // (the reverse cursor does not apply COUNT), one without in reverse.
         let mut exrev: Vec<(Box<dyn RevStream>, Option<i64>)> = Vec::new();
         for p in self.explans()? {
@@ -1922,7 +1918,7 @@ impl Iterator for Iter {
 }
 
 /// The set in order as raw parts; see
-/// [`RecurrenceSet::iter_parts`] (end state, build step 3c).
+/// [`RecurrenceSet::iter_parts`].
 #[derive(Debug)]
 pub struct RawIter {
     inner: RawInner,
@@ -1966,7 +1962,7 @@ impl Iterator for RawIter {
 impl core::iter::FusedIterator for RawIter {}
 
 /// The keys of the set in order; see [`RecurrenceSet::iter_keys`] (end
-/// state, build step 3c).
+/// state, ).
 #[derive(Debug)]
 pub struct RawKeys(RawIter);
 
@@ -1992,7 +1988,7 @@ pub struct Instances {
     inner: InstancesInner,
 }
 
-// End state, build step 3c: the single-stream cursor is held unboxed on
+// the single-stream cursor is held unboxed on
 // purpose (spec section 1), so iterating needs no heap; its ring of
 // waiting instances makes it the large variant.
 #[allow(clippy::large_enum_variant)]
@@ -2042,7 +2038,7 @@ fn cursor_from(p: Plan, lo_key: i64) -> Cursor {
     // period, which then ends at the range.
     let k0 = Gen::new(p.clone()).last_index_at_or_before(civil_lo) - 1;
     if p.count.is_none() {
-        // End state, build step 3: a period of more than a chunk of
+        // a period of more than a chunk of
         // candidates starts at the window's civil bound.
         return Cursor::starting_at(p, k0, false).skipping_below(civil_lo);
     }
@@ -2080,7 +2076,7 @@ fn combine_reasons(reasons: &[EndReason]) -> EndReason {
 }
 
 /// RDATE, EXDATE and override values the Tier 1 rank adjustment takes at
-/// most (end state, build step 3c); larger lists walk.
+/// most; larger lists walk.
 const ADJUST_MAX: usize = 64;
 
 /// Members walked before [`RecurrenceSet::end_reason`]
@@ -2126,7 +2122,7 @@ pub struct SetIter {
     heads: Vec<Option<Occurrence>>,
     rules: usize,
     ex: BTreeSet<i64>,
-    /// EXRULE streams with their next key (end state, build step 4).
+    /// EXRULE streams with their next key.
     exrules: Vec<(Cursor, Option<i64>)>,
     last: Option<i64>,
     done: bool,
@@ -2241,7 +2237,7 @@ struct MergeDesc {
     streams: Vec<Box<dyn RevStream>>,
     heads: Vec<Option<Occurrence>>,
     ex: BTreeSet<i64>,
-    /// Descending EXRULE streams with their next key (build step 4).
+    /// Descending EXRULE streams with their next key.
     exrev: Vec<(Box<dyn RevStream>, Option<i64>)>,
     last: Option<i64>,
 }
@@ -2388,8 +2384,7 @@ struct OverrideIter {
     /// RECURRENCE-IDs of the base instances that THISINSTANCE overrides
     /// (moved or cancelled) replace.
     singles: BTreeSet<i64>,
-    /// Sorted by start; taken from the front (end state, build step 3:
-    /// a deque, so taking one is O(1) instead of shifting the rest).
+    /// Sorted by start; taken from the front (/// a deque, so taking one is O(1) instead of shifting the rest).
     moved: VecDeque<Instance>,
     shifts: Vec<Shift>,
     kind: Kind,
@@ -2402,7 +2397,7 @@ impl OverrideIter {
     }
 
     /// The overridden set, its base walk starting at DTSTART, or (with
-    /// `lo`) near key `lo - max_shift` (end state, build step 3c). Every
+    /// `lo`) near key `lo - max_shift`. Every
     /// instance it yields at or after `lo` is one the walk from DTSTART
     /// yields:
     ///
@@ -2602,7 +2597,7 @@ impl RevStream for vec::IntoIter<Occurrence> {}
 
 /// The set in descending order, from [`RecurrenceSet::iter_rev`] or
 /// [`RecurrenceSet::iter_rev_from`]. A concrete type (it was a boxed
-/// `dyn Iterator` before the end state), so it is `Send + Sync + Debug`
+/// `dyn Iterator` before 0.2.0), so it is `Send + Sync + Debug`
 /// and a [`FusedIterator`](core::iter::FusedIterator).
 #[derive(Debug)]
 pub struct RevIter {

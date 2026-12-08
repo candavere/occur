@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# pkg-config file of the Occur C ABI (experimental, unpublished; end state,
-# build step 8). scripts/c_install.sh fills in the @...@ values.
+# pkg-config file of the Occur C ABI (experimental, unpublished).
+# scripts/c_install.sh fills in the @...@ values.
 prefix=@PREFIX@
 libdir=${prefix}/lib
 includedir=${prefix}/include

@@ -235,7 +235,7 @@ fn bysetpos_per_period_before_count() {
     );
 }
 
-/// ... and before UNTIL: the last weekday of February 2025 is Fri Feb 28
+///.. and before UNTIL: the last weekday of February 2025 is Fri Feb 28
 /// 09:00, which is after UNTIL; BYSETPOS does not fall back to Feb 27.
 #[test]
 fn bysetpos_before_until() {
@@ -376,7 +376,7 @@ fn weekly_interval_periods_start_on_wkst() {
     );
 }
 
-/// ADR-0029 (amended for the end state): empty rule parts are rejected.
+/// ADR-0029: empty rule parts are rejected.
 /// RFC 5545 §3.3.10 `recur` is `recur-rule-part *( ";" recur-rule-part )`,
 /// so `;;` and a leading or trailing `;` are not RRULE values. 0.1.1
 /// skipped them (found by the shipmonk/rrule corpus, lib-recur's invalid

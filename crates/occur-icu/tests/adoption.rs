@@ -122,7 +122,7 @@ fn b1_budget_covers_every_query() {
         budget,
     );
     assert_eq!(bounded(budget + 100, || xw.nth(100_000)), Err(err.clone()));
-    // End state, build step 3c: with a closed-form rule the rank adjustment
+    // with a closed-form rule the rank adjustment
     // answers `nth` without walking.
     let x = parse_budget(
         "DTSTART:20260101T090000\nRRULE:FREQ=SECONDLY\nEXDATE:20260101T090001",
@@ -137,7 +137,7 @@ fn b1_budget_covers_every_query() {
         Ok(true)
     );
     // THISANDFUTURE overrides: the base walk starts near the window (end
-    // state, build step 3c), not at DTSTART. It covers the largest shift
+    // state, ), not at DTSTART. It covers the largest shift
     // plus 52 hours on each side of the window, so an hour four years out
     // (over two million minutes from DTSTART) is answered within 20,000
     // steps (every minute, shifted one hour later)...
@@ -376,7 +376,7 @@ fn b6_between_with_overrides_seeks_to_the_window() {
 /// B6: an RSCALE sub-daily rule whose reachable times never fall on a BYDAY
 /// weekday ends at once. The pre-0.1.0 code walked it period by period toward 9999.
 ///
-/// Since build step 3b of the end state the analysis that proves it is
+/// Since of 0.2.0 the analysis that proves it is
 /// metered: one step per time of day and per day it examines, at most
 /// 2 x 1,440 + 146,097 for a MINUTELY rule (two passes over the times of
 /// day, then one Gregorian cycle of days; SECURITY.md). It measured

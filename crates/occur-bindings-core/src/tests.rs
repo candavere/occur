@@ -404,7 +404,7 @@ fn rscale_uses_the_icu_calendars() {
 
 #[test]
 fn between_instances_keeps_recurrence_ids_and_the_limit() {
-    // End state, build step 8 (the C ABI's occur_set_between_instances).
+    // (the C ABI's occur_set_between_instances).
     let s = daily(";COUNT=5");
     let plain = s
         .between_half_open(civil(2026, 1, 6, 0), civil(2026, 1, 9, 0))

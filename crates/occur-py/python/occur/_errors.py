@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-"""Exceptions of the occur package (A-PD 5): one plain line as the message,
+"""Exceptions of the occur package: one plain line as the message,
 the property, rule part position and RFC reference in ``details()``."""
 
 from typing import Any, Dict, Optional

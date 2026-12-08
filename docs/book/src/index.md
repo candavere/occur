@@ -4,7 +4,7 @@
 
 Occur turns an iCalendar recurrence rule (RFC 5545 `RRULE`) and its start into the dates and times it describes, with a defined answer for every DST gap and overlap.
 
-Install: `cargo add occur` (the command line: `cargo install occur-cli`).
+Install: `cargo add occur` (the command line: `cargo install occur-cli`). Rust 1.88 or newer.
 
 ```rust
 for t in occur::parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "TZID=Europe/Berlin:20260105T090000")? {
@@ -22,11 +22,8 @@ for t in occur::parse("FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4", "TZID=Europe/Berlin:202
 
 <p align="center">
 <a href="https://github.com/candavere/occur/actions/workflows/ci.yml"><img src="https://github.com/candavere/occur/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-<a href="#license"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
 <a href="https://github.com/candavere/occur/blob/main/Cargo.toml"><img src="https://img.shields.io/badge/MSRV-1.88-orange" alt="MSRV: Rust 1.88"></a>
-<a href="https://candavere.github.io/occur/"><img src="https://img.shields.io/badge/docs-mdBook-informational" alt="Documentation (mdBook)"></a>
 <a href="https://crates.io/crates/occur"><img src="https://img.shields.io/crates/v/occur.svg" alt="crates.io"></a>
-<a href="https://docs.rs/occur"><img src="https://docs.rs/occur/badge.svg" alt="docs.rs"></a>
 </p>
 
 <p align="center">

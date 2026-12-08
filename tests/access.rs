@@ -337,7 +337,7 @@ fn nth_closed_form() {
             "DTSTART;VALUE=DATE:20250101\nRRULE:FREQ=WEEKLY;BYDAY=TU,FR;COUNT=40",
             true,
         ),
-        // End state, build step 3: DAILY with a plain BYDAY (U3).
+        // DAILY with a plain BYDAY (U3).
         (
             "DTSTART:20250101T090000\nRRULE:FREQ=DAILY;BYDAY=MO,WE,FR",
             true,
@@ -375,7 +375,7 @@ fn nth_closed_form() {
             false,
         ),
         ("DTSTART:20250131T000000\nRRULE:FREQ=MONTHLY", false),
-        // End state, build step 3b: MONTHLY with days 1..=28 (U4).
+        // MONTHLY with days 1..=28 (U4).
         ("DTSTART:20250115T090000\nRRULE:FREQ=MONTHLY", true),
         (
             "DTSTART:20250110T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,10,28,5;INTERVAL=5",
@@ -405,13 +405,13 @@ fn nth_closed_form() {
             "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=1,15;BYMONTH=3",
             false,
         ),
-        // Not U4, but the build step 3c period form (T1-MONTHLY): every
+        // Not U4, but the period form (T1-MONTHLY): every
         // month has a last day.
         (
             "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYMONTHDAY=-1",
             true,
         ),
-        // End state, build step 3c: MONTHLY BYDAY with a constant count per
+        // MONTHLY BYDAY with a constant count per
         // month (T1-MONTHLY), and shapes that must not claim it.
         (
             "DTSTART:20250101T090000\nRRULE:FREQ=MONTHLY;BYDAY=1MO,-1FR",
@@ -437,7 +437,7 @@ fn nth_closed_form() {
             "DTSTART:20250113T090000\nRRULE:FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13",
             false,
         ),
-        // End state, build step 3c: MONTHLY BYSETPOS (T1-MONTHLY-SETPOS).
+        // MONTHLY BYSETPOS (T1-MONTHLY-SETPOS).
         (
             "DTSTART:20250101T170000\nRRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
             true,
@@ -450,7 +450,7 @@ fn nth_closed_form() {
             "DTSTART:20250101T170000\nRRULE:FREQ=MONTHLY;BYDAY=MO;BYSETPOS=5",
             false,
         ),
-        // End state, build step 3c: fixed YEARLY (T1-YEARLY) and YEARLY
+        // fixed YEARLY (T1-YEARLY) and YEARLY
         // BYYEARDAY (T1-YEARDAY).
         ("DTSTART:20250315T090000\nRRULE:FREQ=YEARLY", true),
         (

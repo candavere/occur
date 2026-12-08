@@ -15,7 +15,7 @@ edition = "2024"
 rust-version = "1.88"
 # ADR-0022
 license = "Apache-2.0"
-description = "Expand iCalendar recurrence sets (RFC 5545 RRULE, RDATE, EXDATE) with two expansion strategies that must agree"
+description = "Expand iCalendar recurrence sets (RFC 5545 RRULE, RDATE, EXDATE)"
 readme = "README.md"
 repository = "https://github.com/candavere/occur"
 documentation = "https://docs.rs/occur"
@@ -45,19 +45,19 @@ harness = false
 default = ["std", "bundled-tzdb"]
 # ADR-0040: `alloc` alone builds the Gregorian core without std.
 alloc = []
-# ADR-0002 (amended): `std` always brings the bundled tzdb, so no std build
+# ADR-0002: `std` always brings the bundled tzdb, so no std build
 # can end up without one. Only a no_std build can leave it out.
 std = ["alloc", "jiff/std", "bundled-tzdb"]
-# ADR-0002 (amended): jiff's bundled copy of the IANA tz database and
+# ADR-0002: jiff's bundled copy of the IANA tz database and
 # `occur::tz::tzdb_version()`. Without it (no_std builds that opt out to save
 # about 200 KB) IANA TZIDs are only found in a database passed with
 # `Options::with_tzdb`; UTC, floating and VTIMEZONE zones work unchanged.
 bundled-tzdb = ["alloc", "jiff/tzdb-bundle-always", "dep:jiff-tzdb"]
-# ADR-0039 (amended): `Serialize` / `Deserialize` for `Rule`, `Freq`,
+# ADR-0039: `Serialize` / `Deserialize` for `Rule`, `Freq`,
 # `Weekday`, `ByDay`, `MonthId`, `civil::Date`, `civil::DateTime` and
 # `Stamp`, each as one string.
 serde = ["dep:serde"]
-# ADR-0002 (amended): conversions between Occur's civil and DTSTART values
+# ADR-0002: conversions between Occur's civil and DTSTART values
 # and chrono's or time's types.
 chrono = ["dep:chrono"]
 time = ["dep:time"]

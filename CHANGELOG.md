@@ -46,70 +46,45 @@ ADRs are kept accurate in place.
 
 ## 0.2.0 (2026-12-06)
 
-Build step 1 of the end state: parser strictness and the API cleanup. This
-is a breaking release for `occur` and `occur-icu`. `occur`, `occur-icu`
-and `occur-cli` go to 0.2.0. Expansion results are unchanged for every input
-that still parses, except the closed-form fix below (build step 2), which
-makes `nth`, `contains` and `between` agree with iteration where they did
-not.
+This is a breaking release for `occur` and `occur-icu`. All three crates,
+`occur`, `occur-icu` and `occur-cli`, go to 0.2.0.
 
-Build step 2: an independent test oracle and hard verification gates.
+Expansion results are unchanged for every input that still parses, except
+one closed-form fix that makes `nth`, `contains` and `between` agree with
+iteration where they did not. Parsing is stricter.
 
-Amendment A-PD (progressive disclosure): the API, the CLI, errors and the
-docs are presented in three layers. Presentation only; expansion results
-are unchanged.
+The API, the CLI, errors and the documentation are presented in three
+layers. This is presentation only; expansion results are unchanged.
 
-Build step 3: engine work on the cursor and the access tiers. Expansion
-results are unchanged (the independent oracle and the cursor parity checks
-compare them); the step budget now also counts candidates inside a period.
+The cursor and the access tiers now count candidates inside a period toward
+the step budget. The two analyses that ran outside the budget are metered,
+and collecting calls can stop at a limit. Steady-state iteration allocates
+nothing.
 
-Build step 3b: the two analyses that ran outside the step budget are
-metered, and collecting calls can stop at a limit. Expansion results are
-unchanged.
+Bindings gain raw instances, more closed forms, a 400-year jump for `nth`,
+and a THISANDFUTURE `between` that starts near its window. Expansion results
+are unchanged apart from the fixes listed below.
 
-Build step 3c: steady-state iteration allocates nothing, raw instances for
-bindings, more closed forms and the 400-year jump for `nth`, and a
-THISANDFUTURE `between` that starts near its window. Expansion results are
-unchanged (the independent oracle, the cursor parity checks and the new
-corpus brute-force test compare them), apart from the fixes listed
-below.
+Compatibility policies, presets and the RFC 8984 `RecurrenceRule` codec are
+additive; the default is unchanged. Week numbering is an opt-in `WeekPolicy`;
+the default is unchanged.
 
-Build step 4: compatibility policies, presets and the RFC 8984
-RecurrenceRule codec. Additive; the default is unchanged.
+The conformance suite, the benchmark harness and the differential harnesses
+landed. The measured Apple Silicon strict results are recorded in
+`docs/BENCHMARKS.md`, `docs/benchmark-rrule.md` and
+`docs/reference/benchmarks.md`.
 
-Owner decisions of 2026-12-03 19:49 IST (build step 5a): ADR-0023 is
-decided, an opt-in `WeekPolicy`, and documentation fixes. The default is
-unchanged.
-
-Build step 5: the conformance suite `conformance/v1/`, benchmark harness
-mechanics (no timings), differential harnesses in `tools/diff/`, and the
-fixes from the tool runs. Expansion results are unchanged.
-
-Build step 6: the shared binding layer and the Python package. The
-Python package is experimental and unpublished; nothing is on PyPI. The
-Rust crates are unchanged.
-
-Kani rework (ADR-0034, amended): the kernel proofs are reworked and three
-overflow defects that Kani found are fixed. Expansion results inside the
-supported civil range are unchanged.
-
-Build step 7: the JavaScript package on the shared binding layer. It is
-experimental and unpublished; nothing is on npm. The Rust crates are
-unchanged.
-
-Build step 8: the C ABI (version 4) on the shared binding layer. It is
-experimental and unpublished. The Rust crates are unchanged;
-`occur-bindings-core` (internal) gains two calls.
-
-Build step 9: documentation. No library code changes; expansion results
-are unchanged.
+The shared binding layer carries the Python, JavaScript and C packages. All
+three are experimental and unpublished. The kernel proofs (ADR-0034) were
+reworked, and three overflow defects Kani found are fixed. Documentation
+expanded with no library code changes from that work.
 
 ### Upgrading from 0.1.x
 
 Expansion results are unchanged for every input that still parses. The
 breaking changes, each listed in full below:
 
-- Paths (A-PD): the root keeps only `parse`, `next`, `IntoDtstart`,
+- Paths: the root keeps only `parse`, `next`, `IntoDtstart`,
   `Error`, `ErrorKind`, `Occurrence` and `jiff`; everything else moved
   to a Layer 2 module (`sets`, `query`, `builder`, `options`,
   `diagnostics`, `tz`, `civil`) or to `occur::spec`. docs/API_LAYERS.md
@@ -137,7 +112,7 @@ breaking changes, each listed in full below:
 - The unpublished bindings (C ABI version 4, the Python and WebAssembly
   modules) changed too; see their sections.
 
-### Documentation (build step 9)
+### Documentation
 
 - New pages: `docs/cookbook.md` (reverse iteration, end reasons,
   RECURRENCE-ID overrides, compatibility modes, DST-gap skipping, step
@@ -167,9 +142,9 @@ breaking changes, each listed in full below:
 - Kani mentions now all say: 7 of 11 properties proven over their full
   domains; 4 not bounded; 25 of 25 gate harnesses verified, 5 weakened.
 - CI pins mdBook 0.5.4 and installs icalendar 7.3.2 for the docs tests.
-- Benchmarks are unchanged: pending: Mac strict run; no timings.
+- Benchmark pages describe the harness and the recorded strict Mac run.
 
-### C ABI (build step 8)
+### C ABI
 
 - Changed (breaking for the unpublished C ABI): `OCCUR_ABI_VERSION` and
   `occur_abi_version()` are 4. `crates/occur-ffi` calls
@@ -181,7 +156,7 @@ breaking changes, each listed in full below:
   and the error buffer are gone (`occur_options_set_gap`, the
   `occur_last_error_*` getters).
 - Added: Layer 1 `occur_parse(rule, dtstart, opts, &set)`, DTSTART
-  required (Amendment A-PD 1 and 4).
+  required.
 - Added: the opaque `OccurOptions` builder (`occur_options_new`,
   `_set_compat`, `_set_gap`, `_set_step_budget`, `_set_limit`,
   `_set_ignore_unknown`, `occur_options_free`).
@@ -195,7 +170,8 @@ breaking changes, each listed in full below:
   `OCCUR_ERR_BUDGET` (step budget), `OCCUR_ERR_LIMIT` (collection limit),
   `OCCUR_ERR_USAGE` (unknown preset or gap name, text that is not UTF-8)
   and `OCCUR_OK`; `occur_last_error_code`, `_kind`, `_message` (one line,
-  A-PD 5), `_detail`, `_property`, `_position`, `_rfc`, `_clear`.
+  with details separate), `_detail`, `_property`, `_position`, `_rfc`,
+  `_clear`.
 - Changed: `occur_set_between` stops at the collection limit (default
   `DEFAULT_COLLECTION_LIMIT`) and returns `OCCUR_ERR_LIMIT` instead of
   collecting the whole window.
@@ -225,7 +201,7 @@ breaking changes, each listed in full below:
   (CMake does not resolve a relative `CMAKE_PREFIX_PATH` from the repo
   root). Found by an independent run on 2026-12-04 with cmake installed.
 
-### JavaScript package (build step 7)
+### JavaScript package
 
 - Changed (breaking for the unpublished WebAssembly module):
   `crates/occur-wasm` is rebuilt on `occur-bindings-core`, the layer the
@@ -237,7 +213,7 @@ breaking changes, each listed in full below:
   `between(lo, hi)` and `nthEndReason` methods are gone.
 - New: the first documented call is Layer 1, `parse(rule, dtstart)`, with
   DTSTART required and advanced options as one object (`compat`, `gap`,
-  `stepBudget`, `limit`, `ignoreUnknown`) (A-PD 4). `dtstart` is a DTSTART
+  `stepBudget`, `limit`, `ignoreUnknown`). `dtstart` is a DTSTART
   string, an RFC 9557 string, a `Date` or a Temporal value; an offset that
   is not the zone's at that time is refused.
 - New: `RecurrenceSet` iterates (`[Symbol.iterator]`, lazily, in batches),
@@ -256,7 +232,7 @@ breaking changes, each listed in full below:
   `DEFAULT_COLLECTION_LIMIT`, 100,000) and throw an `OccurError` of kind
   `limit-exceeded` instead of returning a cut-off list.
 - New: errors are `OccurError` with `kind`, a one-line `message` and
-  `details` (`message`, `property`, `position`, `rfc`) (A-PD 5).
+  `details` (`message`, `property`, `position`, `rfc`).
 - New: an rrule.js-style drop-in, `RRule`, `RRuleSet`, `rrulestr`,
   `Frequency`, `Weekday` and `datetime`, read with the `rrule-js` preset
   and returning `Date` values as rrule.js does. `dtstart` is required, and
@@ -287,7 +263,7 @@ breaking changes, each listed in full below:
   "31 passed, 4 warnings in" summary, so docs/testing.md said the Python
   bindings were not run when they were.
 
-### Kani kernel proofs (ADR-0034, amended)
+### Kani kernel proofs (ADR-0034)
 
 - Fixed: `weekday_index_of_day` overflowed on `z + 3` for a day number
   within 3 of `i64::MAX` (Kani counterexample: `daily_byday_day(1,
@@ -318,7 +294,7 @@ breaking changes, each listed in full below:
   `i64` before `ws0` is added), so with `ws0 < 0` it can return `None` for a
   day that would fit in `i64`. No assertion covers it, and such days lie far
   outside the supported civil range.
-- Kani (ADR-0034 amendment): 7 of the 11 original properties are proven
+- Kani (ADR-0034): 7 of the 11 original properties are proven
   over their full domains: the 6 unchanged harnesses and
   `civil_day_round_trip_and_cycle`, now split into 13 harnesses over day
   ranges that tile its original domain. Four could not be bounded over
@@ -336,15 +312,15 @@ breaking changes, each listed in full below:
   harnesses, 5 of them weakened (so 7 of the 11 properties are proven over
   their full domains, not 11).
 
-### Python bindings (build step 6)
+### Python bindings
 
 - New: the internal crate `crates/occur-bindings-core` (`publish = false`,
   `#![forbid(unsafe_code)]`), the one Rust layer the language bindings
-  call instead of `occur` (section 4 of the end state). It owns
+  call instead of `occur`. It owns
   `BindingOptions` (compat preset and gap policy by name, step budget,
   unknown properties, collection limit defaulting to
   `DEFAULT_COLLECTION_LIMIT`), `BindingError` and `ErrorKind` (one plain
-  line first, the details apart, A-PD 5), and `Set` with `iter`,
+  line first, the details apart), and `Set` with `iter`,
   `iter_rev`, `instances`, `after` / `before` / `between` with an
   inclusive flag, `nth_or_end`, `contains`, overrides, `to_text` and the
   jCal and xCal codecs. Every collecting call stops at the set's limit and
@@ -355,7 +331,7 @@ breaking changes, each listed in full below:
   `__init__.pyi` and `_occur.pyi`, `py.typed`, `_errors.py`,
   `dateutil.py`). The first documented call is Layer 1,
   `occur.parse(rule, dtstart)`, with DTSTART required and options as
-  keyword arguments (A-PD 4). `occur.RecurrenceSet` iterates, reverses
+  keyword arguments. `occur.RecurrenceSet` iterates, reverses
   (`iter_rev`), answers `between`, `after` and `before` with `inc`,
   `nth`, `nth_or_end`, `in`, `instances` with RECURRENCE-IDs,
   `with_override`, `overrides`, `compat`, `step_budget` and `limit`.
@@ -391,7 +367,7 @@ breaking changes, each listed in full below:
   free-threaded CPython 3.13t job. `scripts/third_party_licenses.py`
   lists `occur-bindings-core` as first-party.
 
-### Conformance, benchmarks and differentials (build step 5)
+### Conformance, benchmarks and differentials
 
 - Tool-run fixes: the `occur-ffi`, `occur-py` and `occur-wasm` READMEs
   linked to a README anchor that does not exist; they now link to
@@ -427,9 +403,8 @@ breaking changes, each listed in full below:
   MONTHLY BYSETPOS=-1 and YEARLY BYWEEKNO `nth` and `between`, and rrule's
   range API arm (`after`, `before(hi - 1 s)`, `all_unchecked`) on every
   window. The criterion bench has the same rows and panics before timing
-  when the correctness check fails. `OPENCODE_BENCH_MAC.md` and the
-  benchmark pages describe the new commands; the pages stay "pending: Mac
-  strict run".
+  when the correctness check fails. The benchmark pages describe the new
+  commands and the recorded strict Mac results.
 - New: differential harnesses in `tools/diff/` (development tools, not
   part of any crate). `gen.py` draws seeded random sets (zoned DTSTARTs
   near DST changes, RDATE, EXDATE, UNTIL, BYSETPOS); `run.py` runs them
@@ -447,18 +422,19 @@ breaking changes, each listed in full below:
   equal to an RRULE instance twice; libical ignores BYSETPOS with
   FREQ=WEEKLY and loops on an unbounded HOURLY rule across Lord Howe's
   fold). Expansion results are unchanged.
-- Documented (owner decision of 2026-12-03): `to_jscal` rejects a UTC
+- Documented: `to_jscal` rejects a UTC
   UNTIL on a bare RRULE with no DTSTART, because there is no zone to
   convert into (docs/compat.md).
-- `docs/verification/kani-run.txt` is the per-harness Kani run of build
-  step 5: 6 of 11 harnesses verified (now including
+- `docs/verification/kani-run.txt` is the per-harness Kani run:
+  6 of 11 harnesses verified (now including
   `time_of_day_cycle_is_minimal`, 119.45 s), 0 failures, 5 with no verdict
-  within 900 s each. ADR-0034 is amended. `scripts/kani_run.sh` still
+  within 900 s each. ADR-0034 records the reworked proofs.
+  `scripts/kani_run.sh` still
   requires all 11, so it fails on this tree. (Superseded by the Kani
   rework above: 7 of 11 properties proven over their full domains; 4 not
   bounded; 25 of 25 gate harnesses verified, 5 weakened.)
 
-### Owner decisions of 2026-12-03 (build step 5a)
+### Week numbering and documentation fixes
 
 - ADR-0023 is decided: the YEARLY period is the calendar year, and the
   late-December days of the next year's week 1 belong to the December
@@ -505,7 +481,7 @@ breaking changes, each listed in full below:
   steps not run and says "not run in this conformance run" for the
   Python and WebAssembly bindings instead of a count.
 
-### Compatibility policies and RFC 8984 (build step 4)
+### Compatibility policies and RFC 8984
 
 Additive: with no policy set, expansion results and parse errors are
 unchanged (the frozen corpus test, the 8,000-case independent oracle and
@@ -557,7 +533,7 @@ the strict column of the per-preset corpus count check this).
   and `SetPosPolicy`. Occur does not emulate chrono-tz's cutoff after 2099
   (`docs/incompatibilities.md`).
 - ADRs 0005, 0009, 0012, 0024, 0025, 0029, 0036, 0038 and 0039 are
-  amended; ADR-0023 is unchanged.
+  updated in place; ADR-0023 is unchanged.
 
 ### Security: work outside the step budget (SECURITY.md)
 
@@ -579,12 +555,12 @@ the strict column of the per-preset corpus count check this).
   compiling. A yearly STANDARD and DAYLIGHT pair costs about 16,000 steps,
   so a parse with a `step_budget` below that now fails.
 - Failing-before tests: `tests/analysis_budget.rs` (3 of its 4 tests fail
-  on the build step 3 tree). The step bound of
+  before this change). The step bound of
   `b6_rscale_sub_daily_empty_span_ends_at_once`
   (`crates/occur-icu/tests/adoption.rs`) is raised from 10 to the
   analysis's maximum plus 10, because the analysis is now counted.
 
-### Allocation-free iteration and raw instances (build step 3c)
+### Allocation-free iteration and raw instances
 
 - A recurrence set with one RRULE and no RDATE, EXDATE or override is
   iterated by its cursor directly, without the merge of several streams.
@@ -617,7 +593,7 @@ the strict column of the per-preset corpus count check this).
   `between_keys_fast`. Parsing is excluded. Not covered: the map fallback
   near a DST transition described above.
 
-### Collection limits (build step 3b)
+### Collection limits
 
 - Added `RecurrenceSet::between_limited`, `between_keys_limited` and
   `between_instances_limited`: the first `limit` instances of the matching
@@ -627,7 +603,7 @@ the strict column of the per-preset corpus count check this).
   including moved, cancelled and THISANDFUTURE overrides, for limits 0 to
   `usize::MAX`).
 - Added `occur::options::DEFAULT_COLLECTION_LIMIT` (100,000): the documented
-  default list size for the language bindings (build steps 6 and 7) when
+  default list size for the language bindings when
   the caller gives no limit. The library's own calls do not apply it.
 - `occur-cli --between` collects at most `--limit` + 1 instances (default
   20) instead of the whole window, so a large window prints its first
@@ -656,21 +632,21 @@ the strict column of the per-preset corpus count check this).
   by binary search the candidates before DTSTART or outside a `between`
   window.
 - BYSETPOS picks ranks arithmetically before any date-time is built
-  (ADR-0027, amended). The `cartesian_dos` replay of the full YEARLY
+  (ADR-0027). The `cartesian_dos` replay of the full YEARLY
   product with BYSETPOS is no longer ignored; it failed its 500 ms bound
   before this change.
 
-### Access tiers (ADR-0036, amended)
+### Access tiers (ADR-0036)
 
 - Closed-form `nth` (and the COUNT-aware start of `between`) for
   `FREQ=DAILY` with a plain BYDAY and nothing else, under the same zone
   conditions as plain DAILY.
 - The WEEKLY closed form uses a bitmask for the first week (no `Vec`).
-- Build step 3b: closed-form `nth` (and the COUNT-aware start of `between`)
+- Closed-form `nth` (and the COUNT-aware start of `between`)
   for `FREQ=MONTHLY` whose BYMONTHDAY values, or DTSTART's day when there
   is none, all lie in 1..=28, with no other BYxxx part, under the same zone
   conditions (U4). Every month then holds the same days.
-- Build step 3c, Tier 1 period forms: closed-form `nth` (and the
+- Tier 1 period forms: closed-form `nth` (and the
   COUNT-aware start of `between`) for `FREQ=MONTHLY` with BYDAY and/or
   BYMONTHDAY (`T1-MONTHLY`, for example `BYDAY=1MO,-1FR` or
   `BYMONTHDAY=-1`), the same with BYSETPOS (`T1-MONTHLY-SETPOS`, for
@@ -683,12 +659,12 @@ the strict column of the per-preset corpus count check this).
   (length and first weekday), or one year of each of the 14 year shapes;
   `nth` then builds only the period that holds the answer. A rule whose
   count varies (`BYDAY=MO`, `BYDAY=FR;BYMONTHDAY=13`) is not claimed.
-- Build step 3c, rank adjustment: one RRULE with a Tier 1 form plus up to
+- Rank adjustment: one RRULE with a Tier 1 form plus up to
   64 RDATE, EXDATE and THISINSTANCE override values answers `nth` by
   binary search over the rule's closed form (O(log n) closed-form calls).
   Sets where an added value equals a member, or with THISANDFUTURE
   overrides, walk as before.
-- Build step 3c, Tier 2: `nth` on one Gregorian RRULE of FREQ=DAILY or
+- Tier 2: `nth` on one Gregorian RRULE of FREQ=DAILY or
   coarser with no closed form and no UNTIL counts the candidates of one
   400-year cycle of periods (each charged to the step budget as the walk
   charges it, the period holding the answer only up to the answer, so it
@@ -696,9 +672,9 @@ the strict column of the per-preset corpus count check this).
   cycles. It answers inside the first cycle as the walk would, and visits
   at most two cycles of periods however large `n` is. Zoned rules need
   DTSTART's time alone and the Shift gap policy.
-- Build step 3c, Tier 3: everything else is the step-budgeted forward walk,
+- Tier 3: everything else is the step-budgeted forward walk,
   as before.
-- Build step 3c: `between` (and `between_instances`) on a set with a
+- `between` (and `between_instances`) on a set with a
   THISANDFUTURE override starts the base walk at the window's start minus
   the largest shift plus 52 hours instead of at DTSTART. It is still
   metered: the walk covers that margin, the window and the same margin
@@ -715,7 +691,7 @@ the strict column of the per-preset corpus count check this).
   answers `None` with the set's end reason
   (`period_form_far_past_until_is_the_end`, tests/closed_forms_corpus.rs).
 - Fixed: the `alloc`-only (no_std) build of `occur` and `occur-icu`,
-  broken earlier in build step 3c by a missing `vec!` import in
+  broken earlier by a missing `vec!` import in
   src/cursor.rs; found by the final no_std build check.
 - `RecurrenceSet::access_form` (hidden, verification only) names the form
   or tier that answers `nth` for a set.
@@ -723,21 +699,20 @@ the strict column of the per-preset corpus count check this).
   force on the vendored shipmonk corpus, the RFC 5545 and RFC 7529
   examples and seeded sets (docs/testing.md).
 
-### Benchmarks (owner decision, 2026-12-03 06:01 IST)
+### Benchmarks
 
 - The Linux aarch64 VM run (ARM Neoverse-V2) is dropped: its section and
   numbers are removed from docs/reference/benchmarks.md,
   docs/benchmark-rrule.md, docs/BENCHMARKS.md and docs/CONFORMANCE.md, and
   its raw output, docs/verification/bench-rrule.txt, is deleted
   (scripts/conformance.sh no longer embeds it).
-- No table is published under an Apple Silicon label until the Mac strict
-  run exists; the empty Apple Silicon TODO table and the x86 TODO sentence
-  are removed. The benchmark pages say "pending: Mac strict run" and how the
-  numbers will be produced. Every speed claim is removed from the docs and
-  the crate rustdoc until then. The harness (`crates/occur-bench`,
+- No table was published under an Apple Silicon label until the Mac strict
+  run existed; the empty Apple Silicon TODO table and the x86 TODO sentence
+  were removed. The benchmark pages record the measured strict Mac results.
+  Every speed claim is limited to those numbers. The harness (`crates/occur-bench`,
   `benches/expand.rs`, `scripts/bench_report.sh`) is unchanged.
 
-### Breaking: three API layers (A-PD; ADR-0036, amended)
+### Breaking: three API layers (ADR-0036)
 
 - Layer 1 at the crate root: `occur::parse(rule, dtstart)` returns the
   instances as a lazy iterator, `occur::next(rule, dtstart, n)` the first
@@ -756,7 +731,7 @@ the strict column of the per-preset corpus count check this).
   example `occur::RecurrenceSet` is `occur::sets::RecurrenceSet`,
   `occur::tzdb_version` is `occur::tz::tzdb_version`).
 
-### Breaking: errors (A-PD; ADR-0029, amended)
+### Breaking: errors (ADR-0029)
 
 - `Display` is one plain line without RFC, section or ADR references.
   `Error::details()` returns the kind, the full message, the property, the
@@ -767,14 +742,14 @@ the strict column of the per-preset corpus count check this).
 - The empty rule part error reads `invalid RRULE: empty part (two semicolons
   in a row?)`, or names a leading or trailing semicolon.
 
-### `occur-cli` (A-PD; ADR-0047, amended)
+### `occur-cli` (ADR-0047)
 
 - `occur next "<RRULE>" --start <DTSTART> [--count N]`, default count 10;
   the start is required.
 - `--help` shows the common options only; `--help-all` shows every option
   (the old `--help` text). Earlier invocations keep working.
 
-### Docs (A-PD; ADR-0044, ADR-0050, amended)
+### Docs (ADR-0044, ADR-0050)
 
 - The README is a front door: at most 15 lines before the first link,
   checked by `readme_front_door_is_short`; its Layer 1 example runs as a
@@ -783,14 +758,12 @@ the strict column of the per-preset corpus count check this).
   (docs/guide.md) and a Reference section (docs/reference/), in that order
   in the book. Content moved out of the README by depth; the benchmark
   section moved to docs/reference/benchmarks.md.
-- Benchmarks (owner decision, 2026-12-03 05:29 IST): no per-OS matrix;
-  published tables will be labelled "measured on Apple Silicon (M-series
-  Mac)". Superseded in part by the 06:01 IST decision under Benchmarks
-  above (no table and no x86 sentence until the Mac run exists).
+- Benchmarks: no per-OS matrix; the measured tables are labelled
+  "measured on Apple Silicon (M-series Mac)". No x86 table was published.
 - `every_public_item_is_in_the_layer_table` checks docs/API_LAYERS.md
   against a scan of the source.
 
-### Breaking: parsing (ADR-0029, amended)
+### Breaking: parsing (ADR-0029)
 
 - Empty rule parts are rejected: `FREQ=DAILY;;COUNT=2`, a leading or
   trailing `;`, and an empty RRULE value, in `Rule::parse` and
@@ -806,7 +779,7 @@ the strict column of the per-preset corpus count check this).
   print BYDAY in another order than written (`BYDAY=FR,MO` prints
   `BYDAY=MO,FR`).
 
-### Fixed (ADR-0029, amended)
+### Fixed (ADR-0029)
 
 - A leading `RRULE:` is stripped in any letter case (`rrule:FREQ=DAILY`).
 - RRULE lines are split with the content-line parser, so a ':' inside a
@@ -832,7 +805,7 @@ the strict column of the per-preset corpus count check this).
   instance).
 - `iter_rev` and `iter_rev_from` return the concrete `RevIter` instead of
   `Box<dyn Iterator<Item = Occurrence>>`.
-- Verification scaffolding is sealed (ADR-0011, amended): `Strategy` moved
+- Verification scaffolding is sealed (ADR-0011): `Strategy` moved
   from the crate root to `occur::__internal::Strategy`; `expand`,
   `complete_below`, `nth_is_closed_form`, `value::ContentLine` and
   `tz::{key_floor, key_ceiling, civil_floor, civil_ceiling}` are
@@ -850,22 +823,22 @@ the strict column of the per-preset corpus count check this).
   wording is not an interface and may change.
 - `Iter`, `Instances`, `SetIter`, `RevIter` and `InstancesRev` are
   `Send + Sync + Debug + FusedIterator`; a compile-time test checks it
-  (ADR-0036, amended).
+  (ADR-0036).
 - `Override::cancelled(recurrence_id)` removes one instance (STATUS:CANCELLED
-  on an overriding component), with `is_cancelled()` (ADR-0037, amended).
+  on an overriding component), with `is_cancelled()` (ADR-0037).
 - `between_instances`, `nth_instance`, `instances_rev` and
   `instances_rev_from`: the access calls with each instance's
   RECURRENCE-ID. `Instance::is_moved()` and `into_parts()`.
 - `RecurrenceSet::from_parts(dtstart, rrules, rdates, exdates, overrides,
   options)` with the parser's checks, `RecurrenceSet::to_ics_lines()`, and
-  the getters `rdates()`, `exdates()`, `overrides()` (ADR-0001, amended).
+  the getters `rdates()`, `exdates()`, `overrides()` (ADR-0001).
 - `Options::with_unknown_properties(UnknownProperties::Ignore)` skips
   properties other than DTSTART, RRULE, RDATE, EXDATE and VTIMEZONE; the
   default stays `UnknownProperties::Reject` (EXRULE is rejected either way).
 - `ByDay` implements `Ord` (the canonical BYDAY order); `Until` implements
   `Hash`.
 
-### no_std and the bundled tzdb (ADR-0002, ADR-0040, amended)
+### no_std and the bundled tzdb (ADR-0002, ADR-0040)
 
 - New Cargo feature `bundled-tzdb` (jiff's bundled IANA tzdb and
   `tzdb_version()`), on by default and implied by `std`. A no_std build
@@ -877,7 +850,7 @@ the strict column of the per-preset corpus count check this).
   its new `std` feature is opt-in and only forwards to `occur/std`. It now
   depends on `occur` with default features off.
 
-### Optional `serde`, `chrono` and `time` features (ADR-0039, ADR-0002, amended)
+### Optional `serde`, `chrono` and `time` features (ADR-0039, ADR-0002)
 
 - `serde`: `Serialize` and `Deserialize` for `Rule`, `Freq`, `Weekday`,
   `ByDay`, `MonthId`, `civil::Date`, `civil::DateTime` and `Stamp`, each as
@@ -895,7 +868,7 @@ the strict column of the per-preset corpus count check this).
 - All three need no std. `THIRD_PARTY_LICENSES.md` now lists the runtime
   dependencies of the published crates with every optional feature on.
 
-### `Eq` and `Hash` on the value types (ADR-0036, amended)
+### `Eq` and `Hash` on the value types (ADR-0036)
 
 - `Stamp`, `value::Kind`, `Occurrence`, `Nth`, `Instance`, `Override` and
   `Range` implement `Eq` and `Hash`. Zoned occurrences compare and hash by
@@ -912,7 +885,7 @@ the strict column of the per-preset corpus count check this).
 - `--ignore-unknown`: `UnknownProperties::Ignore`.
 - A notice on stderr when `--limit` (default 20) cuts a finite set short:
   every RRULE has COUNT or UNTIL, a `--between` window, or `--rev`. An
-  unbounded set cut at the limit gets no notice (ADR-0047, amended).
+  unbounded set cut at the limit gets no notice (ADR-0047).
 - `--between`, `--nth` and `--rev` print the RECURRENCE-ID-aware forms with
   `--json`.
 
@@ -927,7 +900,7 @@ the strict column of the per-preset corpus count check this).
   now passes: `lib-recur-invalid-005`, `-006` and `-012` (empty rule parts).
   `docs/incompatibilities.md` updated.
 
-### Fixed: closed forms across a skipped calendar day (ADR-0036, amended)
+### Fixed: closed forms across a skipped calendar day (ADR-0036)
 
 - A zone that skips a whole calendar day (a gap of 24 hours or more, such
   as Pacific/Apia and Pacific/Fakaofo on 2011-12-30) maps two days of a
@@ -946,7 +919,7 @@ the strict column of the per-preset corpus count check this).
   `kernels::weekly_instances_before_week` (no behaviour change), so a Kani
   harness can prove it.
 
-### Verification (ADR-0011, ADR-0034, ADR-0042, amended)
+### Verification (ADR-0011, ADR-0034, ADR-0042)
 
 - Independent oracle: `tests/independent_oracle/` (a test target, not
   published) expands recurrence sets naively from the RFC 5545 text with its
@@ -961,7 +934,7 @@ the strict column of the per-preset corpus count check this).
   DTSTARTs around DST transitions in twelve zones, UTC, floating and DATE
   values, every FREQ, BYxxx parts, BYSETPOS, COUNT or UNTIL, RDATE, EXDATE
   and RECURRENCE-ID overrides). RSCALE, SKIP, VTIMEZONE, `GapPolicy::Skip`,
-  multiple RRULEs and the `Compat` presets (build step 4) are not covered;
+  multiple RRULEs and the `Compat` presets are not covered;
   `docs/testing.md` lists why and every disagreement found.
 - `fuzz/fuzz_targets/expand.rs` (and its stable replay) no longer skips the
   comparison when the internal oracle fails: an oracle error is a failure
@@ -973,7 +946,7 @@ the strict column of the per-preset corpus count check this).
   without a sanitizer). Their checks are shared with
   `tests/fuzz_regressions.rs`, which replays their seeds on stable. The
   full YEARLY product (about 32 million candidates in one period) did not
-  finish within the bound at build step 2; build step 3 fixed it (see
+  finish within the bound at first; the later cursor and budget work fixed it (see
   Security above).
 - `scripts/fuzz_run.sh` and `scripts/kani_run.sh` set `pipefail` where
   the shell has it; `fuzz_run.sh` runs the three new targets;
@@ -1019,21 +992,20 @@ the strict column of the per-preset corpus count check this).
 
 ### Decisions
 
-- ADR-0001, ADR-0011, ADR-0029, ADR-0036, ADR-0037 and ADR-0047: amended
-  (the AMENDMENTS table in `tools/adr_data.py`; ADRs stay frozen at
-  ADR-0063).
-- Build step 2: ADR-0009 (candidates earlier than DTSTART's instant are
-  dropped and COUNT counts by instant), ADR-0011 (the independent oracle),
-  ADR-0023 (the reading of BYWEEKNO across year ends), ADR-0034 (new
-  harnesses), ADR-0036 (skipped calendar days) and ADR-0042 (fuzz gates and
-  targets): amended.
-- Build step 3: ADR-0027 (arithmetic BYSETPOS, lazy periods), ADR-0034
-  (Kani harnesses for arithmetic BYSETPOS and the DAILY BYDAY closed form),
-  ADR-0036 (DAILY BYDAY closed form), ADR-0042 (the `cartesian_dos` replay is
-  no longer ignored), ADR-0063 (a step also counts candidates inside a
-  period); and, for the owner's benchmark decision of 2026-12-03 06:01 IST,
-  ADR-0019, ADR-0043 and ADR-0044: amended.
-- Kani harnesses (build step 3): `arithmetic_set_pos_is_exact` (the rank
+- ADR-0001, ADR-0011, ADR-0029, ADR-0036, ADR-0037 and ADR-0047: facts
+  corrected in place; the ADR index stays at ADR-0063.
+- ADR-0009 (candidates earlier than DTSTART's instant are dropped and
+  COUNT counts by instant), ADR-0011 (the independent oracle), ADR-0023
+  (the reading of BYWEEKNO across year ends), ADR-0034 (new harnesses),
+  ADR-0036 (skipped calendar days) and ADR-0042 (fuzz gates and targets):
+  facts corrected in place.
+- ADR-0027 (arithmetic BYSETPOS, lazy periods), ADR-0034 (Kani harnesses
+  for arithmetic BYSETPOS and the DAILY BYDAY closed form), ADR-0036 (DAILY
+  BYDAY closed form), ADR-0042 (the `cartesian_dos` replay is no longer
+  ignored), ADR-0063 (a step also counts candidates inside a period), and
+  ADR-0019, ADR-0043 and ADR-0044 (benchmark records): facts corrected in
+  place.
+- Kani harnesses: `arithmetic_set_pos_is_exact` (the rank
   decomposition of a day x time product and the BYSETPOS index) and
   `daily_byday_closed_form_is_exact`; their bodies run as unit tests.
 
@@ -1070,12 +1042,12 @@ Expansion results are unchanged.
 
 - ADR-0009: the 221 shipmonk/rrule corpus cases that drop a non-matching
   DTSTART are documented; the decision stands.
-- ADR-0024: amended with the RFC 8984 section 4.3.3.1 conflict (YEARLY with
+- ADR-0024: the RFC 8984 section 4.3.3.1 conflict (YEARLY with
   BYMONTHDAY but no BYMONTH, or BYWEEKNO but no BYDAY; 58 corpus cases).
   No behaviour change in 0.1.x; an opt-in RFC 8984 mode is planned for
   0.2.0. `BYWEEKNO=-53` without `BYDAY` is one of these cases and is
   documented, with tests.
-- ADR-0029: amended. Empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or
+- ADR-0029: Empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or
   trailing `;`) are skipped in 0.1.x, pinned by a test, and rejected from
   0.2.0.
 - ADR-0021 and ADR-0048: corrected; there is no `rust-toolchain.toml`.

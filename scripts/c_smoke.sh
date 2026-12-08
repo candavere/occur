@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# The C tests of the C ABI (end state, build step 8). Builds the static and
+# The C tests of the C ABI. Builds the static and
 # the shared library, then:
 #   - checks include/occur.h against cbindgen (scripts/gen_c_header.sh
 #     --check), when cbindgen is installed;

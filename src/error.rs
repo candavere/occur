@@ -7,7 +7,7 @@ use core::fmt;
 
 /// Everything that can go wrong while parsing or expanding.
 ///
-/// `Display` is one plain line for people (A-PD 5), with no RFC section
+/// `Display` is one plain line for people , with no RFC section
 /// numbers. [`Error::details`] returns the rest: the property, the rule part
 /// position and the RFC reference. `Debug` shows the full message too.
 ///
@@ -180,7 +180,7 @@ impl Error {
     }
 
     /// The property, rule part position and RFC reference of this error,
-    /// with its full technical message (A-PD 5).
+    /// with its full technical message .
     pub fn details(&self) -> Details<'_> {
         let kind = self.kind();
         let Some(m) = self.message() else {

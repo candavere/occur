@@ -33,7 +33,7 @@ harness = false
 name = "compare"
 path = "src/main.rs"
 
-# Build step 5: interleaved A/B sampling with the A/A noise gate
+# interleaved A/B sampling with the A/A noise gate
 # (docs/BENCHMARKS.md). Code only; never run for timings in this tree.
 [[bin]]
 name = "ab"

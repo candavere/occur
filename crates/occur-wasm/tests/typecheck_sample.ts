@@ -53,7 +53,7 @@ export async function sample(T: TemporalNamespace): Promise<string[]> {
   out.push(rule.toString(), rule.toText(), String(dates.length), rs.toString(), String(parsed.count()), w.toString(), String(f));
   out.push(String(rule.between(new Date(0), new Date(), true).length), String(rule.after(new Date())), String(rule.before(new Date())));
 
-  // @ts-expect-error dtstart is required (A-PD 1)
+  // @ts-expect-error dtstart is required 
   parse("FREQ=DAILY");
   // @ts-expect-error a string is not an index
   s.nth("3");

@@ -4,8 +4,8 @@
 //!
 //! With the `step-count` feature, every period the cursor, the reverse
 //! cursor and the oracle visit is one step, counted per thread. Since build
-//! step 3 of the end state, a cursor period that materializes more than one
-//! candidate costs one step per candidate instead (SECURITY.md). A test
+//! In 0.2.0, a cursor period that materializes more than one candidate
+//! costs one step per candidate instead (SECURITY.md). A test
 //! sets a budget and the walk panics once it is exceeded, so "answers in
 //! bounded time" is asserted as a number of steps, never as wall-clock
 //! time. Without the feature, `tick` compiles to nothing.
@@ -66,7 +66,7 @@ pub(crate) fn add(_k: u64) {}
 ///
 /// Every period a walk visits is one step, the same unit as [`tick`]; a
 /// cursor period that materializes `n > 1` candidates costs `n` steps
-/// (end state, build step 3), so a single period cannot outrun the budget. A
+///, so a single period cannot outrun the budget. A
 /// call that is not a lazy iterator (`nth`, `between`, `contains`, the end
 /// reason, the collecting reverse iterators) gets a fresh meter holding
 /// [`Options::step_budget`](crate::options::Options::step_budget); the walks stop
@@ -125,7 +125,7 @@ impl Drop for Meter {
 }
 
 /// One reusable meter cell, kept by a recurrence set and shared by its
-/// clones (end state, build step 3c). A call that finds it busy (another
+/// clones. A call that finds it busy (another
 /// call, possibly on another thread, holds it) gets a fresh cell instead.
 #[derive(Clone, Debug)]
 pub(crate) struct MeterPool(alloc::sync::Arc<MeterCell>);
@@ -221,7 +221,7 @@ impl Meter {
     }
 
     /// Count `k` more steps at once: candidates a period materializes
-    /// beyond its first (end state, build step 3). `false` once the budget
+    /// beyond its first. `false` once the budget
     /// is spent: the walk must stop.
     pub(crate) fn charge(&self, k: u64) -> bool {
         if k == 0 {

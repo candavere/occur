@@ -158,7 +158,7 @@ impl VTimeZone {
                         let cl = ContentLine::parse(l)?;
                         match cl.name.as_str() {
                             "TZID" => {
-                                // ADR-0029 (amended): an empty TZID names no
+                                // ADR-0029: an empty TZID names no
                                 // zone, and a second TZID is ambiguous.
                                 if cl.value.is_empty() {
                                     return Err(Error::value("VTIMEZONE TZID is empty"));
@@ -203,7 +203,7 @@ impl VTimeZone {
     ///
     /// The observance rules are walked under one step budget of
     /// [`DEFAULT_STEP_BUDGET`](crate::options::DEFAULT_STEP_BUDGET) steps for
-    /// the whole VTIMEZONE (end state, build step 3b; SECURITY.md); a
+    /// the whole VTIMEZONE (; SECURITY.md); a
     /// VTIMEZONE that needs more returns
     /// [`Error::StepBudgetExceeded`](crate::Error::StepBudgetExceeded).
     /// A VTIMEZONE read by
@@ -426,7 +426,7 @@ fn designation(offset: i32, tzname: Option<&str>) -> String {
     format!("{sign}{:02}{:02}", a / 3600, a % 3600 / 60)
 }
 
-/// ADR-0029 (amended): an observance RDATE or EXDATE is a list of local
+/// ADR-0029: an observance RDATE or EXDATE is a list of local
 /// DATE-TIME values (RFC 5545 §3.6.5: onsets are "a date with local time"),
 /// so the only parameter with a meaning is `VALUE=DATE-TIME`. `TZID` (the
 /// observance defines the zone), `VALUE=DATE` and `VALUE=PERIOD`, and any

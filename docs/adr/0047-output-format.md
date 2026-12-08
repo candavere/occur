@@ -9,7 +9,7 @@ Accepted
 
 ## Context
 
-The CLI and bindings need one unambiguous output format and progressive-disclosure invocation.
+The CLI and bindings need one unambiguous output format and layered invocation.
 
 ## Decision
 

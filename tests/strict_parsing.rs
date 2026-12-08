@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! ADR-0029 (amended for the end state): the parser and codec leaks closed
+//! ADR-0029: the parser and codec leaks closed
 //! in one pass. Each test names the leak it pins.
 
 use occur::builder::{ByDay, Freq, Rule};

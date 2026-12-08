@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! `serde` support (the optional `serde` feature; ADR-0039, amended).
+//! `serde` support (the optional `serde` feature; ADR-0039).
 //!
 //! Every type is one string, in the form Occur already prints and parses,
 //! so a value reads the same in JSON, TOML or any other format:

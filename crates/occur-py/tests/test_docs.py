@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 """Every Python block of the documentation pages (docs/**/*.md) runs (end
-state, build step 9: every doc example is tested). The blocks of one page
+state, every doc example is tested). The blocks of one page
 run in order, in one namespace, so a page can build on its earlier
 blocks. A page that imports a third-party package that is not installed
 (icalendar, python-dateutil) is skipped, and the skip names the package.

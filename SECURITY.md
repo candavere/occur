@@ -58,7 +58,7 @@ and memory per call, bounded by the size of one period (at most
 390 x 24 x 60 x 61 candidates); it was not unbounded and did not affect
 correctness.
 
-The end state:
+Now the engine:
 
 - builds no period's candidates as a whole. A day-based period keeps its
   candidate days and computes candidate `i` from its rank (day `i / T`, time
@@ -70,9 +70,8 @@ The end state:
   period still costs at least one step).
 
 Tests: `tests/candidate_budget.rs`
-(`a_window_inside_large_periods_costs_its_candidates` fails on the build step 2
-tree: the call answered with 57,600 values instead of
-`StepBudgetExceeded`) and the `cartesian_dos` fuzz target, whose seed
+(`a_window_inside_large_periods_costs_its_candidates` failed before this
+change: the call answered with 57,600 values instead of `StepBudgetExceeded`) and the `cartesian_dos` fuzz target, whose seed
 `fuzz/seeds/cartesian_dos/yearly-full-product-setpos` failed its 500 ms bound
 before the fix (replayed on stable by `cartesian_dos_inputs` in
 `tests/fuzz_regressions.rs`). The results are unchanged: the independent
@@ -86,7 +85,7 @@ list are metered now (next section).
 
 ### Work outside the step budget (fixed in 0.2.0)
 
-Two pieces of work ran outside `step_budget` up to build step 3, bounded
+Two pieces of work ran outside `step_budget` before 0.2.0, bounded
 only by their own caps:
 
 - The sub-daily emptiness analysis (ADR-0010), run once per cursor of a
@@ -105,18 +104,18 @@ only by their own caps:
 The cost was CPU time per call, bounded by those caps and by the input
 size; memory stayed bounded and results were correct.
 
-The end state charges both to the step budget. The analysis counts one
+0.2.0 charges both to the step budget. The analysis counts one
 step per time of day and per day it examines, in batches of 1,024, and
 stops when the budget is spent; the metered call then returns
 `Error::StepBudgetExceeded`. A VTIMEZONE's observance rules share one
 budget: `Options::step_budget` when it is parsed by
-`RecurrenceSet::parse_with`, the default otherwise. Lazy iterators keep
-their unlimited meter, so the analysis there is still bounded by its cap
-alone.
+`RecurrenceSet::parse_with`, the default otherwise. Every path, including
+lazy iterators, is metered now, so the analysis stops when its budget is
+spent.
 
-Tests: `tests/analysis_budget.rs`. Three of its four tests fail on the
-build step 3 tree (the calls answered, or compiled the zone, instead of
-returning `StepBudgetExceeded`) and pass now; the fourth checks that a
+Tests: `tests/analysis_budget.rs`. Three of its four tests failed before this
+change (the calls answered, or compiled the zone, instead of returning
+`StepBudgetExceeded`) and pass now; the fourth checks that a
 reachable rule still answers under a small budget.
 
 ## Panics

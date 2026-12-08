@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-# The JavaScript package (ADR-0041; end state, build step 7). Builds the
+# The JavaScript package (ADR-0041; ). Builds the
 # WASM module, generates both wasm-bindgen glues into crates/occur-wasm/pkg
 # (--target nodejs for the Node entry, --target web for the browser entry;
 # wasm-bindgen-cli's version must equal the wasm-bindgen crate in

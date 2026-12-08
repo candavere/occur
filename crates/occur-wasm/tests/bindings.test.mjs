@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-// node:test suite for the JavaScript API (end state, build step 7), through
+// node:test suite for the JavaScript API, through
 // the Node entry js/node.mjs and the wasm-bindgen `--target nodejs` module
 // that scripts/wasm_test.sh builds into pkg/node.
 import { test } from "node:test";
@@ -32,7 +32,7 @@ test("Layer 1: parse(rule, dtstart) iterates the instances", () => {
   ]);
 });
 
-test("dtstart is required (A-PD 1)", () => {
+test("dtstart is required ", () => {
   throwsKind(() => parse("FREQ=DAILY"), "usage", /needs a dtstart/);
   throwsKind(() => parse("FREQ=DAILY", null), "usage", /never assumes/);
 });
@@ -60,7 +60,7 @@ test("bad options throw usage errors", () => {
   throwsKind(() => new RecurrenceSet(NY_DAILY, { stepBudget: 1.5 }), "usage", /stepBudget/);
 });
 
-test("errors: one plain line first, the detail in .details (A-PD 5)", () => {
+test("errors: one plain line first, the detail in .details ", () => {
   throwsKind(() => parse("FREQ=DAILY;;COUNT=2", "20260101T000000Z"), "rule");
   try {
     parse("FREQ=DAILY;;COUNT=2", "20260101T000000Z");

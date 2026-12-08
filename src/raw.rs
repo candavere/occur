@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! Layer 3: raw instances (end state, build step 3c).
+//! Layer 3: raw instances.
 //!
 //! A [`RawOccurrence`] is one instance as three plain values: its key, its
 //! local civil time and its UTC offset. It carries no `jiff` value, so the
@@ -13,7 +13,7 @@
 use crate::civil::{Date, DateTime};
 use crate::value::Occurrence;
 
-/// One instance as plain values (end state, build step 3c).
+/// One instance as plain values.
 ///
 /// The three getters return exactly what [`Occurrence::key`],
 /// [`Occurrence::local`] and [`Occurrence::offset_seconds`] return for

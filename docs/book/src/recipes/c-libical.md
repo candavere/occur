@@ -5,17 +5,15 @@
 The C ABI (`crates/occur-ffi`, ABI version 4) is **experimental and
 unpublished** ([crates/occur-ffi/README.md](../packages/c.md)).
 A program that already uses libical for parsing can keep doing so and hand
-each event's rule and start to Occur as strings. The program below is
-`examples/c/libical_migration.c`, inserted here by
-`scripts/gen_readme_examples.py`; `scripts/c_smoke.sh` compiles it with
-`-std=c99 -Wall -Wextra -Werror -pedantic` and runs it. The libical loop it
-replaces is in its comment (libical itself is not needed to build it).
+each event's rule and start to Occur as strings. The program below is `examples/c/libical_migration.c`; `scripts/c_smoke.sh`
+compiles and runs it. The libical loop it replaces is in its comment
+(libical itself is not needed to build it).
 
 <!-- BEGIN GENERATED: c-libical -->
 ```c
 /*
- * Migrating a libical recurrence loop to the Occur C ABI (end state, build
- * step 8). Built and run by scripts/c_smoke.sh; libical itself is not
+ * Migrating a libical recurrence loop to the Occur C ABI. Built and run by
+ * scripts/c_smoke.sh; libical itself is not
  * needed (its code is shown in comments, from libical 3's public API).
  *
  * libical:

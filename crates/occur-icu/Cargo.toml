@@ -22,7 +22,7 @@ include = [
 ]
 
 [dependencies]
-# ADR-0040 (amended): no_std + alloc; `std` is opt-in and only forwards to
+# ADR-0040: no_std + alloc; `std` is opt-in and only forwards to
 # occur. Without default features on occur, the embedding crate chooses
 # whether the bundled tzdb comes along (occur's `bundled-tzdb`).
 occur = { path = "../..", version = "0.2.0", default-features = false, features = ["alloc"] }

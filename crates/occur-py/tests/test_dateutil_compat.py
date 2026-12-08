@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-"""The drop-in ``occur.dateutil`` against python-dateutil itself (end state,
-build step 6). Skipped when python-dateutil is not installed.
+"""The drop-in ``occur.dateutil`` against python-dateutil itself.
+Skipped when python-dateutil is not installed.
 
 Part 1 checks the API on hand-written cases. Part 2 runs every
 conformance/v1 case (the JSCalendar reference set as a seeded sample)

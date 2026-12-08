@@ -152,7 +152,7 @@ impl MonthWalk {
     /// `n` months after `(y, m)` (n may be negative).
     fn add(&mut self, cal: &dyn Calendar, y: i32, m: MonthId, n: i64) -> CalResult<(i32, MonthId)> {
         if cal.is_native_gregorian() {
-            // End state, build step 3c: checked, since the Tier 1 period
+            // checked, since the Tier 1 period
             // forms ask for a period `k` as large as `n` allows (`nth` near
             // u64::MAX on a rule with UNTIL), and the unchecked sum
             // overflowed (a panic in debug builds; it wraps in release;
@@ -567,8 +567,8 @@ impl Spec {
         Ok(out)
     }
 
-    /// Whether day-based periods are built as a [`DayMask`] (end state,
-    /// build step 3c): the native Gregorian calendar without an RFC 7529
+    /// Whether day-based periods are built as a [`DayMask`]: the native
+    /// Gregorian calendar without an RFC 7529
     /// SKIP, where every candidate day lies inside its own period and no
     /// day is produced by a skip adjustment.
     fn mask_days(&self) -> bool {
@@ -739,7 +739,7 @@ impl Spec {
     }
 
     /// The number of values a time selector stands for (an empty list
-    /// stands for one value, 0, as before build step 3c).
+    /// stands for one value, 0, as before ).
     fn sel_len(&self, sel: Sel) -> u64 {
         match sel {
             Sel::One(_) => 1,
@@ -773,12 +773,12 @@ impl Spec {
         self.sel_len(Sel::Hours) * self.sel_len(Sel::Minutes) * self.sel_len(Sel::Seconds)
     }
 
-    /// One period's candidates (end state, build steps 3 and 3c). The days
+    /// One period's candidates. The days
     /// are sorted and unique, and so are the time lists, so the day x time
     /// product is already in ascending civil order with no duplicates, and
     /// BYSETPOS picks ranks arithmetically (`kernels::set_pos_index`)
     /// instead of materializing, sorting and indexing up to
-    /// 390 x 24 x 60 x 61 candidates (ADR-0027 amended). `picks` is a
+    /// 390 x 24 x 60 x 61 candidates (ADR-0027). `picks` is a
     /// recycled buffer for those ranks (no allocation once it has the
     /// capacity of the BYSETPOS list, which `Gen::new` reserves).
     fn candidates(&self, days: Days, times: [Sel; 3], mut picks: Vec<u64>) -> Cands {
@@ -804,7 +804,7 @@ impl Spec {
     }
 
     /// Reference implementation of a day-based period's candidates before
-    /// build step 3: build the whole product, sort it, then apply BYSETPOS
+    /// build the whole product, sort it, then apply BYSETPOS
     /// by index. Kept for the equality tests only.
     #[cfg(test)]
     fn day_candidates_reference(&self, days: &[i64]) -> Vec<DateTime> {
@@ -839,7 +839,7 @@ fn each_weekday(first: i64, len: i64, wd: Weekday, mut f: impl FnMut(i64)) {
     }
 }
 
-/// Up to 384 consecutive days as a bitmask (end state, build step 3c): bit
+/// Up to 384 consecutive days as a bitmask: bit
 /// `i` is day `base + i`. Any Gregorian period (a day, a week, a month, a
 /// year) fits, so a Gregorian period's days need no heap.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -936,7 +936,7 @@ impl DayMask {
 /// One period's candidate days, sorted and unique.
 #[derive(Debug)]
 pub(crate) enum Days {
-    /// Native Gregorian without SKIP (end state, build step 3c).
+    /// Native Gregorian without SKIP.
     Mask(DayMask),
     /// Other calendars, and RFC 7529 SKIP.
     List(Vec<i64>),
@@ -981,7 +981,7 @@ pub(crate) enum Sel {
 const DAY_TIMES: [Sel; 3] = [Sel::Hours, Sel::Minutes, Sel::Seconds];
 
 /// One period's candidates in ascending civil order, without duplicates
-/// (end state, build steps 3 and 3c): every pair of a day and a time, the
+///: every pair of a day and a time, the
 /// time split as hour x minute x second, or the BYSETPOS ranks of that
 /// product. Candidate `i` is computed from its rank, so a period of 32
 /// million candidates (a YEARLY rule with every BYMONTH, BYMONTHDAY,
@@ -1052,7 +1052,7 @@ impl Cands {
     /// Candidates `from..to` in order, stopping when `f` returns `false`.
     /// Without BYSETPOS the walk steps the day, hour, minute and second
     /// indexes like an odometer and computes a date only when the day
-    /// changes (incremental civil stepping, end state, build step 3c).
+    /// changes (incremental civil stepping, ).
     pub(crate) fn walk(&self, s: &Spec, from: u64, to: u64, mut f: impl FnMut(DateTime) -> bool) {
         if from >= to {
             return;
@@ -1138,7 +1138,7 @@ impl Cands {
 }
 
 /// BYSETPOS over one period's sorted, de-duplicated candidates (ADR-0027):
-/// the construction before build step 3, kept for the equality tests.
+/// the construction before kept for the equality tests.
 #[cfg(test)]
 fn set_pos(c: Vec<DateTime>, pos: &[i16]) -> Vec<DateTime> {
     if pos.is_empty() {
@@ -1211,7 +1211,7 @@ pub(crate) struct Gen {
     /// (ADR-0055).
     last_month: (i64, i32, MonthId),
     /// The BYSETPOS rank buffer, recycled from period to period (end
-    /// state, build step 3c); the cursors reserve its capacity when they
+    /// state, ); the cursors reserve its capacity when they
     /// are built ([`Gen::reserve_picks`]).
     spare: Vec<u64>,
     /// Build day-based periods as lists even where a bitmask applies (the
@@ -1252,7 +1252,7 @@ impl Gen {
     /// `m` = `None`), built by the same code as [`period`](Self::period)
     /// (days, then the time product, then BYSETPOS) for any month or year,
     /// not only the rule's own periods. The Tier 1 period forms (end
-    /// state, build step 3c, `access.rs`) probe one month or year of every
+    /// state, `access.rs`) probe one month or year of every
     /// shape with it.
     pub(crate) fn probe_len(&mut self, y: i32, m: Option<MonthId>) -> CalResult<u64> {
         let mask = self.use_mask();
@@ -1539,7 +1539,7 @@ impl Gen {
                         (Cands::none(), Some(k + steps))
                     }
                     None => {
-                        // End state, build step 3c: the period's one hour
+                        // the period's one hour
                         // (and minute, and second) times the finer lists, as
                         // a lazy product instead of a Vec.
                         let minute = if s.freq == Freq::Hourly {
@@ -1547,7 +1547,7 @@ impl Gen {
                         } else {
                             Sel::One(t.minute)
                         };
-                        // As the lists before build step 3c: an empty finer
+                        // As the lists before an empty finer
                         // list gave no candidate (Plan::new fills them).
                         let (second, passes) = match s.freq {
                             Freq::Secondly => (
@@ -1580,11 +1580,10 @@ impl Gen {
 pub(crate) struct Cursor {
     periods: Gen,
     k: i64,
-    /// Instances found but not yet returned, as raw parts (end state, build
-    /// step 3c): a fixed ring while few are waiting, a map otherwise.
+    /// Instances found but not yet returned, as raw parts: a fixed ring while
+    /// few are waiting, a map otherwise.
     pending: Pending,
-    /// The zone's offset bracket around the current instants (end state,
-    /// build step 3c).
+    /// The zone's offset bracket around the current instants.
     tzc: TzCache,
     /// Instances returned so far. `u64`, so it cannot wrap before the
     /// range ends (2^32 SECONDLY instances is about 136 years; B4).
@@ -1597,8 +1596,8 @@ pub(crate) struct Cursor {
     /// Consecutive periods without a civil candidate (ADR-0010).
     empty_run: u64,
     apply_count: bool,
-    /// The period whose candidates are being materialized (end state,
-    /// build step 3): at most [`CHUNK`] per `advance`, so a period of
+    /// The period whose candidates are being materialized: at most [`CHUNK`]
+    /// per `advance`, so a period of
     /// millions of candidates is visited lazily.
     open: Option<OpenPeriod>,
     /// Candidates before this civil second are not needed (a seek to the
@@ -1615,18 +1614,18 @@ pub(crate) struct Cursor {
 }
 
 /// Candidates materialized per `advance` (and per `retreat`) of a period
-/// whose candidates are visited lazily. Since build step 3c the forward
+/// whose candidates are visited lazily. Since the forward
 /// cursor also stops a period part-way when its ring of waiting instances
 /// is full (see [`Pending`]).
 const CHUNK: u64 = 512;
 
 /// Instances the forward cursor holds in its fixed ring before it falls
-/// back to a map (end state, build step 3c).
+/// back to a map.
 const RING: usize = 64;
 
 /// The forward cursor's buffer of instances found but not yet returned,
 /// ordered by key with one instance per key (the first one found wins, as
-/// `BTreeMap::entry(..).or_insert` did before build step 3c).
+/// `BTreeMap::entry(..).or_insert` did before ).
 ///
 /// While no more than [`RING`] wait, they sit in a fixed array, sorted, so
 /// a steady walk never allocates; the cursor materializes at most as many
@@ -1742,7 +1741,7 @@ struct OpenPeriod {
 impl OpenPeriod {
     /// Charge the meter for `n` more materialized candidates: a period
     /// costs one step, or one step per candidate it materializes when that
-    /// is more (end state, build step 3). `false` once the budget is spent.
+    /// is more. `false` once the budget is spent.
     fn charge(&mut self, meter: &crate::steps::Meter, n: u64, budgeted: bool) -> bool {
         let extra = if self.charged_first || n == 0 {
             n
@@ -1764,7 +1763,7 @@ impl OpenPeriod {
 /// The raw parts of the instance a rule candidate produces, or `None` when
 /// a DST gap and [`GapPolicy::Skip`](crate::tz::GapPolicy::Skip) drop it.
 /// The same answer as [`Plan::materialize`], with no zone lookup inside the
-/// cache's bracket (end state, build step 3c).
+/// cache's bracket.
 fn raw_of(plan: &Plan, tzc: &mut TzCache, c: DateTime) -> Result<Option<RawOccurrence>, Error> {
     Ok(Some(match &plan.kind {
         Kind::Date => RawOccurrence::civil(DateTime::midnight(c.date), None),
@@ -1800,7 +1799,7 @@ impl Cursor {
         let mut pending = Pending::new();
         // ADR-0009, §3.8.5.3: "The "DTSTART" property defines the first
         // instance in the recurrence set." It is always emitted and counted,
-        // unless a compatibility policy says otherwise (build step 4).
+        // unless a compatibility policy says otherwise.
         if plan.dtstart_always {
             pending.insert(RawOccurrence::of(&plan.dtstart));
         }
@@ -1840,7 +1839,7 @@ impl Cursor {
     }
 
     /// Skip candidates before civil second `c` without materializing them
-    /// (a window start; end state, build step 3). Only for a cursor that
+    /// (a window start; ). Only for a cursor that
     /// does not apply COUNT, since skipped candidates are not counted.
     pub(crate) fn skipping_below(mut self, c: i64) -> Cursor {
         if !self.apply_count {
@@ -1936,18 +1935,18 @@ impl Cursor {
         }
         // INVARIANT: opened above.
         let mut open = self.open.take().expect("open period");
-        // End state, build step 3c: no more than the ring has room for, so
+        // no more than the ring has room for, so
         // a steady walk never moves to the map (at least one, so the walk
         // always moves).
         let step = CHUNK.min(self.pending.room().max(1));
         let upto = open.end.min(open.pos.saturating_add(step));
-        // End state, build step 3: candidates inside a period are metered,
+        // candidates inside a period are metered,
         // so one huge period cannot run past the budget (SECURITY.md).
         if !open.charge(&self.periods.plan.meter, upto - open.pos, self.budgeted) {
             self.finish(EndReason::Exhausted);
             return self.floor;
         }
-        // End state, build step 3c: a period that is the last one the range
+        // a period that is the last one the range
         // allows ends the rule only once all its candidates are visited
         // (before, a last period of more than CHUNK candidates lost the
         // rest; found by the limits differential once periods were visited
@@ -2057,7 +2056,7 @@ impl Cursor {
         why
     }
 
-    /// The next instance as raw parts (end state, build step 3c): the walk
+    /// The next instance as raw parts: the walk
     /// behind [`Iterator::next`], without building an [`Occurrence`].
     pub(crate) fn next_raw(&mut self) -> Option<RawOccurrence> {
         if self.end.is_some() {
@@ -2143,8 +2142,7 @@ pub(crate) struct RevCursor {
     /// Civil upper bound of `hi`: no candidate after it can have a key at
     /// or below `hi`.
     civil_hi: i64,
-    /// The period being visited from its last candidate down (end state,
-    /// build step 3), as in [`Cursor`].
+    /// The period being visited from its last candidate down, as in [`Cursor`].
     open: Option<OpenPeriod>,
     budgeted: bool,
 }
@@ -2204,7 +2202,7 @@ impl RevCursor {
                 Ok(p) => {
                     let spec = &self.periods.plan.spec;
                     let len = p.candidates.len(spec);
-                    // End state, build step 3: candidates after `hi`, or
+                    // candidates after `hi`, or
                     // whose key cannot reach DTSTART's, are not members; a
                     // large period skips them by binary search.
                     let (top, bottom) = if len > CHUNK {
@@ -2259,7 +2257,7 @@ impl RevCursor {
                             continue;
                         }
                         // DTSTART is returned as given, also when only the
-                        // rule produces it (build step 4).
+                        // rule produces it.
                         let o = if key == plan.dtstart_key {
                             plan.dtstart.clone()
                         } else {
@@ -2342,7 +2340,7 @@ mod tests {
         Gen::new(Plan::new(&r, &d, GapPolicy::Shift, Arc::new(Gregorian)).unwrap())
     }
 
-    /// End state, build step 3: the lazy product and the arithmetic
+    /// the lazy product and the arithmetic
     /// BYSETPOS give exactly the candidates the pre-step-3 code built
     /// (whole product, sorted, de-duplicated, then indexed), period by
     /// period, including periods far larger than a chunk.
@@ -2379,13 +2377,13 @@ mod tests {
                     ..g.plan.clone()
                 };
                 let mut plain = Gen::new(plain_plan.clone());
-                // The day lists as built before build step 3c.
+                // The day lists as built before .
                 let mut listed = Gen::new(plain_plan);
                 listed.no_mask = true;
                 for k in 0..30 {
                     let got = g.period(k).unwrap();
                     let days = listed.period(k).unwrap().candidates.day_list();
-                    // Build step 3c: the bitmask holds the same days.
+                    // the bitmask holds the same days.
                     assert_eq!(
                         plain.period(k).unwrap().candidates.day_list(),
                         days,
@@ -2397,7 +2395,7 @@ mod tests {
                         .map(|i| got.candidates.get(s, i))
                         .collect();
                     assert_eq!(got_v, want, "{r} from {dt}, period {k}");
-                    // Build step 3c: the incremental walk gives the same.
+                    // the incremental walk gives the same.
                     let mut walked = Vec::new();
                     got.candidates.walk(s, 0, got.candidates.len(s), |c| {
                         walked.push(c);

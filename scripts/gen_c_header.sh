@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 # Regenerate the C header crates/occur-ffi/include/occur.h from
-# crates/occur-ffi/src/lib.rs with cbindgen (end state, build step 8).
+# crates/occur-ffi/src/lib.rs with cbindgen.
 # With --check, compare instead of writing and exit 1 when the checked-in
 # header is out of date (CI runs this). Pinned: cbindgen 0.29.2
 # (cargo install --locked cbindgen --version 0.29.2).

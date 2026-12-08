@@ -24,7 +24,7 @@
 //! needed. `tests/rfc7529.rs` checks this against the RFC's Hebrew table
 //! (ADR-0032).
 //!
-//! The crate is `no_std` and needs only `alloc` (ADR-0040, amended), so it
+//! The crate is `no_std` and needs only `alloc` (ADR-0040), so it
 //! builds for embedded targets with `default-features = false` on `occur`.
 //! The opt-in `std` feature only turns on `occur/std`.
 
@@ -36,7 +36,7 @@ extern crate alloc;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 
-// End state, build step 9: the crate README's example is a doc-test.
+// the crate README's example is a doc-test.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
 //! JSCalendar (RFC 8984 §4.3.3) `RecurrenceRule` objects for the RECUR
-//! value only (end state, build step 4). Occur stays an expansion engine:
+//! value only. Occur stays an expansion engine:
 //! this converts one rule object to and from an RRULE value, and parses no
 //! JSCalendar `Event`, `Task` or `Group` (no VEVENT or VCALENDAR either).
 //!
@@ -11,9 +11,9 @@
 //! - `until` is a `LocalDateTime` (no `Z`, no offset) "interpreted in the
 //!   time zone specified in the JSCalendar object's timeZone property"
 //!   (RFC 8984 §4.3.3). The event's time zone is DTSTART's, so a UTC UNTIL
-//!   is converted to the local time of that instant in DTSTART's zone
-//!   (owner decision of 2026-12-03): give [`to_jscal`] the DTSTART line
-//!   with the RRULE, or call [`to_jscal_json_for`]. A UTC DTSTART is the
+//!   is converted to the local time of that instant in DTSTART's zone.
+//!   Give [`to_jscal`] the DTSTART line with the RRULE, or call
+//!   [`to_jscal_json_for`]. A UTC DTSTART is the
 //!   zone `Etc/UTC`, so the UNTIL keeps its digits. With a floating or
 //!   DATE DTSTART there is no time zone, and with no DTSTART none is
 //!   known, so a UTC UNTIL is rejected then. A DATE UNTIL becomes midnight
