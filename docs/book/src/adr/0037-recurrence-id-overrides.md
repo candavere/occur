@@ -9,25 +9,21 @@ Accepted
 
 ## Context
 
-An overriding component moves one instance, or with RANGE=THISANDFUTURE all later ones by the same difference.
+An overriding component moves or cancels one instance, or with RANGE=THISANDFUTURE shifts all later ones by the same wall-clock difference.
 
 ## Decision
 
-`Override { recurrence_id, start, this_and_future }`. The RECURRENCE-ID must have DTSTART's value type and match an instance. A plain override replaces that instance; THISANDFUTURE shifts it and all later instances by the same time difference, identified by RECURRENCE-ID (original start), not by their moved start.
+`Override` and `Instance` are `#[non_exhaustive]` with private fields and getters (`recurrence_id()`, `start()`, `range()`; `start()`, `recurrence_id()`, `is_moved()`, `into_parts()`), and `Observance`, `VTimeZone`, and `tz::Resolved` are `#[non_exhaustive]`. `Override::cancelled(recurrence_id)` cancels one instance (`Override::start()` returns `Option<&Stamp>`). A RECURRENCE-ID must carry DTSTART's value type and name an instance of the base set. `THISANDFUTURE` shifts the named instance and all later base instances by the wall-clock difference; `between` with a `THISANDFUTURE` override seeks base expansion from `window_start - max_shift + 52 hours` (or uses closed-form pre-counts with `COUNT`).
 
 ## Consequences
 
-Overrides that name no instance are errors.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): `Override` and `Instance` are `#[non_exhaustive]` with private fields (held from 0.1.1) and getters (`recurrence_id()`, `start()`, `range()`; `start()`, `recurrence_id()`, `is_moved()`, `into_parts()`). `Override::cancelled(recurrence_id)` removes one instance, as an overriding component with STATUS:CANCELLED does; like a moved instance, its RECURRENCE-ID must identify an instance of the set, so `Override::start()` returns `Option<&Stamp>`. `Observance`, `VTimeZone` and `tz::Resolved` are `#[non_exhaustive]` too; `Observance` and `VTimeZone` have private fields and getters.
-- End state (unreleased, version to be chosen by the maintainer): Build step 3c: `between` with a THISANDFUTURE override starts the base walk at the window's start minus the largest shift plus 52 hours (more than any two UTC offsets differ) instead of at DTSTART. A base instance before that cannot start inside the window after its shift; which shift governs an instance, and the THISINSTANCE overrides, depend only on keys and the override list; with COUNT the rule starts later only when the instances before are known in closed form (ADR-0063, B6).
+Overrides naming missing instances fail cleanly; `between` with `THISANDFUTURE` avoids scanning from `DTSTART` on unbounded sets.
 
 ## Tests
 
 - [`tests/overrides.rs`](https://github.com/candavere/occur/blob/main/tests/overrides.rs)
 - [`tests/api_end_state.rs`](https://github.com/candavere/occur/blob/main/tests/api_end_state.rs)
+- [`tests/closed_forms_corpus.rs`](https://github.com/candavere/occur/blob/main/tests/closed_forms_corpus.rs)
 
 ## Sources
 

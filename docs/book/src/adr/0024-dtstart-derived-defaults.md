@@ -9,25 +9,21 @@ Accepted
 
 ## Context
 
-§3.3.10 derives information not in the rule from DTSTART, but does not say which parts count as missing when another day-level part is present.
+§3.3.10 derives information not in the rule from DTSTART, but does not say which parts count as missing when another day-level part is present; RFC 8984 §4.3.3.1 specifies additional YEARLY inferences.
 
 ## Decision
 
-BYSECOND, BYMINUTE and BYHOUR missing from a rule coarser than their unit take DTSTART's value. Day and month are derived only when the rule has no day-level part at all (BYDAY, BYMONTHDAY, BYYEARDAY, BYWEEKNO): YEARLY takes DTSTART's month and day-of-month (month only if BYMONTH is absent), MONTHLY its day-of-month, WEEKLY its weekday. When a day-level part is present nothing else is derived, so the expand/limit table applies as written: FREQ=YEARLY;BYMONTHDAY=13 is the 13th of every month, and FREQ=YEARLY;BYWEEKNO=52 is every day of week 52.
+BYSECOND, BYMINUTE and BYHOUR missing from a rule coarser than their unit take DTSTART's value. Under `InferencePolicy::Rfc5545` (default), day and month are derived only when the rule has no day-level part at all (BYDAY, BYMONTHDAY, BYYEARDAY, BYWEEKNO): YEARLY takes DTSTART's month and day-of-month, MONTHLY its day-of-month, WEEKLY its weekday; when any day-level part is present nothing else is derived (e.g. YEARLY;BYMONTHDAY=13 matches every month, and BYWEEKNO=-53 matches week 1 of 53-week years). Opt-in `spec::InferencePolicy::Rfc8984` (presets `libical`, `shipmonk`, `rfc8984`) applies RFC 8984 §4.3.3.1 rule 3 for FREQ=YEARLY without BYYEARDAY: DTSTART's month for BYMONTHDAY (or no BYDAY) without BYMONTH/BYWEEKNO, and DTSTART's weekday for BYWEEKNO without BYDAY/BYMONTHDAY.
 
 ## Consequences
 
-FREQ=YEARLY;BYMONTH=1 from 2025-03-15T09:00 yields 15 January at 09:00. libical instead restricts YEARLY;BYMONTHDAY to DTSTART's month and YEARLY;BYWEEKNO to DTSTART's weekday; those cases show up as differences in the libical differential.
-
-## Amendments
-
-- 0.1.1: RFC 8984 (JSCalendar) §4.3.3.1 step 3 decides two cases this ADR leaves to the expand/limit table: for FREQ=YEARLY without BYYEARDAY, a rule with BYMONTHDAY but no BYMONTH (and no BYWEEKNO) takes DTSTART's month, and a rule with BYWEEKNO but no BYDAY or BYMONTHDAY takes DTSTART's weekday. libical, Ical.Net, sabre/vobject, Mozilla and ical.js agree with RFC 8984; python-dateutil agrees with Occur. In the shipmonk/rrule corpus (round 6) 58 cases differ only for this reason (46 in its JSCalendar reference set, 12 in the library cases), each confirmed by re-running with the RFC 8984 part added. BYWEEKNO=-53 without BYDAY is one of them: Occur picks the right weeks (week -53 exists only in a 53-week year, where it is week 1) and returns every day of them. No behaviour change in 0.1.x; an RFC 8984 inference mode is planned as an opt-in for 0.2.0.
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `spec::InferencePolicy::Rfc8984` (presets `libical`, `shipmonk`, `rfc8984`) applies RFC 8984 §4.3.3.1 rule 3 for FREQ=YEARLY without BYYEARDAY: DTSTART's month for BYMONTHDAY (or no BYDAY) without BYMONTH or BYWEEKNO, and DTSTART's weekday for BYWEEKNO without BYDAY or BYMONTHDAY. Time parts and the WEEKLY and MONTHLY parts are as above. `Rfc5545` stays the default.
+Both RFC 5545 and RFC 8984 inference behaviors are selectable via `Compat` without altering the strict default.
 
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)
 - [`tests/rfc_examples.rs`](https://github.com/candavere/occur/blob/main/tests/rfc_examples.rs)
+- [`tests/compat.rs`](https://github.com/candavere/occur/blob/main/tests/compat.rs)
 
 ## Sources
 

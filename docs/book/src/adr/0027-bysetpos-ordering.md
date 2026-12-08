@@ -9,20 +9,15 @@ Accepted
 
 ## Context
 
-BYSETPOS operates on the set of instances in one interval of the rule.
+BYSETPOS operates on the sorted instances in one interval of the rule; day-based periods can hold millions of candidates.
 
 ## Decision
 
-BYSETPOS selects from the sorted instances of one FREQ period after every other BY* part, and before COUNT and UNTIL.
+BYSETPOS selects from the sorted instances of one FREQ period after every other BY* part, and before COUNT and UNTIL. A day-based period is not materialized as a whole: candidate days and sorted/unique BYHOUR, BYMINUTE, BYSECOND lists (`Rule::check`) form a strictly ascending cartesian product indexed in O(1) via `kernels::product_split` (using 8-entry constant-divisor buckets `div_rem_le_61` for Kani verification) and `kernels::set_pos_index`. Sub-daily periods list at most one BYMINUTE x BYSECOND product.
 
 ## Consequences
 
-FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1 is the last weekday of each month.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 3: a day-based period is no longer built, sorted and indexed as a whole. Its candidate days are sorted and unique and so are BYHOUR, BYMINUTE and BYSECOND (`Rule::check`), so the day x time product is already in ascending order without duplicates: candidate `i` is day `i / T` and time `i % T` (`T` times per day, `kernels::product_split`), and BYSETPOS value `p` selects rank `p - 1` or `n + p` (`kernels::set_pos_index`) before any date-time is built. The result is the same set as before, checked period by period against the old construction (`day_candidates_equal_the_materialized_reference`, src/cursor.rs), by the independent oracle and by Kani (`arithmetic_set_pos_is_exact`). Sub-daily periods, at most one BYMINUTE x BYSECOND product, still list their candidates.
-- End state (unreleased, version to be chosen by the maintainer): Kani rework: Corrected. The build step 3 amendment above says the arithmetic BYSETPOS result is checked by Kani (`arithmetic_set_pos_is_exact`). Kani proves only the `set_pos_index` assertions of that property over their full domain (`arithmetic_set_pos_is_exact_set_pos_index_part`). Its `product_split` assertions are not proven over their full domain; they are checked by two weakened harnesses on smaller domains (`arithmetic_set_pos_product_split_small_radices_weakened`, `arithmetic_set_pos_product_split_max_radices_weakened`), by the sampled unit test `arithmetic_set_pos_is_exact_sampled` and by the comparison with the old construction and the independent oracle.
+The arithmetic product matches materialized construction (`day_candidates_equal_the_materialized_reference` in `src/cursor.rs`), the independent oracle, and full-domain Kani proofs (`arithmetic_set_pos_product_split_exact`, `arithmetic_set_pos_radix_step_mono`, `arithmetic_set_pos_is_exact_set_pos_index_part`), keeping full-year cartesian rules well under DoS step and time budgets.
 
 ## Tests
 

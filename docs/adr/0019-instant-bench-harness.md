@@ -13,15 +13,11 @@ The brief asks for benches without criterion.
 
 ## Decision
 
-`benches/expand.rs` has `harness = false` and times scenarios with `std::time::Instant` (one warm-up, then repeated runs; median, min, max and instance count are printed). Competitor timings (dateutil, rust-rrule, rrule.js) are optional in the brief and were not run for this delivery; they would be comparisons only, never oracles. Until they are run, no document claims Occur is faster or slower than any other library; BENCHMARKS.md only compares Occur's own cursor and oracle.
+`benches/expand.rs` (`harness = false`) and `crates/occur-icu/benches/rscale.rs` time expansion scenarios with `std::time::Instant` (`scripts/bench_report.sh` captures their output in `docs/BENCHMARKS.md`). Competitor comparisons against `rrule` (rust-rrule) live in `crates/occur-bench`: `compare --strict` checks correctness against two declared differences and pinned tzdb versions before any run, `ab` runs interleaved A/B rounds with an A/A control arm and a `< 2%` noise gate (`docs/benchmark-rrule.md`), and `benches/vs_rrule.rs` runs criterion. Both `nth` and `between` are reported in absolute times only (no speedup ratios).
 
 ## Consequences
 
-Numbers are machine-specific; BENCHMARKS.md records where they came from.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 06:01 IST: no timing is published until the maintainer's Mac strict run exists. The Linux aarch64 VM run (ARM Neoverse-V2) is dropped from the docs and its raw output deleted; docs/BENCHMARKS.md and the Reference benchmark page say "pending: Mac strict run" and how the numbers will be produced; no table carries an Apple Silicon label and no x86 sentence is published until then. The harnesses are unchanged.
+Measured Apple Silicon (`arm64`) strict results are published in `docs/BENCHMARKS.md`, `docs/benchmark-rrule.md`, and `docs/reference/benchmarks.md`, with noisy rows flagged rather than omitted.
 
 ## Tests
 

@@ -9,15 +9,15 @@ Accepted
 
 ## Context
 
-Every decision needs an ADR, linked to tests and referenced from code; RFC text must never be typed.
+Every architecture decision needs one authoritative record linked to tests, with RFC text quoted verbatim from `spec/`.
 
 ## Decision
 
-ADRs are data in `tools/adr_data.py`, rendered by `tools/build_docs.py` in the Status/Context/Decision/Consequences/Tests/Sources format. Quotes are named by anchors and copied from `spec/` by `tools/quotes.py`. `scripts/check_adrs.py` fails if an ADR is missing from the index, a linked test file does not exist, or no source file references it as `ADR-NNNN`.
+ADRs live in `tools/adr_data.py` and render cleanly in place via `tools/build_docs.py` in Status/Context/Decision/Consequences/Tests/Sources format (frozen at ADR-0063; existing ADRs are updated in place when facts change, while new decisions go in CHANGELOG.md). Quotes are copied from `spec/` by `tools/quotes.py`.
 
 ## Consequences
 
-Changing a decision means editing adr_data.py and regenerating.
+Editing or updating a decision means updating `tools/adr_data.py` in place and regenerating with `tools/build_docs.py`.
 
 ## Tests
 

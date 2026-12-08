@@ -17,30 +17,35 @@ documents that report them are produced.
   Because they share code, the independent oracle below, the libical
   differential and the calendar cross-checks cover the shared parts.
 - **An independent oracle.** `tests/independent_oracle/` expands recurrence
-  sets naively from the RFC 5545 text, with its own parser, calendar
-  arithmetic and expand/limit logic, and shares no code with the library
-  (it uses jiff only for zone lookups and the local-to-instant step; a test
-  fails if its files name the crate). It is compared with the cursor and
-  every access call (`iter`, `instances`, `between`, `between_keys`,
-  `between_instances`, `contains`, `nth`, `nth_instance`, `iter_rev`,
-  `instances_rev`) on the 42 RFC 5545 examples (where it also matches the
+  sets naively from the iCalendar text, with its own parser, arithmetic
+  calendar implementations, `VTIMEZONE` compiler, `Compat` policy model, and
+  expand/limit logic, and shares no code with the library (it uses jiff only
+  for IANA zone lookups and local-to-instant resolution; a test fails if its
+  files name the crate). In `tests/independent_oracle/main.rs` it is compared
+  with the cursor and every access call (`iter`, `instances`, `between`,
+  `between_keys`, `between_instances`, `contains`, `nth`, `nth_instance`,
+  `iter_rev`, `instances_rev`) on the 42 RFC 5545 examples (matching the
   RFC's listed instances), the Gregorian RFC 7529 example without RSCALE,
-  and 3,000 fixed-seed random sets: zoned DTSTARTs placed around real DST
-  transitions in twelve zones (including 30- and 45-minute offsets,
-  negative DST and Pacific/Apia's skipped day), UTC, floating and DATE
-  values, every FREQ, BYxxx parts, BYSETPOS, COUNT or UNTIL, RDATE, EXDATE
-  (also as UTC instants) and RECURRENCE-ID overrides (THISINSTANCE,
-  THISANDFUTURE, cancelled). Set `OCCUR_ORACLE_CASES` for a longer run,
+  3,000 fixed-seed random sets (zoned DTSTARTs around DST transitions in
+  twelve zones including 30- and 45-minute offsets, negative DST and
+  Pacific/Apia's skipped day, plus UTC, floating and DATE values, every FREQ,
+  BYxxx parts, BYSETPOS, COUNT or UNTIL, RDATE, EXDATE and RECURRENCE-ID
+  overrides), `VTIMEZONE` zones, `GapPolicy::Skip` (targeted and randomized),
+  multiple `RRULE`s with `EXRULE` / `RDATE` / `EXDATE` interplay, and all 7
+  `Compat` presets. Set `OCCUR_ORACLE_CASES` for a longer run,
   `OCCUR_ORACLE_SEED` for another sequence and `OCCUR_ORACLE_ONLY` to rerun
-  given case numbers. Not covered, with the
-  reason: RSCALE and SKIP (the oracle would have to re-implement the
-  non-Gregorian calendars; the RFC 7529 examples and the calendar
-  cross-checks cover them), VTIMEZONE, `GapPolicy::Skip`, more than one
-  RRULE (outside RFC 5545, ADR-0038) and the `Compat` presets (not built
-  yet). A call that answers `StepBudgetExceeded` is not compared; the test
-  fails if more than 1% do. A fixed list of periods with thousands of
-  candidates (`large_candidate_products_oracle_cursor_access`) covers the
-  cursors' lazy visit of large periods across DST gaps and folds.
+  given case numbers. In `crates/occur-icu/tests/oracle_differential.rs` the
+  same independent oracle covers `RSCALE` + `SKIP` across all 9 arithmetic
+  calendars (`GREGORIAN`, `BUDDHIST`, `ROC`, `ETHIOPIC`, `ETHIOAA`, `COPTIC`,
+  `ISLAMIC-CIVIL`, `ISLAMIC-TBLA`, `HEBREW`, cross-checked against ICU4X
+  across 1900..=2100) and the `conformance/v1` corpus across all 7 `Compat`
+  presets. The astronomical `CHINESE` calendar is non-arithmetic and is
+  covered instead by `crates/occur-icu/tests/rfc7529.rs` and
+  `tools/calendar_crosscheck.py` (`sxtwl`). A call that answers
+  `StepBudgetExceeded` is not compared; the test fails if more than 1% do.
+  A fixed list of periods with thousands of candidates
+  (`large_candidate_products_oracle_cursor_access`) covers the cursors' lazy
+  visit of large periods across DST gaps and folds.
 - **Closed forms against brute force.** `tests/closed_forms_corpus.rs`
   takes every set of the vendored shipmonk corpus (single RRULE rows), the
   RFC 5545 and RFC 7529 examples and seeded sets for the shapes the corpus
@@ -80,28 +85,29 @@ documents that report them are produced.
   section 4.3 example is a test, generated from the vendored RFC text.
 - **Kani proofs** on the isolated period kernels
   ([ADR-0034](adr/0034-kani-kernels.md)), run by `scripts/kani_run.sh`, which
-  runs each harness it lists alone under a 900 s limit and fails unless every
-  listed harness verifies. The end-state properties assert exact equalities
-  (civil day and seconds round trips, the 400-year cycle, the time-of-day
-  cycle's minimality, the WEEKLY and DAILY BYDAY closed-form index
-  arithmetic, the rank decomposition and BYSETPOS index of arithmetic
-  BYSETPOS). 7 of the 11 properties are proven over their full domains.
-  4 are not: `civil_seconds_round_trip` (proven for s >= 0 only), the
-  `product_split` assertions of `arithmetic_set_pos_is_exact` (its
-  `set_pos_index` assertions are proven), `weekly_closed_form_is_exact` and
-  `daily_byday_closed_form_is_exact`; no domain that keeps their original
-  ranges reached a verdict. The gate lists 25 harnesses, 5 of them weakened
-  (`*_weakened`, smaller domains stated in their doc comments, not proofs of
-  the original properties); no weakened DAILY BYDAY harness verified. Each
-  property's body is also run by a unit test over sampled or exhaustive
-  inputs.
+  runs each listed harness alone (`KANI_HARNESS_TIMEOUT`, default 900 s) and
+  fails unless every `#[kani::proof]` harness under `src/` is listed and
+  verifies. All 11 original kernel properties and all 46 gate harnesses
+  verify over their full domains with zero `*_weakened` harnesses: civil
+  day and seconds round trips (over `DAY_LO..=DAY_HI` and both `s >= 0` and
+  `s < 0` using `>> 7 / 675`), the 400-year cycle (`part01`..`part13`
+  tiling `DAY_LO..=DAY_HI`), time-of-day cycle bounds and minimality,
+  WEEKLY closed-form arithmetic (`weekly_closed_form_step_full`,
+  `weekly_closed_form_inverse_full`), division-free mod-7 DAILY BYDAY
+  closed-form arithmetic (`daily_byday_cycle_full`,
+  `daily_byday_hits_through_full`), and full-domain BYSETPOS rank and
+  mixed-radix `product_split` decomposition (using 8-entry constant-divisor
+  buckets `div_rem_le_61_*`). Seven harnesses compose with the civil-day
+  parts via `-Z stubbing` (`DAY_LO..=DAY_HI` identity stubs). CI runs all 46
+  harnesses across 4 shards. Each property's body is also run by unit tests
+  over sampled or exhaustive inputs.
 - **cargo-fuzz**, robustness evidence (no panic, bounded time), not
   correctness evidence ([ADR-0042](adr/0042-fuzz-and-differential.md)), run
   by `scripts/fuzz_run.sh`, which fails on any crash, timeout or
-  out-of-memory. The end-state targets `cursor_parity`, `compat` (a
-  placeholder until the `Compat` policy exists) and `cartesian_dos` share
-  their checks with `tests/fuzz_regressions.rs`, which replays their seeds
-  on stable.
+  out-of-memory. `expand`, `cursor_parity`, `compat` (covering every
+  `Compat` preset and single-policy option against iteration, access paths,
+  and the independent oracle) and `cartesian_dos` share their checks with
+  `tests/fuzz_regressions.rs`, which replays their seeds on stable.
 - **libical differential**: random rules expanded by Occur and libical
   3.0.20, every difference traced to a decision record
   ([tools/libical-diff/](https://github.com/candavere/occur/blob/main/tools/libical-diff/run.sh)).
@@ -122,17 +128,16 @@ it was resolved. None was resolved by loosening a comparison.
    2011-12-30) maps two days of a DAILY or WEEKLY rule onto one instant;
    iteration keeps it once, but the closed-form `nth` and the COUNT-aware
    start of `between` / `contains` counted both days
-   ([ADR-0036](adr/0036-access-api.md), amended). Pinned by
+   ([ADR-0036](adr/0036-access-api.md)). Pinned by
    `whole_day_gap_closed_forms_match_iteration` in `tests/dst.rs`.
 2. Library reading kept, oracle changed. BYWEEKNO across year ends: the
    oracle first took the whole week-numbering year as the YEARLY period;
    the library takes the calendar year and each day's own week number,
-   as python-dateutil does ([ADR-0023](adr/0023-byweekno-week-years.md),
-   amended with this reading for the maintainer's review).
+   as python-dateutil does ([ADR-0023](adr/0023-byweekno-week-years.md)).
 3. Library reading kept, oracle changed. A time in a DST gap before
    DTSTART's civil time but after its instant is an instance; the library
    compares with DTSTART and counts COUNT by instant
-   ([ADR-0009](adr/0009-dtstart-first-instance.md), amended).
+   ([ADR-0009](adr/0009-dtstart-first-instance.md)).
 4. Oracle bug, fixed: a UTC EXDATE of a zoned set was read in DTSTART's
    zone.
 5. Oracle bug, fixed: an expansion cut by the comparison horizon was
@@ -173,10 +178,9 @@ From the last recorded runs (see docs/CONFORMANCE.md and docs/verification/):
 - Kani and fuzzing are slow, so they run separately and their recorded output
   is in [verification/kani-run.txt](https://github.com/candavere/occur/blob/main/docs/verification/kani-run.txt) and
   [verification/fuzz-run.txt](https://github.com/candavere/occur/blob/main/docs/verification/fuzz-run.txt).
-- Benchmarks: pending the maintainer's Mac strict run; no timings are
-  published until then. [BENCHMARKS.md](BENCHMARKS.md) will hold Occur's own
-  scenarios and [benchmark-rrule.md](reference/benchmark-rrule.md) the comparison with
-  the rrule crate, whose correctness disagreements are listed there already.
+- Benchmarks: the measured comparison with `rrule` and Occur's own scenarios
+  are in [benchmark-rrule.md](reference/benchmark-rrule.md) and
+  [BENCHMARKS.md](BENCHMARKS.md).
 - README output blocks and the numbers above are generated by
   `scripts/gen_readme_examples.py`, which runs the `occur` binary; CI fails
   when they are stale ([ADR-0050](adr/0050-readme-generation-and-repo-checks.md)).

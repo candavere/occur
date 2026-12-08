@@ -9,19 +9,15 @@ Accepted
 
 ## Context
 
-Results for zoned values depend on the IANA tz database. jiff's bundled copy is pinned by Cargo.lock (ADR-0002), but a lockfile pin is a build property; a caller holding an output could not tell which tzdb produced it.
+Results for zoned values depend on the IANA tz database pinned by Cargo.lock (ADR-0002), so callers need to query which version produced an output.
 
 ## Decision
 
-`occur::tzdb_version()` returns the version string of the bundled database (`jiff_tzdb::VERSION`; `jiff-tzdb` is a direct dependency at the exact version jiff already locks, so the dependency tree is unchanged). The CLI prints it with `--version`, the C ABI with `occur_tzdb_version()`, Python with `occur.tzdb_version()` and WASM with `tzdbVersion()`. Determinism is documented as holding for a given Occur version and Cargo.lock.
+`occur::tz::tzdb_version()` returns the version string of the bundled database (`jiff_tzdb::VERSION`). The CLI prints it with `--version`, the C ABI with `occur_tzdb_version()`, Python with `occur.tzdb_version()` and WASM with `tzdbVersion()`. Determinism holds for a given Occur version and Cargo.lock.
 
 ## Consequences
 
-An output can be stored with the tzdb version that produced it. Updating jiff-tzdb changes the version string and can change zoned results.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure): the function is `occur::tz::tzdb_version()`; the 0.1 paths `occur::tzdb_version` and `occur::range::tzdb_version` are gone (docs/API_LAYERS.md).
+Callers can record the tzdb version alongside outputs; updating `jiff-tzdb` updates the version string.
 
 ## Tests
 

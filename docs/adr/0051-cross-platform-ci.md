@@ -9,15 +9,15 @@ Accepted
 
 ## Context
 
-Every CI job ran on ubuntu-latest, so macOS-only symlinked temp paths and Windows line endings and path separators went unnoticed. Occur ships a CLI and C, Python and WASM bindings, and its checks compare bytes exactly (the license files' SHA-256, generator --check and README blocks).
+Line endings, symlinked macOS temp paths, Windows paths/compilers, and C packaging must work across Linux, macOS, and Windows.
 
 ## Decision
 
-`.gitattributes` keeps text files LF, gives `.bat` and `.ps1` CRLF, never rewrites `LICENSE-*` and `spec/**`, and marks `*.wasm` and `*.png` binary. Every generator writes UTF-8 with explicit LF; `scripts/relpaths.py` accepts both separators, either drive-letter case and literal plus resolved prefixes without rewriting URLs, and `scripts/leak_scan.py` also flags Windows drive and UNC paths. The `test-cross` and `bindings-cross` jobs run on macos-latest and windows-latest under bash: cargo test and clippy, the Python unit tests, the byte-identical generator checks, `git diff` after regeneration, `check_license.py`, the README DST-gap CLI example, and the Python, WASM and C smoke tests (clang on macOS, MSVC `cl` on Windows). Kani, fuzzing, the libical differential, both MSRV jobs, no-std, access-heavy, link checks, the release tarball and the docs and external-link workflows stay on Linux because they need Linux-only tools or targets.
+`.gitattributes` enforces LF on text files, CRLF on `.bat`/`.ps1`, binary for `.wasm`/`.png`, and `-text` on `LICENSE*` and `spec/**`. Generators emit UTF-8 LF (`relpaths.py` handles `/` and `\`, drive letters, and symlinks; `leak_scan.py` checks Windows paths). CI runs `test-cross` and `bindings-cross` on `macos-latest` and `windows-latest` (`c_smoke.sh` on macOS, `c_smoke_msvc.ps1` with MSVC `cl` on Windows), `c-package` on Linux, macOS, and Windows (CMake `find_package(Occur 0.2 CONFIG REQUIRED)` + tiny consumer), and `gate-macos` with `/bin/bash`. Kani, fuzzing, libical-diff, MSRV, no-std, access-heavy, and link checks stay on Linux runners.
 
 ## Consequences
 
-A platform-specific path or line-ending regression fails CI before release; Windows behaviour that cannot be reproduced locally is confirmed on the runner.
+Cross-platform regressions and CMake packaging breakages fail CI before merge.
 
 ## Tests
 

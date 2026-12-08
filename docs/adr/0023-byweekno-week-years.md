@@ -13,22 +13,17 @@ Week 1 is the first week with at least four days in the year, counted from WKST;
 
 ## Decision
 
-Week 1 starts on the WKST day on or before 4 January. Week numbers belong to the week-numbering year; days of week 1 that fall in late December, and of week 52/53 that fall in early January, are included when the rule's year selects that week. A non-Monday WKST moves week boundaries accordingly.
+Under `WeekPolicy::CalendarYear` (the default across presets except `libical`), a YEARLY period is the calendar year. Week 1 starts on the WKST day on or before 4 January, and a day of that calendar year is selected when its week number (in its own week-numbering year) is listed; late-December days in week 1 of the following year remain in December's YEARLY period, matching python-dateutil. Opt-in `WeekPolicy::WeekNumberingYear` (preset `libical`) makes the period for FREQ=YEARLY;BYWEEKNO the full week-numbering year counted with INTERVAL from DTSTART's week-numbering year (while BYMONTH, BYMONTHDAY, and BYYEARDAY filter by each day's own calendar date), and routes `nth`, `contains`, and `between` through the step-budgeted walk.
 
 ## Consequences
 
-libical differs on some of these cases (see the differential report).
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 2 (clarification, behaviour unchanged): the YEARLY period is the calendar year. A day of that year is selected when its week number, counted in the week-numbering year the day belongs to, is listed; negative values count from the end of that week-numbering year. So in FREQ=YEARLY;BYWEEKNO=1 the last days of December that belong to week 1 of the next year are instances of the December year's period, not of the next year's, which matters with INTERVAL > 1 and with BYSETPOS (python-dateutil reads it the same way). The independent oracle first took the whole week-numbering year as the period and disagreed on `DTSTART;TZID=America/Havana:20071026T230800` with `FREQ=YEARLY;BYWEEKNO=1,52;INTERVAL=25;COUNT=10;BYMONTH=1,3,10,12`; the library's reading was kept and is open to the maintainer's review.
-- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 19:49 IST: decided. The reading recorded in build step 2 is kept and is no longer open: the YEARLY period is the calendar year, and the late-December days of the next year's ISO week 1 belong to the December year's period (RFC 5545 §3.3.10 speaks of "weeks of the year"; python-dateutil reads it the same way). This is the default under every preset except `libical`, which counts INTERVAL in week-numbering years as an opt-in (see the next amendment).
-- End state (unreleased, version to be chosen by the maintainer): owner decision of 2026-12-03 19:49 IST: opt-in `WeekPolicy::WeekNumberingYear` (preset `libical`; `Compat::with_week`): for FREQ=YEARLY with BYWEEKNO the period is the whole week-numbering year (from week 1's WKST day to the day before the next year's week 1), counted with INTERVAL from the week-numbering year holding DTSTART, as libical and Ical.Net do; BYSETPOS selects within it, and BYMONTH, BYMONTHDAY and BYYEARDAY limit each day by its own calendar date. It passes the six shipmonk corpus cases that need it (ical.net-002, -003, -005, libical-149, -150, -152) and fails libical-140 and -141 (libical issue 1223), where libical starts from DTSTART's calendar year instead. Checked by tests/week_policy.rs against a brute force, the crate's oracle strategy and every access path. `CalendarYear` stays the default.
+A non-Monday WKST moves week boundaries accordingly. `WeekNumberingYear` passes the six shipmonk libical/Ical.Net week-numbering cases (`ical.net-002`, `-003`, `-005`, `libical-149`, `-150`, `-152`) while differing from libical where libical starts from DTSTART's calendar year (`libical-140`, `-141`).
 
 ## Tests
 
 - [`tests/edge_cases.rs`](../../tests/edge_cases.rs)
 - [`tests/rfc_examples.rs`](../../tests/rfc_examples.rs)
+- [`tests/week_policy.rs`](../../tests/week_policy.rs)
 
 ## Sources
 

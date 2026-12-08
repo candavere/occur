@@ -9,28 +9,22 @@ Accepted
 
 ## Context
 
-RFC 5545 lists combinations that MUST NOT be used.
+RFC 5545 lists combinations that MUST NOT be used, while real-world producers emit specific parser variations handled via explicit opt-in policies.
 
 ## Decision
 
-Occur rejects: BYWEEKNO outside YEARLY; BYYEARDAY with DAILY, WEEKLY or MONTHLY; BYMONTHDAY with WEEKLY; numbered BYDAY outside MONTHLY/YEARLY or with BYWEEKNO; BYSETPOS without another BY* part; COUNT with UNTIL; duplicate rule parts; out-of-range values; SKIP without RSCALE; EXRULE; unknown properties. The one RFC-mandated leniency is ADR-0026.
+`Rule::parse` and `RecurParts::from_ical` share a splitter that rejects empty rule parts (`;;`, leading/trailing `;`, empty values) by default and strips `RRULE:` case-insensitively. RDATE/EXDATE reject empty comma-separated values; `RecurrenceSet::parse_with` splits lines with the content-line parser (preserving `:` in quoted parameters); VTIMEZONE rejects empty/duplicate TZIDs; observance RDATE/EXDATE allow only `VALUE=DATE-TIME` and `X-` parameters; BYDAY maintains canonical ordering; BYSETPOS errors report BYSETPOS; `Rule` equality/hashing are canonical (`RSCALE` case-insensitive). Strict mode also rejects MUST NOT combinations (`BYWEEKNO` outside `YEARLY`, `BYYEARDAY` with `DAILY`/`WEEKLY`/`MONTHLY`, `BYMONTHDAY` with `WEEKLY`, ordinal `BYDAY` outside `MONTHLY`/`YEARLY` or with `BYWEEKNO`, `BYSETPOS` alone, `COUNT` with `UNTIL`, duplicate/out-of-range parts), `SKIP` without `RSCALE`, `EXRULE`, and unknown properties. Opt-in `Compat` fields enable `EmptyPartsPolicy::Ignore` (`libical`), `ExrulePolicy::Exclude` (`libical`, `dateutil`, `rust_rrule`, `rrule_js`, `rfc8984`), and `rscale_skip_without_rscale` (`shipmonk`, `rfc8984`); `UnknownProperties::Ignore` skips non-recurrence lines. `Error::Display` prints a single plain line (`occur::diagnostics::Message`), `Error::kind()` returns `#[non_exhaustive] ErrorKind`, and `Error::details()` preserves the technical message, property, 1-based rule part index, and RFC section.
 
 ## Consequences
 
-libical accepts some of these (counted as occur_error in the differential).
-
-## Amendments
-
-- 0.1.1: One exception, found by the shipmonk/rrule corpus (lib-recur's invalid rules): the RRULE parser skips empty rule parts (`FREQ=DAILY;;COUNT=2`, a leading or trailing `;`), which RFC 5545's `recur` grammar does not allow. It stays accepted in 0.1.x so input that parses today keeps parsing, and is pinned by `empty_rule_parts_are_skipped` in tests/edge_cases.rs. 0.2.0 rejects empty rule parts.
-- End state (unreleased, version to be chosen by the maintainer): The parser and codec leaks are closed in one pass, reversing the 0.1.1 exception: `Rule::parse` and `RecurParts::from_ical` share one splitter that rejects an empty rule part (`;;`, a leading or trailing `;`, or an empty value) and strips a leading `RRULE:` in any letter case; RDATE and EXDATE lists reject empty values (`a,,b`, a trailing comma, an empty value); RRULE lines in `RecurrenceSet::parse_with` are split by the content-line parser, so a ':' inside a quoted parameter value is not the value separator; a VTIMEZONE with an empty or repeated TZID is rejected; an observance RDATE or EXDATE accepts only `VALUE=DATE-TIME` and `X-` parameters (TZID, `VALUE=DATE`, `VALUE=PERIOD` and other parameters are rejected instead of ignored); BYDAY is kept in one canonical order (weekday, then a plain weekday before its ordinals, then ordinals ascending), so `Rule` equality and `Display` do not depend on the order written; a BYSETPOS value out of range is reported as BYSETPOS (it said BYYEARDAY). `Rule` equality and hashing are canonical, with RSCALE compared case-insensitively (RFC 7529 §4). `empty_rule_parts_are_skipped` became `empty_rule_parts_are_rejected` (tests/edge_cases.rs); the other leaks are pinned in tests/strict_parsing.rs. Three frozen shipmonk/rrule corpus outcomes changed, all from accepted to rejected: lib-recur's invalid rules 005, 006 and 012, now passes. Unknown properties are still rejected by default; skipping them is the opt-in `UnknownProperties::Ignore` (ADR-0001, amended).
-- End state (unreleased, version to be chosen by the maintainer): Amendment A-PD (progressive disclosure): an `Error` prints one plain line: `Display` drops the parenthesised RFC, section and ADR references from the message. `Error::details()` returns the kind, the full technical message, the property, the 1-based rule part position (every error raised while reading one RRULE part records it) and the RFC section (the one the message names, else RFC 5545 §3.3.10 for every RRULE error). The variants hold an `occur::diagnostics::Message`, which dereferences to the full text, instead of a `String`. The empty-part error now reads `invalid RRULE: empty part (two semicolons in a row?)`, or says that the rule starts or ends with a semicolon. Which inputs are rejected is unchanged.
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: three opt-in relaxations, each a `Compat` field: `EmptyPartsPolicy::Ignore` skips empty rule parts (an empty value is still an error; preset `libical`, for the trailing `;` of shipmonk case libical-043); `ExrulePolicy::Exclude` parses EXRULE and subtracts its instances (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`, `rfc8984`); `rscale_skip_without_rscale` reads SKIP without RSCALE as `RSCALE=GREGORIAN` (RFC 8984: rscale defaults to gregorian; presets `shipmonk`, `rfc8984`). `Rule::parse_with` parses a rule under the options' policies. The MUST NOT rule-part combinations stay errors under every preset: a lenient `MustNotPolicy` needs a meaning for every N/A cell of the expand/limit table and is not implemented (docs/compat.md).
+MUST NOT rule-part combinations stay errors under every preset; `tests/strict_parsing.rs` and `tests/compat.rs` pin strict rejections and policy relaxations.
 
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)
 - [`tests/fuzz_regressions.rs`](https://github.com/candavere/occur/blob/main/tests/fuzz_regressions.rs)
 - [`tests/strict_parsing.rs`](https://github.com/candavere/occur/blob/main/tests/strict_parsing.rs)
+- [`tests/compat.rs`](https://github.com/candavere/occur/blob/main/tests/compat.rs)
 
 ## Sources
 

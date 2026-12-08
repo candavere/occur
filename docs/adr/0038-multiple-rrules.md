@@ -9,23 +9,20 @@ Accepted
 
 ## Context
 
-§3.8.5.3 says the recurrence set from several RRULEs is undefined.
+§3.8.5.3 leaves recurrence sets from multiple RRULEs undefined, while RFC 8984 (`recurrenceRules`) and calendar suites take their union.
 
 ## Decision
 
-A second RRULE is an error unless `MultipleRrules::Union` (CLI `--union`) is chosen, which takes the union and is documented as outside RFC 5545.
+The multiple-RRULE policy is a `Compat` field (`Compat::with_multiple_rrules`), with `Options::with_multiple_rrules` setting that field alone. A second RRULE is rejected under `MultipleRrules::Reject` (default and `shipmonk` preset), while `MultipleRrules::Union` (`--union`, presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`, `rfc8984`) merges their instances in ascending key order.
 
 ## Consequences
 
-Legacy data with several RRULEs needs the explicit opt-in.
-
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: the RRULE policy is a field of `Compat`; `Options::with_multiple_rrules` sets that field only. Presets `libical`, `dateutil`, `rust_rrule`, `rrule_js` and `rfc8984` (RFC 8984 `recurrenceRules` is an array) take `MultipleRrules::Union`; `Reject` stays the default.
+Legacy inputs with several RRULEs need `MultipleRrules::Union` or a matching compatibility preset.
 
 ## Tests
 
 - [`tests/set_semantics.rs`](../../tests/set_semantics.rs)
+- [`tests/compat.rs`](../../tests/compat.rs)
 
 ## Sources
 

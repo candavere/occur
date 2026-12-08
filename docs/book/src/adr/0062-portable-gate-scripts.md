@@ -9,15 +9,15 @@ Accepted
 
 ## Context
 
-On macOS the conformance gate failed 2 of 22 steps: `scripts/range_repros.sh` used GNU `timeout` and `date +%s%N`, which BSD date lacks, and `scripts/check_links.sh` used `mapfile`, which macOS's Bash 3.2.57 lacks. The maintainer develops on a Mac, and no CI job ran the gate there.
+The gate scripts must run identically on Linux GNU and stock macOS `/bin/sh` + BSD utilities.
 
 ## Decision
 
-`scripts/timed.py` runs a command with a time limit and prints its exit code (124 on timeout, as GNU timeout does) and run time in milliseconds; `range_repros.sh` uses it. `check_links.sh` fills its file list with a `while read` loop. `conformance.sh` runs each sub-script with `"$BASH"`, so the Bash that runs the gate runs every step. `tests/repo_policy.rs` (`gate_scripts_run_on_stock_macos`) fails when a script the gate runs uses a Bash 4 feature (mapfile, readarray, associative arrays, namerefs, case conversion, `|&`, `&>>`, coproc) or a GNU-only tool or flag (`timeout`, `date %N`, `sed -i`, `readlink -f`, `sha256sum`, `nproc`, `grep -P`, `find -printf`, `xargs -r`). The `gate-macos` CI job runs the whole gate with `/bin/bash` on macos-latest.
+`scripts/timed.py` provides portable command timeouts (exit 124 on timeout), `scripts/check_links.sh` avoids `mapfile`, and `conformance.sh` executes sub-scripts portably. `tests/repo_policy.rs` (`gate_scripts_are_posix_sh` and `gate_scripts_run_on_stock_macos`) bans Bash 4 extensions and GNU-only flags across gate scripts; CI's `gate-macos` runs the gate on `macos-latest`.
 
 ## Consequences
 
-The conformance gate has run on macOS arm64. Scripts outside the gate (`release_tarball.sh`, `kani_run.sh`, `fuzz_run.sh`) stay Linux-only, as their CI jobs are.
+Gate scripts pass cleanly on macOS arm64 and Linux; `release_tarball.sh`, `kani_run.sh`, and `fuzz_run.sh` stay Linux-targeted for their CI runners.
 
 ## Tests
 

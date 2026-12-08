@@ -7,8 +7,8 @@ The material for checking Occur's answers rather than getting started.
 ## Conformance
 
 Two expansion strategies that must agree, RFC example tests, Kani proofs
-(7 of 11 properties proven over their full domains; 4 not bounded; 25 of
-25 gate harnesses verified, 5 weakened), fuzzing, a libical differential
+(all 11 original properties and all 46 gate harnesses verified over their
+full domains; 0 weakened), fuzzing, a libical differential
 and calendar cross-checks. The checks, the
 latest recorded numbers and the decision records are on one page:
 [How this is tested](https://github.com/candavere/occur/blob/main/docs/testing.md).

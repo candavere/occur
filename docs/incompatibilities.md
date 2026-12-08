@@ -285,9 +285,9 @@ $ occur --dtstart 20260101T000000 --rrule 'FREQ=YEARLY;BYWEEKNO=-53;BYDAY=TH;COU
 
 RFC 5545's `recur` grammar has no empty rule part. Occur 0.1.x skipped them,
 so `FREQ=DAILY;;COUNT=2` and a leading or trailing `;` parsed as if the empty
-part were not there. The end-state release rejects them, in `Rule::parse`
+part were not there. Occur 0.2 rejects them, in `Rule::parse`
 and in `RecurParts::from_ical` alike, as lib-recur does in its strict mode
-([ADR-0029](adr/0029-strict-parsing.md), amended).
+([ADR-0029](adr/0029-strict-parsing.md)).
 
 ```console
 $ occur --dtstart 20260101T090000 --rrule 'FREQ=DAILY;;COUNT=2'
@@ -582,8 +582,8 @@ All 42 RFC 5545 §3.8.5.3 examples and all RFC 7529 §4.3 examples pass, each
 as its own test, and verified errata are applied. A lazy cursor and a
 brute-force oracle are cross-checked (they share the parsed plan and the
 calendar module, so that check covers the expansion strategy), alongside
-Kani proofs (7 of 11 properties proven over their full domains; 4 not
-bounded; 25 of 25 gate harnesses verified, 5 weakened), a libical
+Kani proofs (all 11 original properties and all 46 gate harnesses
+verified over their full domains; 0 weakened), a libical
 differential and calendar cross-checks; fuzzing adds
 robustness evidence. See the [conformance report](CONFORMANCE.md).
 

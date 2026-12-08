@@ -13,22 +13,17 @@ Accepted
 
 ## Decision
 
-DTSTART is always emitted and counted as instance 0, even when it does not match the rule. rrule.js #556 expects DTSTART to be dropped; that expectation is not copied.
+`DtstartPolicy::Always` is the default: DTSTART is always emitted and counted as instance 0 even when it does not match the rule (`Always` keeps DTSTART even if after UNTIL, whereas candidate filtering against DTSTART and COUNT take members in instant order for zoned/UTC sets and civil order for floating/DATE values; gap times whose instant falls after DTSTART are kept). Opt-in `DtstartPolicy::OnlyIfMatching` (used by presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`) emits and counts DTSTART only when the rule produces it, except when a set has no RRULE (where DTSTART and the RDATEs remain the set). An EXRULE under `ExrulePolicy::Exclude` always uses `OnlyIfMatching` (RFC 8984 §4.3.4). Under `OnlyIfMatching`, `nth`, `contains`, and `between` take the step-budgeted walk rather than closed forms.
 
 ## Consequences
 
-FREQ=WEEKLY;BYDAY=MO with a Sunday DTSTART yields the Sunday, then Mondays.
-
-## Amendments
-
-- 0.1.1: The shipmonk/rrule corpus (round 6, docs/incompatibilities.md) has 221 cases whose source drops a DTSTART that does not match the rule and does not count it for COUNT (python-dateutil, ical.js, libical, Ical.Net, pycalendar, rust-rrule). Each matches Occur once that policy is emulated. The decision stands: RFC 5545 §3.8.5.3 leaves such sets undefined, and Occur keeps DTSTART as instance 0. Documented only; no option is added in 0.1.x.
-- End state (unreleased, version to be chosen by the maintainer): Build step 2 (written down, behaviour unchanged): a candidate whose instant is earlier than DTSTART's is dropped, and COUNT takes the first members by instant (by civil time for floating and DATE values), the same comparisons ADR-0012 and ADR-0013 use for UNTIL, RDATE and EXDATE. They differ from civil-time comparisons only for a time in a DST gap, which resolves to a later instant than its civil order suggests (for example `DTSTART;TZID=Pacific/Chatham:20240929T035723` with `FREQ=HOURLY;INTERVAL=45;BYMINUTE=0,30`: the gap times 03:00:23 and 03:30:23 resolve to 04:00:23 and 04:30:23 +13:45, after DTSTART, and are instances). The independent oracle first compared in civil time and disagreed; this reading was kept.
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `DtstartPolicy::OnlyIfMatching` (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`): DTSTART is an instance only when the rule produces it, and COUNT counts only produced instances. A set with no RRULE keeps DTSTART (§3.8.5.3: the set is DTSTART and the RDATEs). An EXRULE under `ExrulePolicy::Exclude` always works this way (RFC 8984 §4.3.4). Under this policy `nth`, `contains` and `between` take the step-budgeted walk, not the closed forms (ADR-0036). `Always` stays the default.
+Under `Always`, FREQ=WEEKLY;BYDAY=MO with a Sunday DTSTART yields the Sunday, then Mondays. Both policies are verified by differential and compatibility tests.
 
 ## Tests
 
 - [`tests/regressions.rs`](https://github.com/candavere/occur/blob/main/tests/regressions.rs)
 - [`tests/set_semantics.rs`](https://github.com/candavere/occur/blob/main/tests/set_semantics.rs)
+- [`tests/compat.rs`](https://github.com/candavere/occur/blob/main/tests/compat.rs)
 
 ## Sources
 

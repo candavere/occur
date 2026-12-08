@@ -9,24 +9,21 @@ Accepted
 
 ## Context
 
-UNTIL must match the kind of DTSTART.
+UNTIL must match the kind of DTSTART strictly by RFC 5545, while compatibility modes interpret mismatched UNTIL types defined by RFC 8984 and existing libraries.
 
 ## Decision
 
-With a TZID or UTC DTSTART, UNTIL is UTC and compared as an instant, inclusive. With a floating DTSTART, UNTIL is floating and compared as a civil date-time. With a DATE DTSTART, UNTIL is a DATE. Mismatched kinds are rejected.
+Under `UntilPolicy::Strict` (default): with a TZID or UTC DTSTART, UNTIL is UTC and compared as an instant, inclusive; with a floating DTSTART, UNTIL is floating civil time; with a DATE DTSTART, UNTIL is a DATE; mismatched kinds are rejected. Opt-in `UntilPolicy::LocalInStartZone` (`rfc8984` preset; RFC 8984 §4.3.3 `until` is a LocalDateTime in the event time zone) resolves a floating UNTIL with a TZID DTSTART in DTSTART's zone using `Shift`, interprets it as UTC with a UTC DTSTART, and compares at midnight with a DATE DTSTART. Opt-in `UntilPolicy::Lenient` (`libical`, `dateutil`, `rust_rrule`, `rrule_js` presets) additionally accepts a UTC UNTIL with a floating DTSTART (compared as local time), a DATE UNTIL with a DATE-TIME DTSTART (midnight in DTSTART's zone), and a UTC UNTIL with a DATE DTSTART.
 
 ## Consequences
 
 See ADR-0017 for erratum 4414.
 
-## Amendments
-
-- End state (unreleased, version to be chosen by the maintainer): Build step 4: opt-in `UntilPolicy::LocalInStartZone` (preset `rfc8984`; RFC 8984 §4.3.3 `until` is a LocalDateTime in the event's time zone): a floating UNTIL with a TZID DTSTART is that local time in DTSTART's zone, resolved in a gap to the later instant as DTSTART is; with a UTC DTSTART it is UTC; with a DATE DTSTART it bounds each date's midnight. Opt-in `UntilPolicy::Lenient` (presets `libical`, `dateutil`, `rust_rrule`, `rrule_js`) also accepts a UTC UNTIL with a floating DTSTART (compared as local time), a DATE UNTIL with a DATE-TIME DTSTART (midnight at the start of that day, in DTSTART's zone when it has one) and a UTC UNTIL with a DATE DTSTART. `Strict` stays the default.
-
 ## Tests
 
 - [`tests/edge_cases.rs`](https://github.com/candavere/occur/blob/main/tests/edge_cases.rs)
 - [`tests/set_semantics.rs`](https://github.com/candavere/occur/blob/main/tests/set_semantics.rs)
+- [`tests/compat.rs`](https://github.com/candavere/occur/blob/main/tests/compat.rs)
 
 ## Sources
 
