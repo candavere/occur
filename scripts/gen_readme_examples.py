@@ -446,8 +446,7 @@ def block_python_quickstart(_exe):
 
 # End state, build step 7: the README's JavaScript quickstart. The code is
 # fixed here except the package name, which is read from
-# crates/occur-wasm/package.json (its one setting: the npm name is
-# undecided). Its output is that of the built package when Node and the
+# crates/occur-wasm/package.json (where "name" is "occur-rrule"). Its output is that of the built package when Node and the
 # wasm-bindgen module in crates/occur-wasm/pkg/node are there (scripts/
 # wasm_test.sh builds it), otherwise the README's current output is kept
 # and only the code is checked. crates/occur-wasm/tests/readme.test.mjs

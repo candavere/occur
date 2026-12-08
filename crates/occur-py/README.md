@@ -2,11 +2,12 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # occur (Python)
 
-**Experimental, unpublished, and not supported yet.** Python bindings for
-the Occur Rust library: expand iCalendar recurrence rules (RFC 5545
-`RRULE`, `RDATE`, `EXDATE`) into `datetime` values, with a defined answer
-for every DST gap and overlap. Nothing is on PyPI; build it from this
-directory. The Rust crates are the supported surface.
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. Python bindings for the Occur Rust library
+expand iCalendar recurrence rules (RFC 5545 `RRULE`, `RDATE`, `EXDATE`) into
+`datetime` values, with a defined answer for every DST gap and overlap. Nothing
+is on PyPI; build it from this directory. The Rust crates are the supported
+surface.
 
 ```python
 import occur

@@ -2,10 +2,10 @@
 <!-- Copyright (C) 2026 Deep Mehta -->
 # occur-ffi: the C ABI
 
-**Experimental, unpublished, and not supported yet.** Nothing is
-published (`publish = false`, no packages, no tags). The Rust crates are
-the supported surface. ABI version 4 (`OCCUR_ABI_VERSION`); the ABI may
-still change before a release.
+The C, Python and WebAssembly bindings in this repository are experimental,
+unpublished, and not supported yet. Nothing is published (`publish = false`,
+no packages, no tags). The Rust crates are the supported surface. ABI version
+4 (`OCCUR_ABI_VERSION`); the ABI may still change before a release.
 
 ```c
 #include <stdio.h>

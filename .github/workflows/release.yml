@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - run: rustup toolchain install stable --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown && rustup default stable
-      - run: python3 -m pip install pytest shellcheck-py
+      - run: python3 -m pip install pytest python-dateutil shellcheck-py
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen-cli@0.2.130
