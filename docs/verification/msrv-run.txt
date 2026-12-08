@@ -17,7 +17,7 @@ test result: ok. 11 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; fin
      Running tests/alloc_free.rs
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/analysis_budget.rs
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/api_end_state.rs
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/candidate_budget.rs
@@ -35,9 +35,9 @@ test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests/edge_cases.rs
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/fuzz_regressions.rs
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/independent_oracle/main.rs
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/interop.rs
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/jscal.rs
@@ -85,7 +85,7 @@ test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
      Running tests/abi.rs
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running unittests src/lib.rs
-test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/adoption.rs
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/conformance_v1.rs
@@ -98,6 +98,8 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/limits_differential.rs
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
+     Running tests/oracle_differential.rs
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/properties.rs
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
      Running tests/range_end.rs

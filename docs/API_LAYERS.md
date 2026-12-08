@@ -169,7 +169,7 @@ checked by `every_public_item_is_in_the_layer_table`; the stubs
 | `occur.dateutil.rrule`, `occur.dateutil.rruleset`, `occur.dateutil.rrulestr` | 2 | class, function | drop-in replacements for `dateutil.rrule` (also importable from `occur`) | the `dateutil` preset |
 | `occur.to_jcal`, `occur.from_jcal`, `occur.to_xcal`, `occur.from_xcal` | 3 | function | RECUR value codecs | `occur::spec::codec` |
 
-## JavaScript (`occur-rrule` package)
+## JavaScript (`crates/occur-wasm` package)
 
 The C, Python and WebAssembly bindings in this repository are experimental,
 unpublished, and not supported yet. The JavaScript package

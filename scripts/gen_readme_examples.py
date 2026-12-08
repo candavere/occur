@@ -197,8 +197,30 @@ KANI_PROPERTIES = {
     "civil_day_round_trip_and_cycle": [
         f"civil_day_round_trip_and_cycle_part{i:02}" for i in range(1, 14)
     ],
-    "civil_seconds_round_trip": [],
-    "arithmetic_set_pos_is_exact": [],
+    "civil_seconds_round_trip": [
+        "civil_seconds_round_trip_non_negative",
+        "civil_seconds_round_trip_negative",
+    ],
+    "arithmetic_set_pos_is_exact": [
+        "arithmetic_set_pos_is_exact_set_pos_index_part",
+        "div_rem_le_61_01_08",
+        "div_rem_le_61_09_16",
+        "div_rem_le_61_17_20",
+        "div_rem_le_61_21_24",
+        "div_rem_le_61_25_28",
+        "div_rem_le_61_29_32",
+        "div_rem_le_61_33_36",
+        "div_rem_le_61_37_40",
+        "div_rem_le_61_41_44",
+        "div_rem_le_61_45_48",
+        "div_rem_le_61_49_52",
+        "div_rem_le_61_53_55",
+        "div_rem_le_61_56_58",
+        "div_rem_le_61_59_61",
+        "div_rem_le_61_dispatch",
+        "arithmetic_set_pos_product_split_exact",
+        "arithmetic_set_pos_radix_step_mono",
+    ],
     "weekly_closed_form_is_exact": [],
     "daily_byday_closed_form_is_exact": [],
 }
@@ -240,15 +262,19 @@ def kani_summary(kani):
     weakened = [n for n in verdict if n.endswith("_weakened")]
     weak_ok = sum(verdict[n] for n in weakened)
     m = re.search(r"^Not in this run \([^)]*\): (.*)\.$", kani, re.M)
-    unbounded = m.group(1).split(", ") if m else []
+    raw_unbounded = m.group(1).split(", ") if m else []
+    unbounded = []
     proven = 0
     for prop, harnesses in KANI_PROPERTIES.items():
         if harnesses and all(verdict.get(h) for h in harnesses):
             proven += 1
-        elif not harnesses and not any(prop in u for u in unbounded):
-            raise SystemExit(
-                f"kani-run.txt: {prop} has no full-domain harness and is not listed as unbounded"
-            )
+        elif not harnesses:
+            matched = [u for u in raw_unbounded if prop in u]
+            if not matched:
+                raise SystemExit(
+                    f"kani-run.txt: {prop} has no full-domain harness and is not listed as unbounded"
+                )
+            unbounded.append(prop if " and " in matched[0] else matched[0])
     n = len(KANI_PROPERTIES)
     if proven + len(unbounded) > n:
         raise SystemExit("kani-run.txt: more properties counted than exist")
