@@ -114,6 +114,44 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/c_smoke_msvc.ps1
+  c-package:                                       # CMake/pkg-config install + tiny C consumer on Linux, macOS, and Windows
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Install and consume (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          sh scripts/c_install.sh "${{ runner.temp }}/occur-c-prefix"
+          cmake -S crates/occur-ffi/tests/cmake -B "${{ runner.temp }}/occur-c-build" -DCMAKE_PREFIX_PATH="${{ runner.temp }}/occur-c-prefix"
+          cmake --build "${{ runner.temp }}/occur-c-build"
+          "${{ runner.temp }}/occur-c-build/consumer_shared"
+          "${{ runner.temp }}/occur-c-build/consumer_static"
+      - name: MSVC environment (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Install and consume (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/c_install.ps1 "${{ runner.temp }}\occur-c-prefix"
+          cmake -S crates/occur-ffi/tests/cmake -B "${{ runner.temp }}\occur-c-build" "-DCMAKE_PREFIX_PATH=${{ runner.temp }}\occur-c-prefix"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build "${{ runner.temp }}\occur-c-build" --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "${{ runner.temp }}\occur-c-prefix\bin;$env:PATH"
+          $shared = Get-ChildItem -Path "${{ runner.temp }}\occur-c-build" -Filter consumer_shared.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          $static = Get-ChildItem -Path "${{ runner.temp }}\occur-c-build" -Filter consumer_static.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          & $shared
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $static
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   gate-macos:                                      # ADR-0062: the whole gate on stock macOS, /bin/sh and BSD tools
     timeout-minutes: 40
     runs-on: macos-latest
