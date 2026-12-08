@@ -58,7 +58,7 @@ This is the largest single source of disagreement in the
 python-dateutil, ical.js, libical, Ical.Net, pycalendar and rust-rrule drop a
 non-matching DTSTART, and every one of them matches Occur once that policy
 is emulated. RFC 5545 leaves these sets undefined, so ADR-0009 stands as
-the default. The end-state release adds the opt-in
+the default. 0.2.0 adds the opt-in
 `DtstartPolicy::OnlyIfMatching`, part of the `libical`, `dateutil`,
 `rust-rrule` and `rrule-js` [presets](compat.md):
 
@@ -164,7 +164,7 @@ No [preset](compat.md) emulates either difference. Occur never reproduces
 chrono-tz's table ending in 2099: an instance after it would be an hour off
 the tz database's rule for that zone, so the `rust-rrule` preset gives the
 same instants as the default there. The duplicate gap instant
-(`GapEmission::DuplicatePreGap` in the end-state specification) is not
+(`GapEmission::DuplicatePreGap`) is not
 implemented, because two instances with one key would break the
 one-member-per-key invariant that `nth`, `between`, `contains`, EXDATE and
 overrides rely on ([ADR-0005](adr/0005-gap-policy-shift-default.md)). Were
@@ -247,7 +247,7 @@ without `BYYEARDAY`:
 libical, Ical.Net, sabre/vobject, Mozilla and ical.js follow RFC 8984 here;
 python-dateutil follows Occur. In the
 [shipmonk/rrule corpus](#the-shipmonkrrule-corpus) 58 cases differ for this
-reason alone. ADR-0024 stays the default; the end-state release adds the
+reason alone. ADR-0024 stays the default; 0.2.0 adds the
 opt-in `InferencePolicy::Rfc8984`, part of the `libical`, `shipmonk` and
 `rfc8984` [presets](compat.md). Without it, write the month or weekday in
 the rule:
@@ -318,7 +318,7 @@ run from a checkout and not vendored.
 
 Pass is the source's output (or rejection); fail is a different output;
 unsupported is a rule Occur rejects that the source expands. The run was on
-0.1.0; the one change since is the end-state parser, which rejects lib-recur's
+0.1.0; the one change since is the 0.2.0 parser, which rejects lib-recur's
 three invalid rules with empty rule parts (`lib-recur-invalid-005`, `-006`
 and `-012`, [above](#empty-rule-parts)) as the source does, so they are
 counted as passes here and are frozen as rejected in `outcomes.tsv`.
@@ -371,7 +371,7 @@ On the libical bug list, Occur gives the RFC result for `DAILY` with
 `BYSETPOS` beyond the period, for the first day, hour or minute of `HOURLY`,
 `MINUTELY` and `SECONDLY` rules, and for `SKIP=FORWARD` with `BYDAY`.
 
-The tables above are the 0.1.0 run with its rewrites. The end-state
+The tables above are the 0.1.0 run with its rewrites. The 0.2.0
 [presets](compat.md) score the corpus with no rewrite; what they still do
 not emulate is in the next section.
 
@@ -508,7 +508,7 @@ start, the wall clock read as UTC for a floating one. Where they differ:
 
 The seeded comparison with rrule.js 2.8.1 (`tools/diff/run.py
 --occur-wasm --only rrule.js --seed 20261203 --cases 200`) uses the same
-classes as the CLI runs above; in the build step 7 run every WebAssembly
+classes as the CLI runs above; in the WebAssembly comparison run, every WebAssembly
 answer was identical to the command-line tool's (244 of 244), so its
 classification is the CLI's.
 
@@ -545,7 +545,7 @@ These were classified from the case, the corpus notes and the scores of
 the other presets; `ical.net-036` was also re-run under `dateutil`
 (2026-06-01, 2026-09-08, 2027-06-08, 2032-06-08) to confirm its reason.
 
-The end-state specification also names python-dateutil's selection of
+The design also names python-dateutil's selection of
 BYSETPOS from DTSTART on in the first WEEKLY period (`SetPosPolicy`). No
 case above fails for it under the preset chosen for its source; the
 `dateutil` preset does not emulate it.

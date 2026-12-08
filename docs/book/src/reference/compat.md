@@ -135,7 +135,7 @@ still differ. Each has a reason in
 
 ## Not implemented
 
-These policies are in the end-state specification and are not implemented:
+These policies are specified and are not implemented:
 
 - `GapEmission::DuplicatePreGap` (python-dateutil and rust-rrule return the
   instant of a nonexistent hourly time twice). Emitting it would give two
@@ -159,7 +159,7 @@ DTSTART line before the RRULE (or through `to_jscal_json_for`), `to_jscal`
 writes a UTC UNTIL as the local time of that instant in DTSTART's zone
 (`Etc/UTC` digits for a UTC DTSTART). With a floating or DATE DTSTART, or
 with no DTSTART, there is no time zone and a UTC UNTIL is rejected. This
-is deliberate (owner decision of 2026-12-03): a bare RRULE with a UTC UNTIL
+is deliberate: a bare RRULE with a UTC UNTIL
 has no zone to convert into, so `to_jscal` does not guess one. An
 UNTIL in the second pass of a repeated hour gets the local time both passes
 share, which reads back as the first pass. A DATE UNTIL becomes midnight of

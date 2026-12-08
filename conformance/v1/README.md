@@ -120,7 +120,7 @@ python-dateutil entries whose notes say so) is Tier B, not Tier C.
 ## Results for the occur CLI
 
 Pass counts from `runner.py` with the reference adapter, all seven presets
-(build step 5 of the end state; the library test freezes the same numbers):
+(the library test freezes the same numbers):
 
 | Tier | Source | Cases | strict | libical | dateutil | rust-rrule | rrule-js | shipmonk | rfc8984 |
 |---|---|---|---|---|---|---|---|---|---|

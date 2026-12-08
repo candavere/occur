@@ -67,7 +67,7 @@ package uses too, so options, errors and limits mean the same in both.
 
 Types for every entry: `js/index.d.ts` (checked with `tsc --strict`).
 
-Not built yet (end state, section 4): the native Node binaries (`napi-rs`,
+Not built yet: the native Node binaries (`napi-rs`,
 `optionalDependencies` per platform), the slim `/gregorian` entry without
 the ICU calendar data, and `wasm-opt -Oz`. The `node` condition uses the
 WebAssembly module instead of a native binary.

@@ -62,7 +62,6 @@
 <circle cx="1411.7" cy="178.9" r="16" fill="#ff7b2c" opacity="0.5" filter="url(#glow)"/>
 <circle cx="1411.7" cy="178.9" r="11" fill="#ff7b2c"/>
 <circle cx="1411.7" cy="178.9" r="3" fill="#f0f6fc" opacity="0.55"/>
-<text x="1660" y="80" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="15" letter-spacing="2.5" text-anchor="end" fill="#f0883e" opacity="0.9">SPRING FORWARD</text>
 <text x="1660" y="110" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="24" text-anchor="end" fill="#ff7b2c">02:30 &#8594; 03:30 EDT</text>
 <path d="M1497 118L1437 148" fill="none" stroke="#f0883e" stroke-width="1.2" opacity="0.7"/>
 <text x="1360.4" y="175.3" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" text-anchor="middle" fill="#ff7b2c" opacity="0.9">02:30</text>
