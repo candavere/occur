@@ -359,8 +359,8 @@ jobs:
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
   kani:                                            # Linux-only: Kani's verifier and setup are Linux builds (ADR-0034)
-    # Four shards covering all 45 harnesses in EXPECTED on every push and PR.
-    # Each shard is balanced to ~850-905 s local wall time; timeouts are ~2x CI wall time.
+    # Four shards covering all 46 harnesses in EXPECTED on every push and PR.
+    # Each shard runs in 553-816 s (9.2-13.6 min) locally, under 15 min per shard.
     timeout-minutes: ${{ matrix.timeout }}
     runs-on: ubuntu-latest
     strategy:

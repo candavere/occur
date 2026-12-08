@@ -6,27 +6,27 @@ Every item below has a command you can run and the output it gave when this
 page was written (December 2026). `occur` is the CLI built from this
 tree (`cargo build --release -p occur-cli`, binary `target/release/occur`).
 
-## libical 3.0.20
+## libical 4.0.8
 
 `tools/libical-diff/run.sh` expands 600 random floating rules (seed 7, first
-12 instances each) with Occur and with libical 3.0.20 and classifies every
+12 instances each) with Occur and with libical 4.0.8 (`tools/libical-diff/libical_expand.c`
+supports both libical 3.x and 4.x) and classifies every
 disagreement ([verification/libical-diff.txt](https://github.com/candavere/occur/blob/main/docs/verification/libical-diff.txt)):
 
 | Outcome | Rules |
 |---|---|
-| Same instances | 146 |
-| Differ only because libical drops a DTSTART that does not match the rule (next section) | 347 |
-| Differ otherwise, each traced to an ADR (22 checked on the outputs, 6 by rule shape) | 28 |
+| Same instances | 147 |
+| Differ only because libical drops a DTSTART that does not match the rule (next section) | 358 |
+| Differ otherwise, each traced to an ADR (23 checked on the outputs, 3 by rule shape) | 26 |
 | Occur rejects the rule (a typed error, ADR-0029) | 19 |
-| libical errors | 60 |
+| libical errors | 50 |
 | Total | 600 |
 
-So of the 521 rules where both produced output, 493 agree once the DTSTART
-convention is taken into account. The 28 other differences come from the
+So of the 531 rules where both produced output, 505 agree once the DTSTART
+convention is taken into account. The 26 other differences come from the
 week-numbering rules of BYWEEKNO (ADR-0023), which parts are derived from
-DTSTART (ADR-0024), BYSETPOS ordering (ADR-0027) and WEEKLY periods
-(ADR-0049); the per-rule classification is in
-`docs/verification/libical-diff.txt`.
+DTSTART (ADR-0024), and BYSETPOS ordering (ADR-0027); the per-rule
+classification is in `docs/verification/libical-diff.txt`.
 
 ## DTSTART is always the first instance
 

@@ -12,10 +12,26 @@ int main(int argc, char **argv) {
     struct icaltimetype start = icaltime_from_string(argv[1]);
     if (icaltime_is_null_time(start)) { fprintf(stderr, "bad DTSTART\n"); return 3; }
     icalerror_set_errors_are_fatal(0);
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+    struct icalrecurrencetype *rec = icalrecurrencetype_new_from_string(argv[2]);
+    if (!rec || rec->freq == ICAL_NO_RECURRENCE) {
+        if (rec) icalrecurrencetype_unref(rec);
+        fprintf(stderr, "bad RRULE\n");
+        return 3;
+    }
+    icalrecur_iterator *it = icalrecur_iterator_new(rec, start);
+#else
     struct icalrecurrencetype rec = icalrecurrencetype_from_string(argv[2]);
     if (rec.freq == ICAL_NO_RECURRENCE) { fprintf(stderr, "bad RRULE\n"); return 3; }
     icalrecur_iterator *it = icalrecur_iterator_new(rec, start);
-    if (!it) { fprintf(stderr, "iterator failed\n"); return 3; }
+#endif
+    if (!it) {
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+        icalrecurrencetype_unref(rec);
+#endif
+        fprintf(stderr, "iterator failed\n");
+        return 3;
+    }
     int n = atoi(argv[3]);
     for (int i = 0; i < n; i++) {
         struct icaltimetype t = icalrecur_iterator_next(it);
@@ -24,5 +40,8 @@ int main(int argc, char **argv) {
         else printf("%04d-%02d-%02dT%02d:%02d:%02d\n", t.year, t.month, t.day, t.hour, t.minute, t.second);
     }
     icalrecur_iterator_free(it);
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+    icalrecurrencetype_unref(rec);
+#endif
     return 0;
 }

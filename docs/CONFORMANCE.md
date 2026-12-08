@@ -662,14 +662,12 @@ Recorded in `docs/verification/libical-diff.txt`:
 ```text
 libical differential, seed 7, 600 random floating rules, first 12 instances each
 Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt.
-{"cases": 600, "agree": 146, "first_only": 347, "differ": 28, "occur_error": 19, "libical_error": 60}
-  differ -> ADR-0023 (checked): 1
+{"cases": 600, "agree": 147, "first_only": 358, "differ": 26, "occur_error": 19, "libical_error": 50}
   differ -> ADR-0023 (rule shape): 1
-  differ -> ADR-0024 (checked): 18
-  differ -> ADR-0027 (rule shape): 5
-  differ -> ADR-0049 (checked): 3
-  first_only -> ADR-0009 (checked): 347
-  libical_error -> ADR-0042 (libical exit code and message): 60
+  differ -> ADR-0024 (checked): 23
+  differ -> ADR-0027 (rule shape): 2
+  first_only -> ADR-0009 (checked): 358
+  libical_error -> ADR-0042 (libical exit code and message): 50
   occur_error -> ADR-0029 (error message): 19
 ```
 
