@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The C ABI called through its extern "C" symbols (ADR-0041; ABI 4, end
-//! state ).
+//! The C ABI called through its extern "C" symbols (ADR-0041; ABI 4).
 
 use occur_ffi::*;
 use std::ffi::{CStr, CString, c_char};

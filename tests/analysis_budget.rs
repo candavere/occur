@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The two analyses that ran outside the step budget are metered (end
-//! state, ; SECURITY.md "Work outside the step budget").
+//! The two analyses that ran outside the step budget are now metered (see
+//! SECURITY.md, "Work outside the step budget").
 //!
 //! Before `Plan::sub_daily_unreachable` (up to one day's
 //! units plus 146,097 days per cursor) and `VTimeZone::onsets` (every
 //! period of every observance rule up to year 9999) were bounded only by
-//! their own caps. These tests fail on the tree: the calls
+//! their own caps. These tests fail without metering: the calls
 //! answered after far more work than their step budget allowed.
 
 use occur::Error;

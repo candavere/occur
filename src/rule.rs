@@ -370,8 +370,8 @@ impl Rule {
         Rule::parse_compat(s, &Compat::strict())
     }
 
-    /// [`Rule::parse`] under the compatibility policies of `options`
-    ///: [`EmptyPartsPolicy`] and
+    /// [`Rule::parse`] under the compatibility policies of `options`:
+    /// [`EmptyPartsPolicy`] and
     /// [`Compat::with_rscale_skip_without_rscale`] change what parses.
     /// The other options do not apply to a rule alone.
     ///

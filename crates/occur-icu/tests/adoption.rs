@@ -136,8 +136,8 @@ fn b1_budget_covers_every_query() {
         bounded(100, || x.contains(&floating(2027, 1, 1, 0))),
         Ok(true)
     );
-    // THISANDFUTURE overrides: the base walk starts near the window (end
-    // state, ), not at DTSTART. It covers the largest shift
+    // THISANDFUTURE overrides: the base walk starts near the window, not at
+    // DTSTART. It covers the largest shift
     // plus 52 hours on each side of the window, so an hour four years out
     // (over two million minutes from DTSTART) is answered within 20,000
     // steps (every minute, shifted one hour later)...
@@ -376,7 +376,7 @@ fn b6_between_with_overrides_seeks_to_the_window() {
 /// B6: an RSCALE sub-daily rule whose reachable times never fall on a BYDAY
 /// weekday ends at once. The pre-0.1.0 code walked it period by period toward 9999.
 ///
-/// Since of 0.2.0 the analysis that proves it is
+/// Since 0.2.0 the analysis that proves it is
 /// metered: one step per time of day and per day it examines, at most
 /// 2 x 1,440 + 146,097 for a MINUTELY rule (two passes over the times of
 /// day, then one Gregorian cycle of days; SECURITY.md). It measured

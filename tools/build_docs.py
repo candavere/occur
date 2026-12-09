@@ -164,7 +164,7 @@ def design():
 REPO_URL = "https://github.com/candavere/occur"
 BOOK_PAGES = {
     "README.md": "index.md",
-    # Part I (0.2.0 section 6, ): the user guide, the ecosystem
+    # Part I (0.2.0 section 6): the user guide, the ecosystem
     # recipes and the packages.
     "docs/common-tasks.md": "common-tasks.md",
     "docs/guide.md": "guide.md",

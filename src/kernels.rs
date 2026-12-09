@@ -350,7 +350,7 @@ pub const fn weekday_index_of_day(z: i64) -> i64 {
     (z.rem_euclid(7) + 3) % 7
 }
 
-/// Closed-form DAILY with a plain BYDAY (; ADR-0036
+/// Closed-form DAILY with a plain BYDAY (ADR-0036
 /// tier 1). Period `k` of a rule starting on day `d0` is day
 /// `d0 + k x interval`, and its weekday repeats every `c` periods (`c` = 1
 /// when `interval` is a multiple of 7, otherwise 7, since 7 is prime).
@@ -476,7 +476,7 @@ pub(crate) fn check_daily_byday_closed_form(d0: i64, interval: i64, mask: u8, j:
     assert!(daily_byday_hits_through(d0, interval, mask, k) == Some(j + 1));
 }
 
-/// Arithmetic BYSETPOS (; ADR-0027): the
+/// Arithmetic BYSETPOS (ADR-0027): the
 /// 0-based index that BYSETPOS value `p` (1-based from the start, negative
 /// from the end, never 0) selects among `n` sorted candidates, or `None`
 /// when it selects nothing. The cursor applies it to a period's candidate
@@ -493,8 +493,8 @@ pub const fn set_pos_index(p: i16, n: u64) -> Option<u64> {
     }
 }
 
-/// Candidate `i` of a period's day x BYHOUR x BYMINUTE x BYSECOND product
-///: with `nh`, `nm` and `ns` time values (none
+/// Candidate `i` of a period's day x BYHOUR x BYMINUTE x BYSECOND product,
+/// with `nh`, `nm` and `ns` time values (none
 /// 0) and `T = nh x nm x ns` times per day, candidate `i` is day `i / T`
 /// and time `i % T`, the time split in (hour, minute, second) order. With
 /// sorted, de-duplicated days and time lists the candidates are then in

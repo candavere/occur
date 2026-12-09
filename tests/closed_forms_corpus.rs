@@ -645,8 +645,7 @@ fn thisandfuture_between_matches_brute_force() {
 
 /// `nth` far past the end of a Tier 1 period form with UNTIL is the end,
 /// not an overflow in the month arithmetic (a panic in debug builds, a
-/// wrapped month in release). Found by `closed_forms_corpus_long` (end
-/// state, ).
+/// wrapped month in release). Found by `closed_forms_corpus_long`.
 #[test]
 fn period_form_far_past_until_is_the_end() {
     let sets = [

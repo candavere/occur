@@ -4,7 +4,7 @@
 # Build the Python package (PyO3 extension module occur._occur plus the
 # Python half in crates/occur-py/python/occur), run its pytest suite, and
 # type-check the stubs with mypy and pyright when they are installed
-# (ADR-0041; ). maturin is not needed: cargo builds
+# (ADR-0041). maturin is not needed: cargo builds
 # the module and this script lays the package out as a wheel would.
 set -eu
 cd "$(dirname "$0")/.."

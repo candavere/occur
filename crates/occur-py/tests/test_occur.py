@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
-"""pytest suite of the Python package (ADR-0041; );
+"""pytest suite of the Python package (ADR-0041);
 run by scripts/py_test.sh. Expected values are hand-derived, as in the
 Rust suites."""
 import datetime as dt

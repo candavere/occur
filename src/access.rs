@@ -476,7 +476,7 @@ fn month_day(s: &crate::plan::Spec, k: u64, d: u32) -> Option<i64> {
     Some(Date::new(year, month, u8::try_from(d).ok()?)?.days())
 }
 
-/// The closed form that answers `nth` for one rule, for
+/// The closed form that answers `nth` for one rule in
 /// `RecurrenceSet::access_form`: `"U1"` to `"U4"` and the
 /// `"T1-..."` period forms (Tier 1), `"CYCLE"` (Tier 2), or `None` when
 /// `nth` walks (Tier 3).

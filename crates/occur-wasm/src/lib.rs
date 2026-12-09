@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! WebAssembly bindings for Occur (ADR-0041; ).
+//! WebAssembly bindings for Occur (ADR-0041).
 //! Experimental and unpublished.
 //!
 //! This crate is the raw wasm-bindgen layer. Every operation calls
@@ -18,7 +18,7 @@
 //!   UTC offset, the zone name and the six civil fields. The facade turns
 //!   them into `Occurrence` objects.
 //! - Errors as a thrown [`RawError`]: kind, one plain line, and the
-//!   details . The facade turns it into an `OccurError`.
+//!   details. The facade turns it into an `OccurError`.
 //! - Keys (Unix seconds for UTC and zoned sets, civil seconds otherwise)
 //!   and indexes as JavaScript numbers, checked here: `NaN`, the
 //!   infinities, fractions and integers past `2^53 - 1` are refused

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! `WeekPolicy` ( on ADR-0023): the default
+//! `WeekPolicy` (ADR-0023): the default
 //! keeps calendar-year YEARLY periods; the opt-in counts INTERVAL with
 //! BYWEEKNO in week-numbering years, as libical and Ical.Net do. Checked on
 //! the six shipmonk corpus cases that need it, against a brute force written

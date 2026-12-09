@@ -65,7 +65,7 @@ fn class_name(kind: core::ErrorKind) -> &'static str {
 
 /// The Python exception for a binding error: the class of its kind from
 /// `occur._errors`, built with the one-line message, the kind name and a
-/// dict of details .
+/// dict of details.
 fn pyerr(py: Python<'_>, e: BindingError) -> PyErr {
     let made = (|| -> PyResult<PyErr> {
         let cls = py.import("occur._errors")?.getattr(class_name(e.kind()))?;

@@ -235,7 +235,7 @@ fn bysetpos_per_period_before_count() {
     );
 }
 
-///.. and before UNTIL: the last weekday of February 2025 is Fri Feb 28
+/// And before UNTIL: the last weekday of February 2025 is Fri Feb 28
 /// 09:00, which is after UNTIL; BYSETPOS does not fall back to Feb 27.
 #[test]
 fn bysetpos_before_until() {

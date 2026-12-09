@@ -13,7 +13,7 @@
 //!   defaults to [`DEFAULT_COLLECTION_LIMIT`].
 //! - [`BindingError`] and [`ErrorKind`]: a one-line plain message first,
 //!   the property, rule part position and RFC reference in
-//!   [`BindingError::details`] .
+//!   [`BindingError::details`].
 //! - [`Set`]: a recurrence set with `iter`, `iter_rev`, `instances`,
 //!   `after` / `before` / `between` with an inclusive flag (as in
 //!   python-dateutil), `nth_or_end`, `contains`, `overrides` and `to_text`.
@@ -88,7 +88,7 @@ impl fmt::Display for ErrorKind {
     }
 }
 
-/// The detail behind a [`BindingError`]'s one-line message .
+/// The detail behind a [`BindingError`]'s one-line message.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Details {
     /// The full technical message, RFC and ADR references included (empty
@@ -746,10 +746,9 @@ impl Set {
         Ok(Collected { values, truncated })
     }
 
-    /// The instances with `lo <= key < hi` and their RECURRENCE-IDs (end
-    /// state, for the C ABI's `occur_set_between_instances`),
-    /// at most the collection limit; `truncated` says whether more were
-    /// left out.
+    /// The instances with `lo <= key < hi` and their RECURRENCE-IDs, for the
+    /// C ABI's `occur_set_between_instances`, at most the collection limit;
+    /// `truncated` says whether more were left out.
     pub fn between_instances(&self, lo: i64, hi: i64) -> Result<CollectedInstances> {
         let limit = self.options.limit;
         if hi <= lo {

@@ -739,7 +739,7 @@ impl Spec {
     }
 
     /// The number of values a time selector stands for (an empty list
-    /// stands for one value, 0, as before ).
+    /// stands for one value, 0).
     fn sel_len(&self, sel: Sel) -> u64 {
         match sel {
             Sel::One(_) => 1,
@@ -980,8 +980,8 @@ pub(crate) enum Sel {
 /// The times of a day-based period.
 const DAY_TIMES: [Sel; 3] = [Sel::Hours, Sel::Minutes, Sel::Seconds];
 
-/// One period's candidates in ascending civil order, without duplicates
-///: every pair of a day and a time, the
+/// One period's candidates in ascending civil order, without duplicates:
+/// every pair of a day and a time, the
 /// time split as hour x minute x second, or the BYSETPOS ranks of that
 /// product. Candidate `i` is computed from its rank, so a period of 32
 /// million candidates (a YEARLY rule with every BYMONTH, BYMONTHDAY,
@@ -1052,7 +1052,7 @@ impl Cands {
     /// Candidates `from..to` in order, stopping when `f` returns `false`.
     /// Without BYSETPOS the walk steps the day, hour, minute and second
     /// indexes like an odometer and computes a date only when the day
-    /// changes (incremental civil stepping, ).
+    /// changes (incremental civil stepping).
     pub(crate) fn walk(&self, s: &Spec, from: u64, to: u64, mut f: impl FnMut(DateTime) -> bool) {
         if from >= to {
             return;
@@ -1138,7 +1138,7 @@ impl Cands {
 }
 
 /// BYSETPOS over one period's sorted, de-duplicated candidates (ADR-0027):
-/// the construction before kept for the equality tests.
+/// the old construction, kept for the equality tests.
 #[cfg(test)]
 fn set_pos(c: Vec<DateTime>, pos: &[i16]) -> Vec<DateTime> {
     if pos.is_empty() {
@@ -1210,9 +1210,8 @@ pub(crate) struct Gen {
     /// periods step from their neighbour instead of from DTSTART
     /// (ADR-0055).
     last_month: (i64, i32, MonthId),
-    /// The BYSETPOS rank buffer, recycled from period to period (end
-    /// state, ); the cursors reserve its capacity when they
-    /// are built ([`Gen::reserve_picks`]).
+    /// The BYSETPOS rank buffer, recycled from period to period; the cursors
+    /// reserve its capacity when they are built ([`Gen::reserve_picks`]).
     spare: Vec<u64>,
     /// Build day-based periods as lists even where a bitmask applies (the
     /// equality tests compare the two).
@@ -1251,9 +1250,8 @@ impl Gen {
     /// of year `y` (FREQ=MONTHLY, `m` given) or in year `y` (FREQ=YEARLY,
     /// `m` = `None`), built by the same code as [`period`](Self::period)
     /// (days, then the time product, then BYSETPOS) for any month or year,
-    /// not only the rule's own periods. The Tier 1 period forms (end
-    /// state, `access.rs`) probe one month or year of every
-    /// shape with it.
+    /// not only the rule's own periods. The Tier 1 period forms in
+    /// `access.rs` probe one month or year of every shape with it.
     pub(crate) fn probe_len(&mut self, y: i32, m: Option<MonthId>) -> CalResult<u64> {
         let mask = self.use_mask();
         let picks = core::mem::take(&mut self.spare);
@@ -1625,7 +1623,7 @@ const RING: usize = 64;
 
 /// The forward cursor's buffer of instances found but not yet returned,
 /// ordered by key with one instance per key (the first one found wins, as
-/// `BTreeMap::entry(..).or_insert` did before ).
+/// `BTreeMap::entry(..).or_insert` does).
 ///
 /// While no more than [`RING`] wait, they sit in a fixed array, sorted, so
 /// a steady walk never allocates; the cursor materializes at most as many
@@ -1839,7 +1837,7 @@ impl Cursor {
     }
 
     /// Skip candidates before civil second `c` without materializing them
-    /// (a window start; ). Only for a cursor that
+    /// (a window start). Only for a cursor that
     /// does not apply COUNT, since skipped candidates are not counted.
     pub(crate) fn skipping_below(mut self, c: i64) -> Cursor {
         if !self.apply_count {
@@ -2377,7 +2375,7 @@ mod tests {
                     ..g.plan.clone()
                 };
                 let mut plain = Gen::new(plain_plan.clone());
-                // The day lists as built before .
+                // The day lists in the old, unmasked form.
                 let mut listed = Gen::new(plain_plan);
                 listed.no_mask = true;
                 for k in 0..30 {
