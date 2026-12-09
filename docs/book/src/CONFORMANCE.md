@@ -38,107 +38,107 @@ Produced by `scripts/conformance.sh` (ADR-0043) on the machine below.
 ## Test suites (`cargo test --workspace --all-features`)
 
 ```text
-     Running unittests src/lib.rs (target/debug/build/occur/b57ab5266bd73297/out/occur-b57ab5266bd73297)
+     Running unittests src/lib.rs (target/debug/build/occur/2dcf7ad7dd1b641a/out/occur-2dcf7ad7dd1b641a)
 test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/access.rs (target/debug/build/occur/0539dda47afd5bc4/out/access-0539dda47afd5bc4)
+     Running tests/access.rs (target/debug/build/occur/0614ae302c718ad0/out/access-0614ae302c718ad0)
 test result: ok. 11 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/alloc_free.rs (target/debug/build/occur/a34f4cfdff65b464/out/alloc_free-a34f4cfdff65b464)
+     Running tests/alloc_free.rs (target/debug/build/occur/635d176393afd1d8/out/alloc_free-635d176393afd1d8)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/analysis_budget.rs (target/debug/build/occur/8f2cda0a3e71ecf6/out/analysis_budget-8f2cda0a3e71ecf6)
+     Running tests/analysis_budget.rs (target/debug/build/occur/a683660b8fa85f3d/out/analysis_budget-a683660b8fa85f3d)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/api_end_state.rs (target/debug/build/occur/ad5b1d9dbe13761c/out/api_end_state-ad5b1d9dbe13761c)
+     Running tests/api_end_state.rs (target/debug/build/occur/d80f29481db473f5/out/api_end_state-d80f29481db473f5)
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/candidate_budget.rs (target/debug/build/occur/52faaeae48c79d4b/out/candidate_budget-52faaeae48c79d4b)
+     Running tests/candidate_budget.rs (target/debug/build/occur/d6af3bb48e29f9e4/out/candidate_budget-d6af3bb48e29f9e4)
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/closed_forms_corpus.rs (target/debug/build/occur/37a2661a1ce6b112/out/closed_forms_corpus-37a2661a1ce6b112)
+     Running tests/closed_forms_corpus.rs (target/debug/build/occur/620bb87721f7ccc5/out/closed_forms_corpus-620bb87721f7ccc5)
 test result: ok. 5 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/codecs.rs (target/debug/build/occur/cc169e8986476344/out/codecs-cc169e8986476344)
+     Running tests/codecs.rs (target/debug/build/occur/ac8ad20f58e19478/out/codecs-ac8ad20f58e19478)
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/collection_limit.rs (target/debug/build/occur/3c22c9ce16985396/out/collection_limit-3c22c9ce16985396)
+     Running tests/collection_limit.rs (target/debug/build/occur/6da7bff091cf03b7/out/collection_limit-6da7bff091cf03b7)
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/compat.rs (target/debug/build/occur/b9fb8816d6683bc6/out/compat-b9fb8816d6683bc6)
+     Running tests/compat.rs (target/debug/build/occur/49970eb103b1cd75/out/compat-49970eb103b1cd75)
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/dst.rs (target/debug/build/occur/e9391870d2b086ab/out/dst-e9391870d2b086ab)
+     Running tests/dst.rs (target/debug/build/occur/70b318eb7a6003eb/out/dst-70b318eb7a6003eb)
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/edge_cases.rs (target/debug/build/occur/ffdec366c412495e/out/edge_cases-ffdec366c412495e)
+     Running tests/edge_cases.rs (target/debug/build/occur/eb9e971ab62f4eea/out/edge_cases-eb9e971ab62f4eea)
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/fuzz_regressions.rs (target/debug/build/occur/3f2c591576c94c6e/out/fuzz_regressions-3f2c591576c94c6e)
+     Running tests/fuzz_regressions.rs (target/debug/build/occur/0ae00f6f72e2ef33/out/fuzz_regressions-0ae00f6f72e2ef33)
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/independent_oracle/main.rs (target/debug/build/occur/a9ef12098a0ff287/out/independent_oracle-a9ef12098a0ff287)
+     Running tests/independent_oracle/main.rs (target/debug/build/occur/c5afddb24d08a5f9/out/independent_oracle-c5afddb24d08a5f9)
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/interop.rs (target/debug/build/occur/0c46bb8700762a13/out/interop-0c46bb8700762a13)
+     Running tests/interop.rs (target/debug/build/occur/817e932abde79960/out/interop-817e932abde79960)
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/jscal.rs (target/debug/build/occur/555620341bd66f92/out/jscal-555620341bd66f92)
+     Running tests/jscal.rs (target/debug/build/occur/860709b5c205adcf/out/jscal-860709b5c205adcf)
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/overrides.rs (target/debug/build/occur/14bf8c10ed897556/out/overrides-14bf8c10ed897556)
+     Running tests/overrides.rs (target/debug/build/occur/f9d9cb0be8ff614d/out/overrides-f9d9cb0be8ff614d)
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/properties.rs (target/debug/build/occur/26d0810a39a47761/out/properties-26d0810a39a47761)
+     Running tests/properties.rs (target/debug/build/occur/204e7a35bfa074d1/out/properties-204e7a35bfa074d1)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/range_end.rs (target/debug/build/occur/29d72319c3e60708/out/range_end-29d72319c3e60708)
+     Running tests/range_end.rs (target/debug/build/occur/8975e3a66d477001/out/range_end-8975e3a66d477001)
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/regressions.rs (target/debug/build/occur/965a647677b8d585/out/regressions-965a647677b8d585)
+     Running tests/regressions.rs (target/debug/build/occur/9f1f68187bf06670/out/regressions-9f1f68187bf06670)
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/repo_policy.rs (target/debug/build/occur/a62be6e2cdbad468/out/repo_policy-a62be6e2cdbad468)
+     Running tests/repo_policy.rs (target/debug/build/occur/73c2c808e0c60979/out/repo_policy-73c2c808e0c60979)
 test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc7529_gregorian.rs (target/debug/build/occur/048ea3c3d747e5c0/out/rfc7529_gregorian-048ea3c3d747e5c0)
+     Running tests/rfc7529_gregorian.rs (target/debug/build/occur/fc149451cbb23675/out/rfc7529_gregorian-fc149451cbb23675)
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc_examples.rs (target/debug/build/occur/7cfed93e5a263715/out/rfc_examples-7cfed93e5a263715)
+     Running tests/rfc_examples.rs (target/debug/build/occur/ac25a9f1c75870f8/out/rfc_examples-ac25a9f1c75870f8)
 test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/set_semantics.rs (target/debug/build/occur/125702afca952545/out/set_semantics-125702afca952545)
+     Running tests/set_semantics.rs (target/debug/build/occur/b1187ba54e68a770/out/set_semantics-b1187ba54e68a770)
 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/slow_rules.rs (target/debug/build/occur/9b758ae473eb8945/out/slow_rules-9b758ae473eb8945)
+     Running tests/slow_rules.rs (target/debug/build/occur/eefa64c2d0f0583f/out/slow_rules-eefa64c2d0f0583f)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/strict_parsing.rs (target/debug/build/occur/bd969b23df88309a/out/strict_parsing-bd969b23df88309a)
+     Running tests/strict_parsing.rs (target/debug/build/occur/046ccf47f34eca26/out/strict_parsing-046ccf47f34eca26)
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/termination.rs (target/debug/build/occur/80e29be938dab97b/out/termination-80e29be938dab97b)
+     Running tests/termination.rs (target/debug/build/occur/85e22d413ccee78c/out/termination-85e22d413ccee78c)
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/vtimezone.rs (target/debug/build/occur/626be060b05e950b/out/vtimezone-626be060b05e950b)
+     Running tests/vtimezone.rs (target/debug/build/occur/23b0d7ad197d8550/out/vtimezone-23b0d7ad197d8550)
 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/week_policy.rs (target/debug/build/occur/21618ae84e7d5197/out/week_policy-21618ae84e7d5197)
+     Running tests/week_policy.rs (target/debug/build/occur/791c61a6d983e23d/out/week_policy-791c61a6d983e23d)
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-bench/3095a6e0c1ca3f40/out/occur_bench-3095a6e0c1ca3f40)
+     Running unittests src/lib.rs (target/debug/build/occur-bench/3e709e7c7d46ad5a/out/occur_bench-3e709e7c7d46ad5a)
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/ab.rs (target/debug/build/occur-bench/15c9823b39744da7/out/ab-15c9823b39744da7)
+     Running unittests src/ab.rs (target/debug/build/occur-bench/ba3af33e49cf821b/out/ab-ba3af33e49cf821b)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/main.rs (target/debug/build/occur-bench/3e795d5ab571640b/out/compare-3e795d5ab571640b)
+     Running unittests src/main.rs (target/debug/build/occur-bench/81089da28e97e0ee/out/compare-81089da28e97e0ee)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-bindings-core/45179cf4cb6861f0/out/occur_bindings_core-45179cf4cb6861f0)
+     Running unittests src/lib.rs (target/debug/build/occur-bindings-core/2466da00e830d65d/out/occur_bindings_core-2466da00e830d65d)
 test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/main.rs (target/debug/build/occur-cli/eda8d09eca543a36/out/occur-eda8d09eca543a36)
+     Running unittests src/main.rs (target/debug/build/occur-cli/5ca9ed4fd338e63b/out/occur-5ca9ed4fd338e63b)
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/exit_codes.rs (target/debug/build/occur-cli/d8e846508c66f8d5/out/exit_codes-d8e846508c66f8d5)
+     Running tests/exit_codes.rs (target/debug/build/occur-cli/d310ab9ff4b584e8/out/exit_codes-d310ab9ff4b584e8)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-ffi/667fb83ba697296d/out/occur_ffi-667fb83ba697296d)
+     Running unittests src/lib.rs (target/debug/build/occur-ffi/cc59a81e6f97657c/out/occur_ffi-cc59a81e6f97657c)
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/abi.rs (target/debug/build/occur-ffi/b41ea75b227753f0/out/abi-b41ea75b227753f0)
+     Running tests/abi.rs (target/debug/build/occur-ffi/a857d0515323ad38/out/abi-a857d0515323ad38)
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-icu/65ec5fffe87295fb/out/occur_icu-65ec5fffe87295fb)
+     Running unittests src/lib.rs (target/debug/build/occur-icu/569ea3564f129395/out/occur_icu-569ea3564f129395)
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/adoption.rs (target/debug/build/occur-icu/f477b0da642b511f/out/adoption-f477b0da642b511f)
+     Running tests/adoption.rs (target/debug/build/occur-icu/6cdeab85eb1f7e8b/out/adoption-6cdeab85eb1f7e8b)
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/conformance_v1.rs (target/debug/build/occur-icu/8b0b3446f1ff333a/out/conformance_v1-8b0b3446f1ff333a)
+     Running tests/conformance_v1.rs (target/debug/build/occur-icu/d86c8c08a1b072b3/out/conformance_v1-d86c8c08a1b072b3)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/corpus_compat.rs (target/debug/build/occur-icu/08a4fbda13ea6769/out/corpus_compat-08a4fbda13ea6769)
+     Running tests/corpus_compat.rs (target/debug/build/occur-icu/166faebf5f388c3c/out/corpus_compat-166faebf5f388c3c)
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/corpus_shipmonk.rs (target/debug/build/occur-icu/50dc98c9e7d7797b/out/corpus_shipmonk-50dc98c9e7d7797b)
+     Running tests/corpus_shipmonk.rs (target/debug/build/occur-icu/65d2358e9bc3f647/out/corpus_shipmonk-65d2358e9bc3f647)
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/fuzz_range_end.rs (target/debug/build/occur-icu/539b1ff97efd26dc/out/fuzz_range_end-539b1ff97efd26dc)
+     Running tests/fuzz_range_end.rs (target/debug/build/occur-icu/35cf523380aa7c15/out/fuzz_range_end-35cf523380aa7c15)
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/limits_differential.rs (target/debug/build/occur-icu/f1e499569dbd055d/out/limits_differential-f1e499569dbd055d)
+     Running tests/limits_differential.rs (target/debug/build/occur-icu/281693c1c39cd75a/out/limits_differential-281693c1c39cd75a)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/oracle_differential.rs (target/debug/build/occur-icu/1d1f8c9e2564dcec/out/oracle_differential-1d1f8c9e2564dcec)
+     Running tests/oracle_differential.rs (target/debug/build/occur-icu/990a05c33eed585f/out/oracle_differential-990a05c33eed585f)
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/properties.rs (target/debug/build/occur-icu/2d80b0d3e48a880b/out/properties-2d80b0d3e48a880b)
+     Running tests/properties.rs (target/debug/build/occur-icu/168a0991e69cdf52/out/properties-168a0991e69cdf52)
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/range_end.rs (target/debug/build/occur-icu/2f00be1a1d69f387/out/range_end-2f00be1a1d69f387)
+     Running tests/range_end.rs (target/debug/build/occur-icu/2f6791926adce358/out/range_end-2f6791926adce358)
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc7529.rs (target/debug/build/occur-icu/20b284a482f43d91/out/rfc7529-20b284a482f43d91)
+     Running tests/rfc7529.rs (target/debug/build/occur-icu/88f8dbfeadf91905/out/rfc7529-88f8dbfeadf91905)
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running tests/rfc7529_examples.rs (target/debug/build/occur-icu/c64cf7d47b372b92/out/rfc7529_examples-c64cf7d47b372b92)
+     Running tests/rfc7529_examples.rs (target/debug/build/occur-icu/5d8f91c26be95400/out/rfc7529_examples-5d8f91c26be95400)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-py/a480dd8aa530663a/out/_occur-a480dd8aa530663a)
+     Running unittests src/lib.rs (target/debug/build/occur-py/c995cc7ae2452475/out/_occur-c995cc7ae2452475)
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
-     Running unittests src/lib.rs (target/debug/build/occur-wasm/4c5003e852c90d7c/out/occur_wasm-4c5003e852c90d7c)
+     Running unittests src/lib.rs (target/debug/build/occur-wasm/7f727b81e4658fdf/out/occur_wasm-7f727b81e4658fdf)
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
    Doc-tests occur
 test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in <time>
@@ -384,7 +384,7 @@ wrote 63 ADRs, docs/DESIGN.md and docs/book/src
 ## links
 
 ```text
-4123 Total (in <time>)  1277 Unique  3335 OK  0 Errors  788 Excluded
+4124 Total (in <time>)  1278 Unique  3336 OK  0 Errors  788 Excluded
 
 ```
 
