@@ -6,43 +6,52 @@ Occur is pre-1.0: a 0.x minor version may break the API, and every break is
 listed here. Decisions are recorded here instead of in new ADRs, and existing
 ADRs are kept accurate in place.
 
-## Unreleased
+## 0.2.1 (2026-12-09)
 
-- Engine & metering: removed `Meter::unlimited` so all oracle expansions run
-  lazily through `oracle::OracleStream` under the caller's step budget.
-- Formal verification (`kani`): eliminated all 5 `*_weakened` harnesses; all 46
-  harnesses in `scripts/kani_run.sh` (split across 6 CI shards) verify their
-  full domains, using `>> 7 / 675` civil-seconds split (`src/civil.rs`),
-  division-free mod-7 `daily_byday_cycle`, and 8-entry constant-divisor
-  buckets for `div_rem_le_61` (`src/kernels.rs`).
-- Calendars (`occur-icu`): added a `sxtwl`-derived Chinese transition table
-  (`crates/occur-icu/src/chinese_sxtwl.rs`) covering extended years
-  `2100..=9999` (7,900/7,900 New Years and 37/37 leap months in `2101..=2200`
-  cross-checked exact against `sxtwl`).
-- Independent oracle: extended `tests/independent_oracle/` and added
-  `crates/occur-icu/tests/oracle_differential.rs`, covering all 9 arithmetic
-  `RSCALE` calendars + `SKIP`, `VTIMEZONE`, `GapPolicy::Skip`, multiple
-  `RRULE`s with `EXRULE` / `RDATE` / `EXDATE` interplay, all 7 `Compat`
-  presets, `conformance/v1` (4,870 preset-case comparisons), and the `expand`
-  and `compat` fuzz targets.
-- C ABI packaging: added `crates/occur-ffi/cmake/OccurConfigVersion.cmake.in`,
-  Windows MSVC install layout (`scripts/c_install.ps1` and Windows support in
-  `scripts/c_install.sh`), CMake consumer testing on Windows
-  (`scripts/c_smoke_msvc.ps1`), and the `c-package` CI matrix job on Linux,
-  macOS, and Windows.
-- Bindings & release workflow: set `occur-rrule` as the npm package name in
-  `crates/occur-wasm/package.json` (`"private": true`), standardized the
-  experimental bindings notice across READMEs and docs, and added
-  `python-dateutil` to `.github/workflows/release.yml`.
-- Benchmarks: ran the strict Apple Silicon (`arm64`) benchmark suite
-  (`compare --strict`, `ab`, and `scripts/bench_report.sh`) and recorded the
-  measured results in `docs/BENCHMARKS.md`, `docs/benchmark-rrule.md`, and
-  `docs/reference/benchmarks.md`.
-- Fuzzing (`limits`): the `ERROR: libFuzzer: deadly signal` crash on Linux
-  x86_64 in ci #18 (run 47813227179) could not be reproduced locally on macOS
-  arm64 because no Docker/Colima linux/amd64 container runtime could be
-  installed; it stays open pending PR/nightly CI reproduction or artifact
-  evidence.
+This is a maintenance release for `occur`, `occur-icu` and `occur-cli`, which
+all move to 0.2.1. Every other workspace crate moves in lockstep; only these
+three are published to crates.io and docs.rs.
+
+Oracle expansions run lazily through `OracleStream` under the caller's step
+budget. `Meter::unlimited` is gone, so `Strategy::Oracle` and the two analyses
+that previously ran outside the budget are now metered. Collecting calls can
+stop at a limit.
+
+`occur-icu` gains a `sxtwl`-derived Chinese lunar transition table for extended
+years 2100 to 9999. The cross-check matched 7,900 of 7,900 New Year dates and
+37 of 37 leap months in 2101 to 2200.
+
+Kernel proofs now cover the full domains. All 46 Kani harnesses verify with no
+weakened bounds, split across six CI shards that each finish in under 15
+minutes. The C ABI version 4 contract described in ADR-0057 is unchanged.
+
+The independent oracle now covers the nine arithmetic `RSCALE` calendars with
+`SKIP`, `VTIMEZONE`, `GapPolicy::Skip`, multiple `RRULE`s with `EXRULE`, `RDATE`
+and `EXDATE`, all seven `Compat` presets and the `conformance/v1` cases (4,870
+preset comparisons). The libical 4.0.8 differential was refreshed: 505 of 531
+rules agree modulo `DTSTART`, with 26 documented differences and 19 strict RFC
+5545 section 3.3.10 rejections.
+
+The C ABI package gained CMake version checking, a Windows MSVC install layout
+and an install-and-consume check on Linux, macOS and Windows. The WebAssembly
+package is named `occur-rrule` on npm. The C, Python and WebAssembly bindings
+remain experimental and unpublished.
+
+The strict Apple Silicon run recorded medians including 1.392 ms for 10y DAILY
+floating with the cursor, 0.035 ms for 10y MONTHLY;BYDAY=2TU,-1FR with the
+cursor and 0.067 ms for nth(100000) DAILY zoned through the closed form. The
+full table is in `docs/BENCHMARKS.md`.
+
+A `limits` fuzz crash reported by the fuzz smoke job in CI run 47813227179 was
+not reproduced. That job ran `sh scripts/fuzz_run.sh 60 120 120` on Linux
+x86_64 with cargo 1.102.0-nightly (17f7fa48a 2026-12-05). The script passed
+`-max_total_time`, `-max_len=512`, `-timeout` and `-rss_limit_mb=2048` without a
+fixed seed, and no minimized input was kept. A later seeded nightly run
+completed 742 `limits` inputs with exit 0. The crash is recorded as not
+reproduced, not as fixed.
+
+The user documentation was rewritten in current-tense language and the ADRs
+were updated in place; the ADR index remains ADR-0063.
 
 ## 0.2.0 (2026-12-06)
 
