@@ -10,12 +10,12 @@
 //! (scripts/fuzz_run.sh runs this target with `--sanitizer none`, like
 //! `slow`).
 //!
-//! Status: at the step budget counted periods, not candidates
-//! inside a period, and the full YEARLY product with BYSETPOS took about
-//! 1.07 s for `iter().take(4)` in an optimised test build. //! meters each candidate a period materializes, visits large periods lazily
-//! and applies BYSETPOS by rank, and the seed
-//! `fuzz/seeds/cartesian_dos/yearly-full-product-setpos` now passes; its
-//! stable replay is `cartesian_dos_inputs` in tests/fuzz_regressions.rs.
+//! The step budget counted periods, not candidates inside a period, and the
+//! full YEARLY product with BYSETPOS took about 1.07 s for `iter().take(4)`
+//! in an optimised test build. The library now meters each candidate a period
+//! materializes, visits large periods lazily and applies BYSETPOS by rank, so
+//! the seed `fuzz/seeds/cartesian_dos/yearly-full-product-setpos` now passes;
+//! its stable replay is `cartesian_dos_inputs` in tests/fuzz_regressions.rs.
 //!
 //! Shared by the `cartesian_dos` fuzz target and its replay.
 

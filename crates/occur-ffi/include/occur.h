@@ -221,7 +221,7 @@ const char *occur_last_error_kind(void);
 
 /*
  The last error on this thread as one plain line, without RFC or ADR
- references ; "" when there is none. Lifetime as
+ references; "" when there is none. Lifetime as
  `occur_last_error_kind`.
  */
 const char *occur_last_error_message(void);
@@ -234,8 +234,9 @@ const char *occur_last_error_message(void);
 const char *occur_last_error_detail(void);
 
 /*
- The iCalendar property the last error is about (`RRULE`, `DTSTART`,
-..), or NULL when unknown. Lifetime as `occur_last_error_kind`.
+ The iCalendar property the last error is about (`RRULE`, `DTSTART`, and
+ the other properties), or NULL when unknown. Lifetime as
+ `occur_last_error_kind`.
  */
 const char *occur_last_error_property(void);
 

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 /* Copyright (C) 2026 Deep Mehta */
 /*
- * The C test suite of the C ABI (ABI 4, 0.2.0 ). Built by
+ * The C test suite of the C ABI (ABI 4, 0.2.0). Built by
  * scripts/c_smoke.sh with -Wall -Wextra -Werror, linked once against the
  * static and once against the shared library, and run again under
  * AddressSanitizer + UndefinedBehaviorSanitizer and Valgrind when they

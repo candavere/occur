@@ -586,9 +586,9 @@ fn rfc7529_gregorian_examples_oracle_cursor_access() {
     );
 }
 
-/// Periods with more candidates than the cursor materializes at once (end
-/// state, lazy day x time products, intra-period key floors
-/// and ceilings, seeks inside a period, arithmetic BYSETPOS), across DST
+/// Periods with more candidates than the cursor materializes at once: lazy
+/// day x time products, intra-period key floors and ceilings, seeks inside
+/// a period, arithmetic BYSETPOS, across DST
 /// gaps (where a shifted candidate meets an existing one) and folds. The
 /// randomized generator rarely builds products this large.
 #[test]

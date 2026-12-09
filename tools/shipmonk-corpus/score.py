@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Deep Mehta
 """Score the occur CLI against the expected results of the shipmonk/rrule
-corpus under each compatibility preset ().
+corpus under each compatibility preset.
 
 Unlike run.py and triage.py (round 6), this script applies no rewrite to a
 case: no COUNT+1 emulation of a DTSTART policy, no lenient UNTIL, no added
@@ -17,7 +17,7 @@ Usage: score.py OCCUR_BIN OUT_JSON [CORPUS_ROOT ...]
   checkout at the pinned commit (tests/Corpus/data) adds the MPL-2.0 sets,
   which are never vendored.
   SCORE_PRESETS (comma-separated) picks the presets; "none" passes no
-  --compat flag, for a CLI built before .
+  --compat flag, for a CLI built before the compatibility presets existed.
 """
 import glob
 import json
@@ -43,7 +43,7 @@ RX_DT = re.compile(
 
 
 def occur(binary, text, limit, preset):
-    # "none" runs without --compat (a CLI from before ).
+    # "none" runs without --compat (a CLI from before the compatibility presets).
     args = [binary, "--limit", str(limit)] + ([] if preset == "none" else ["--compat", preset])
     try:
         p = subprocess.run(args, input=text.encode(), capture_output=True, timeout=TIMEOUT)

@@ -12,7 +12,7 @@
 //! ical.js are scored by `tools/shipmonk-corpus/score.py` only.
 //!
 //! The default is checked separately: with no compatibility setting each
-//! source passes as many cases as before . And every
+//! source passes as many cases as before. And every
 //! JSCalendar reference case passes under `Compat::rfc8984()`.
 
 use occur::options::{Compat, Options};
@@ -205,7 +205,8 @@ fn counts() -> BTreeMap<String, Vec<usize>> {
 
 /// Frozen: pass counts per vendored source under strict, libical, dateutil,
 /// rust-rrule, rrule-js, shipmonk and rfc8984. These are the numbers
-/// `tools/shipmonk-corpus/score.py` printed for the CLI on the /// tree; the test recomputes them through the library.
+/// `tools/shipmonk-corpus/score.py` printed for the CLI on this tree; the
+/// test recomputes them through the library.
 #[test]
 fn corpus_pass_counts_per_preset_are_frozen() {
     let want: BTreeMap<String, Vec<usize>> = [
@@ -223,9 +224,10 @@ fn corpus_pass_counts_per_preset_are_frozen() {
     assert_eq!(counts(), want);
 }
 
-/// The default is unchanged by with no `with_compat` at all,
-/// each vendored source passes exactly as many cases as before the
-/// policies existed (score.py with no `--compat` flag on the /// CLI: 299 of the vendored cases), and the same as `Compat::strict()`.
+/// The default is unchanged with no `with_compat` at all: each vendored
+/// source passes exactly as many cases as before the policies existed
+/// (score.py with no `--compat` flag on the CLI: 299 of the vendored
+/// cases), and the same as `Compat::strict()`.
 #[test]
 fn default_counts_are_unchanged() {
     let before: BTreeMap<&str, usize> = [

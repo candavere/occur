@@ -192,7 +192,7 @@ pub mod query {
 
 /// Layer 2: parsing and compatibility options and the step budget
 /// (ADR-0038, ADR-0063), and the compatibility policies with their presets
-/// ([`Compat`](options::Compat), ).
+/// ([`Compat`](options::Compat)).
 pub mod options {
     pub use crate::compat::{
         Compat, DtstartPolicy, EmptyPartsPolicy, ExrulePolicy, LeapSecondPolicy, UntilPolicy,
@@ -203,7 +203,7 @@ pub mod options {
 }
 
 /// Layer 2: the parts of an [`Error`], returned by
-/// [`Error::details`](crate::Error::details) .
+/// [`Error::details`](crate::Error::details).
 pub mod diagnostics {
     pub use crate::error::{Details, Message};
 }
@@ -220,7 +220,7 @@ pub mod spec {
 
     /// How missing rule parts are derived from DTSTART: ADR-0024 or
     /// RFC 8984 §4.3.3.1 (a field of
-    /// [`Compat`](crate::options::Compat), ).
+    /// [`Compat`](crate::options::Compat)).
     pub use crate::compat::InferencePolicy;
 
     /// RFC 7529 calendar systems for `RSCALE` (ADR-0030).
@@ -241,9 +241,8 @@ pub mod spec {
                 Json, from_jcal, from_json, to_jcal, to_jcal_property, to_json,
             };
         }
-        /// JSCalendar `RecurrenceRule` objects (RFC 8984 §4.3.3; end
-        /// state, ). One rule object only: Occur parses no
-        /// JSCalendar `Event`, `Task` or `Group`.
+        /// JSCalendar `RecurrenceRule` objects (RFC 8984 §4.3.3). One rule
+        /// object only: Occur parses no JSCalendar `Event`, `Task` or `Group`.
         pub mod jscal {
             pub use crate::codec::jscal::{
                 from_jscal, from_jscal_json, to_jscal, to_jscal_json, to_jscal_json_for,

@@ -65,8 +65,8 @@ pub(crate) fn add(_k: u64) {}
 /// The step budget of one public call (ADR-0063).
 ///
 /// Every period a walk visits is one step, the same unit as [`tick`]; a
-/// cursor period that materializes `n > 1` candidates costs `n` steps
-///, so a single period cannot outrun the budget. A
+/// cursor period that materializes `n > 1` candidates costs `n` steps, so
+/// a single period cannot outrun the budget. A
 /// call that is not a lazy iterator (`nth`, `between`, `contains`, the end
 /// reason, the collecting reverse iterators) gets a fresh meter holding
 /// [`Options::step_budget`](crate::options::Options::step_budget); the walks stop

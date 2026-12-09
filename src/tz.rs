@@ -221,8 +221,8 @@ pub fn civil_ceiling(tz: &TimeZone, k: i64) -> i64 {
     (k + max).max(k - H26)
 }
 
-/// The offset bracket around the instants a forward cursor is visiting
-///: every instant in `[lo, hi)` has offset
+/// The offset bracket around the instants a forward cursor is visiting:
+/// every instant in `[lo, hi)` has offset
 /// `off`, read from the zone's transitions with `to_offset`, `preceding`
 /// and `following`. Inside the bracket, away from its edges, the key bounds
 /// and the resolution of a local time need no zone lookup:

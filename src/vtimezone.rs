@@ -203,7 +203,7 @@ impl VTimeZone {
     ///
     /// The observance rules are walked under one step budget of
     /// [`DEFAULT_STEP_BUDGET`](crate::options::DEFAULT_STEP_BUDGET) steps for
-    /// the whole VTIMEZONE (; SECURITY.md); a
+    /// the whole VTIMEZONE (see SECURITY.md); a
     /// VTIMEZONE that needs more returns
     /// [`Error::StepBudgetExceeded`](crate::Error::StepBudgetExceeded).
     /// A VTIMEZONE read by

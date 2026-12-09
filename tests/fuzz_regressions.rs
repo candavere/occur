@@ -191,7 +191,9 @@ fn compat_inputs() {
 
 /// Cartesian-product inputs, including the full YEARLY product (about 32
 /// million candidates in one period, SECURITY.md). The
-/// `yearly-full-product-setpos` seed failed this check before /// (1.07 s for `iter().take(4)` against the 500 ms bound); intra-period
+/// `yearly-full-product-setpos` seed failed this check before candidate
+/// metering was added (1.07 s for `iter().take(4)` against the 500 ms bound);
+/// intra-period
 /// candidate metering and arithmetic BYSETPOS made it pass.
 #[test]
 fn cartesian_dos_inputs() {

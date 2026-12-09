@@ -32,7 +32,7 @@ test("Layer 1: parse(rule, dtstart) iterates the instances", () => {
   ]);
 });
 
-test("dtstart is required ", () => {
+test("dtstart is required", () => {
   throwsKind(() => parse("FREQ=DAILY"), "usage", /needs a dtstart/);
   throwsKind(() => parse("FREQ=DAILY", null), "usage", /never assumes/);
 });
@@ -60,7 +60,7 @@ test("bad options throw usage errors", () => {
   throwsKind(() => new RecurrenceSet(NY_DAILY, { stepBudget: 1.5 }), "usage", /stepBudget/);
 });
 
-test("errors: one plain line first, the detail in .details ", () => {
+test("errors: one plain line first, the detail in .details", () => {
   throwsKind(() => parse("FREQ=DAILY;;COUNT=2", "20260101T000000Z"), "rule");
   try {
     parse("FREQ=DAILY;;COUNT=2", "20260101T000000Z");

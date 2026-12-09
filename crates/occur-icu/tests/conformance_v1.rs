@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The public conformance suite (`conformance/v1/`, ) through
+//! The public conformance suite (`conformance/v1/`) through
 //! the library, under every `Compat` preset.
 //!
 //! `conformance/v1/runner.py` runs the same cases against the occur CLI

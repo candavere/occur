@@ -128,7 +128,7 @@ pub enum Strategy {
 }
 
 /// The default number of instances one collecting call of `occur-cli` or a
-/// language binding returns (; SECURITY.md).
+/// language binding returns (see SECURITY.md).
 ///
 /// The library's own collecting calls ([`RecurrenceSet::between`] and its
 /// variants) are bounded by the step budget alone. A front end that turns a
@@ -418,10 +418,9 @@ pub struct RecurrenceSet {
     /// The step budget of the active metered call, if one is in progress
     /// (ADR-0063). `None` on every value a caller holds.
     meter: Option<Meter>,
-    /// One plan per RRULE, built when the set is built or changed (end
-    /// state, ). Empty when building
-    /// them failed; [`plans`](Self::plans) then builds them again and
-    /// reports the error.
+    /// One plan per RRULE, built when the set is built or changed. Empty
+    /// when building them failed; [`plans`](Self::plans) then builds them
+    /// again and reports the error.
     plans: Arc<Vec<Plan>>,
     /// One plan per EXRULE, built with the RRULE plans.
     explans: Arc<Vec<Plan>>,
@@ -1234,9 +1233,9 @@ impl RecurrenceSet {
             v.truncate(cap);
             return Ok(v.into_iter().map(|(_, _, i)| i).collect());
         }
-        // THISANDFUTURE shifts every later instance by at most `max_shift`
-        //: the base walk starts near
-        // `lo - max_shift` instead of at DTSTART, within the step budget.
+        // THISANDFUTURE shifts every later instance by at most `max_shift`,
+        // so the base walk starts near `lo - max_shift` instead of at
+        // DTSTART, within the step budget.
         Ok(OverrideIter::from_key(self, Some(lo))?
             .skip_while(|i| i.start.key() < lo)
             .take_while(|i| i.start.key() < hi)
@@ -1961,8 +1960,7 @@ impl Iterator for RawIter {
 
 impl core::iter::FusedIterator for RawIter {}
 
-/// The keys of the set in order; see [`RecurrenceSet::iter_keys`] (end
-/// state, ).
+/// The keys of the set in order; see [`RecurrenceSet::iter_keys`].
 #[derive(Debug)]
 pub struct RawKeys(RawIter);
 
@@ -2384,7 +2382,8 @@ struct OverrideIter {
     /// RECURRENCE-IDs of the base instances that THISINSTANCE overrides
     /// (moved or cancelled) replace.
     singles: BTreeSet<i64>,
-    /// Sorted by start; taken from the front (/// a deque, so taking one is O(1) instead of shifting the rest).
+    /// Sorted by start; taken from the front of a deque, so taking one is
+    /// O(1) instead of shifting the rest.
     moved: VecDeque<Instance>,
     shifts: Vec<Shift>,
     kind: Kind,

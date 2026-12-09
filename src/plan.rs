@@ -109,14 +109,13 @@ pub(crate) struct Plan {
     pub meter: crate::steps::Meter,
     /// DTSTART is an instance even when the rule does not produce it
     /// (ADR-0009; `false` under `DtstartPolicy::OnlyIfMatching` and for an
-    /// EXRULE, ).
+    /// EXRULE).
     pub dtstart_always: bool,
 }
 
 /// The key of an UNTIL whose value type differs from DTSTART's, under
-/// [`UntilPolicy::LocalInStartZone`] or [`UntilPolicy::Lenient`] (end
-/// state, ). A mismatch the policy does not cover is the
-/// strict error.
+/// [`UntilPolicy::LocalInStartZone`] or [`UntilPolicy::Lenient`]. A mismatch
+/// the policy does not cover is the strict error.
 fn lenient_until_key(u: Until, k: &Kind, policy: UntilPolicy) -> Result<Option<i64>, Error> {
     let lenient = policy == UntilPolicy::Lenient;
     let local_in = |dt: DateTime, tz: &jiff::tz::TimeZone| -> Result<i64, Error> {
@@ -354,12 +353,10 @@ impl Plan {
     /// Whether the closed forms and the counted seeks of `access.rs` may
     /// answer for this plan. They are derived for Occur's default
     /// semantics, so a plan under a policy that changes which candidates
-    /// are members (or how DTSTART counts) takes the step-budgeted walk
-    ///.
+    /// are members (or how DTSTART counts) takes the step-budgeted walk.
     pub(crate) fn closed_forms_ok(&self) -> bool {
-        //: the closed forms are derived for
-        // calendar-year YEARLY periods, so week-numbering-year periods take
-        // the walk too.
+        // The closed forms are derived for calendar-year YEARLY periods, so
+        // week-numbering-year periods take the walk too.
         self.dtstart_always && !self.spec.never && !self.spec.week_years
     }
 
@@ -439,7 +436,7 @@ impl Plan {
     /// e.g. FREQ=MINUTELY;INTERVAL=7;BYHOUR=6,14,16;BYMINUTE=55,57;BYDAY=FR,
     /// where each time of day falls on only one weekday.
     ///
-    /// Metered (; SECURITY.md): every time of day
+    /// Metered (see SECURITY.md): every time of day
     /// and every day the analysis examines is one step of the plan's meter,
     /// so a joint analysis (up to one day's units plus 146,097 days) is
     /// charged to the call's `step_budget`. When the budget runs out the
@@ -499,8 +496,8 @@ impl Plan {
         let mut classes = vec![false; m.max(1) as usize];
         let mut n_classes = 0usize;
         // Only the times with u0 - t divisible by a can be reached, so the
-        // walk visits those alone (; the others were skipped
-        // by a remainder test inside the loop before).
+        // walk visits those alone; the others were skipped by a remainder
+        // test inside the loop.
         for t in (u0.rem_euclid(a)..per_day).step_by(a as usize) {
             if !steps.step() {
                 return true;

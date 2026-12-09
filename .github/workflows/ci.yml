@@ -326,7 +326,7 @@ jobs:
       # The docs page runs with both versions across the CI matrix.
       - run: python3 -m pip install pytest python-dateutil mypy maturin icalendar==6.3.2
       - run: sh scripts/vendor.sh
-      - name: C ABI tools for the header gate and Valgrind ()
+      - name: C ABI tools for the header gate and Valgrind
         uses: taiki-e/cache-cargo-install-action@v3
         with:
           tool: cbindgen@0.29.2
@@ -337,7 +337,7 @@ jobs:
         run: python3 conformance/v1/runner.py --impl "python3 conformance/v1/adapters/occur_cli.py --bin target/c/occur_c_cli" --presets strict,libical,dateutil,rust-rrule,rrule-js,shipmonk,rfc8984 --require A:strict,C:strict
       - run: sh scripts/py_test.sh
         timeout-minutes: 15
-      - name: JavaScript test packages (; test-only, never bundled)
+      - name: JavaScript test packages (test-only, never bundled)
         run: mkdir -p "$RUNNER_TEMP/js" && cd "$RUNNER_TEMP/js" && npm install --no-save --no-audit --no-fund rrule@2.8.1 typescript@5.9.3 temporal-polyfill@1.0.9
       - run: sh scripts/wasm_test.sh                # tsc, the Temporal round trip and the rrule.js comparison run here
         env:

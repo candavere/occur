@@ -9,7 +9,7 @@
 //! use, so options, errors and the collection limit mean the same in C:
 //!
 //! - Layer 1 first: `occur_parse(rule, dtstart, opts, &set)`; DTSTART is
-//!   required . `occur_set_parse` reads content
+//!   required. `occur_set_parse` reads content
 //!   lines.
 //! - Opaque handles with explicit ownership: `OccurOptions`, `OccurSet`
 //!   and `OccurIter` are created by the library and freed by the caller
@@ -20,7 +20,7 @@
 //! - Status codes: `OCCUR_SOME` (1) / `OCCUR_NONE` (0) or `OCCUR_OK` (0)
 //!   on success, a negative `OCCUR_ERR_*` code on failure. After a
 //!   failure the `occur_last_error_*` getters give the error's kind, a
-//!   one-line message, and its details .
+//!   one-line message, and its details.
 //! - Results come back in caller-provided structs and arrays
 //!   (`OccurInstance`, `occur_set_between`) or through iterator handles
 //!   (`occur_iter_new`, `occur_set_iter_rev`).
@@ -393,7 +393,7 @@ pub extern "C" fn occur_last_error_kind() -> *const c_char {
 }
 
 /// The last error on this thread as one plain line, without RFC or ADR
-/// references ; "" when there is none. Lifetime as
+/// references; "" when there is none. Lifetime as
 /// `occur_last_error_kind`.
 #[unsafe(no_mangle)]
 pub extern "C" fn occur_last_error_message() -> *const c_char {
@@ -408,8 +408,9 @@ pub extern "C" fn occur_last_error_detail() -> *const c_char {
     last(|e| e.map_or(c"".as_ptr(), |e| e.detail.as_ptr()))
 }
 
-/// The iCalendar property the last error is about (`RRULE`, `DTSTART`,
-///..), or NULL when unknown. Lifetime as `occur_last_error_kind`.
+/// The iCalendar property the last error is about (`RRULE`, `DTSTART`, and
+/// the other properties), or NULL when unknown. Lifetime as
+/// `occur_last_error_kind`.
 #[unsafe(no_mangle)]
 pub extern "C" fn occur_last_error_property() -> *const c_char {
     last(|e| {
