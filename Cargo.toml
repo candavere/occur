@@ -8,7 +8,7 @@ resolver = "3"
 [package]
 name = "occur"
 authors = ["Deep Mehta"]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 # One MSRV for every crate, forced by proptest 1.12 and icu_calendar 2.4
 # (both publish rust-version 1.88).
