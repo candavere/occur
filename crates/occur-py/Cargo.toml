@@ -3,7 +3,7 @@
 [package]
 name = "occur-py"
 authors = ["Deep Mehta"]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -23,7 +23,7 @@ crate-type = ["cdylib"]
 # Python goes through the shared binding layer, never
 # through occur-ffi. The version requirement next to the path is what an
 # sdist build resolves when the path is not there.
-occur-bindings-core = { version = "0.2.0", path = "../occur-bindings-core" }
+occur-bindings-core = { version = "0.2.1", path = "../occur-bindings-core" }
 # abi3-py39: one wheel for CPython 3.9 and later. `extension-module` is not
 # a Cargo feature here, so `cargo test --workspace` links against libpython;
 # maturin turns it on for wheels (pyproject.toml, [tool.maturin] features).

@@ -3,7 +3,7 @@
 [package]
 name = "occur-icu"
 authors = ["Deep Mehta"]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
@@ -25,7 +25,7 @@ include = [
 # ADR-0040: no_std + alloc; `std` is opt-in and only forwards to
 # occur. Without default features on occur, the embedding crate chooses
 # whether the bundled tzdb comes along (occur's `bundled-tzdb`).
-occur = { path = "../..", version = "0.2.0", default-features = false, features = ["alloc"] }
+occur = { path = "../..", version = "0.2.1", default-features = false, features = ["alloc"] }
 # ADR-0030: non-Gregorian calendars come from ICU4X, never hand-rolled.
 icu_calendar = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 
