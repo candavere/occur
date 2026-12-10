@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 Deep Mehta
-//! The 0.2.0 API cleanup (CHANGELOG "0.2.1"): auto
+//! The 0.2.0 API cleanup (CHANGELOG "0.2.0"): auto
 //! traits of the iterators, `Error::kind`, `FromStr` and canonical equality
 //! for `Rule`, an exhaustive `Weekday`, and cancelled overrides
 //! (ADR-0036, ADR-0037).
