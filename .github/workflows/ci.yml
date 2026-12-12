@@ -330,7 +330,7 @@ jobs:
         uses: taiki-e/cache-cargo-install-action@v3
         with:
           tool: cbindgen@0.29.2
-      - run: sudo apt-get install -y valgrind
+      - run: sudo apt-get update && sudo apt-get install -y valgrind
       - run: sh scripts/gen_c_header.sh --check     # the checked-in occur.h is what cbindgen generates
       - run: sh scripts/c_smoke.sh                  # static + shared, ASan/UBSan, Valgrind, pkg-config, CMake
       - name: conformance/v1 through the C ABI
