@@ -38,7 +38,7 @@ distributed.
 | rrule.js | `--node-modules DIR` with `rrule` (`npm install rrule@2.8.1` in `$OUT/node`) | 2.8.1 |
 | rrule-temporal | the same `--node-modules DIR` with `rrule-temporal` | 2.3.0 |
 | rust-rrule | `--rust-rrule BIN`, built from `tools/diff/rust-rrule/` | rrule 0.14.0 |
-| libical | `--libical BIN`, built from `adapters/libical_set.c` | 3.0.20 (Debian) |
+| libical | `--libical BIN`, built from `adapters/libical_set.c` | 4.0.9 (local build) |
 | RFC 8984 | nothing: Occur's own `--to-jscal` / `--from-jscal` | this tree |
 
 Python 3.9 or later (for `zoneinfo`) and Node.js 18 or later. A missing
@@ -53,7 +53,8 @@ target directory outside the tree, so no `target/` appears under `tools/`:
 # OUT is any directory outside the tree, for example a temporary one.
 cargo build --release --locked --manifest-path tools/diff/rust-rrule/Cargo.toml \
   --target-dir "$OUT/rust-rrule"
-cc -O1 -o "$OUT/libical_set" tools/diff/adapters/libical_set.c $(pkg-config --cflags --libs libical)
+cc -O1 -o "$OUT/libical_set" tools/diff/adapters/libical_set.c $(pkg-config --cflags --libs libical) \
+  -Wl,-rpath,"$(pkg-config --variable=libdir libical)"
 ```
 
 ## Running
@@ -94,7 +95,8 @@ prints the cases alone, one JSON line each.
 ## Results
 
 One seeded batch per implementation: seed 20261203, 200 cases, first 30
-instances, run on 2026-12-03 (Linux aarch64) against this tree's CLI.
+instances. The libical row was rerun against libical 4.0.9 on macOS arm64;
+the other rows were run on 2026-12-03 (Linux aarch64).
 
 | Implementation | Occur preset | Agree | Differ | Occur rejects | Other rejects | Differ by class |
 |---|---|---:|---:|---:|---:|---|
@@ -102,7 +104,7 @@ instances, run on 2026-12-03 (Linux aarch64) against this tree's CLI.
 | rrule.js 2.8.1 | `rrule-js` | 172 | 28 | 0 | 0 | dst 16, rrulejs-until 11, setpos-first-period 1 |
 | rrule-temporal 2.3.0 | `strict` (no preset) | 115 | 81 | 0 | 4 | dtstart 74, dst 7 |
 | rust-rrule (rrule 0.14.0) | `rust-rrule` | 189 | 5 | 0 | 6 | rdate-duplicate 3, duplicate 1, setpos-first-period 1 |
-| libical 3.0.20 | `libical` | 171 | 28 | 0 | 1 | libical-weekly-bysetpos 7, libical-bysetpos 6, libical-gap-shift 5, dst 4, rdate-duplicate 3, dtstart 1, unclassified 2 |
+| libical 4.0.9 | `libical` | 198 | 1 | 0 | 1 | dst 1 |
 | RFC 8984 round trip | `strict` | 200 | 0 | 0 | 0 | |
 
 Every row adds up to 200. Occur rejected none of the 200 cases. The case

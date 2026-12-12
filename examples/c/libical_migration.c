@@ -3,19 +3,21 @@
 /*
  * Migrating a libical recurrence loop to the Occur C ABI. Built and run by
  * scripts/c_smoke.sh; libical itself is not
- * needed (its code is shown in comments, from libical 3's public API).
+ * needed (its code is shown in comments, from libical 4.0.9's public API).
  *
  * libical:
  *
- *   struct icalrecurrencetype recur =
- *       icalrecurrencetype_from_string("FREQ=MONTHLY;BYDAY=-1FR;COUNT=4");
+ *   struct icalrecurrencetype *recur =
+ *       icalrecurrencetype_new_from_string("FREQ=MONTHLY;BYDAY=-1FR;COUNT=4");
  *   struct icaltimetype start = icaltime_from_string("20260130T170000");
- *   start.zone = icaltimezone_get_builtin_timezone("Europe/Berlin");
+ *   start = icaltime_set_timezone(&start,
+ *       icaltimezone_get_builtin_timezone("Europe/Berlin"));
  *   icalrecur_iterator *ritr = icalrecur_iterator_new(recur, start);
  *   struct icaltimetype next;
  *   while (!icaltime_is_null_time(next = icalrecur_iterator_next(ritr)))
  *       printf("%s\n", icaltime_as_ical_string(next));
  *   icalrecur_iterator_free(ritr);
+ *   icalrecurrencetype_unref(recur);
  *
  * Occur: the rule and DTSTART go in as strings (TZID in the DTSTART
  * value), the iterator gives RFC 3339 text or an OccurInstance with the

@@ -50,7 +50,7 @@ CLASSES = {
     "duplicate": f"{DOC}#what-the-presets-do-not-emulate (DuplicatePreGap)",
     "rdate-duplicate": f"{DOC}#differential-harnesses-toolsdiff (an RDATE equal to an RRULE instance returned twice; checked: the repeated instant is an RDATE value)",
     "libical-bysetpos": f"{DOC}#the-shipmonkrrule-corpus (libical bug list: BYSETPOS beyond a DAILY or HOURLY period; by rule shape, with Occur's list contained in libical's)",
-    "libical-weekly-bysetpos": f"{DOC}#differential-harnesses-toolsdiff (libical 3.0.20 does not apply BYSETPOS with FREQ=WEEKLY; checked: every Occur instance up to libical's last one is in libical's list)",
+    "libical-weekly-bysetpos": f"{DOC}#differential-harnesses-toolsdiff (BYSETPOS with FREQ=WEEKLY, seen with libical 3.0.20; not observed with libical 4.0.9; checked: every Occur instance up to libical's last one is in libical's list)",
     "libical-gap-shift": f"{DOC}#differential-harnesses-toolsdiff (libical moves an instance's wall clock forward by the zone's DST gap where RFC 5545 gives the plain time; checked on wall clocks: same dates, each differing time later by exactly 30 or 60 minutes)",
     "rrulejs-until": f"{DOC}#differential-harnesses-toolsdiff (rrule.js compares a UTC UNTIL with the wall clock of a TZID DTSTART; checked: Occur's set without UNTIL, cut at UNTIL's digits read as wall clock, plus the RDATEs, gives rrule.js's answer)",
     "rfc8984-inference": f"{DOC}#missing-month-or-weekday-rfc-8984-against-adr-0024 (checked: the original set under the rfc8984 preset gives the round trip's answer)",

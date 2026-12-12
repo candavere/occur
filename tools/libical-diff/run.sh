@@ -16,14 +16,17 @@ if ! pkg-config --exists icu-i18n 2>/dev/null && command -v brew >/dev/null 2>&1
     export PKG_CONFIG_PATH
   fi
 fi
+# Embed the library directory so the helper loads a locally installed libical
+# (for example under $HOME/.local) even when a parent process strips DYLD_*.
+LIBICAL_LIBDIR=$(pkg-config --variable=libdir libical)
 # shellcheck disable=SC2046 # pkg-config prints several flags that must split into separate words
-gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical)
+gcc -O2 -o "$TARGET_DIR/libical_expand" tools/libical-diff/libical_expand.c $(pkg-config --cflags --libs libical) -Wl,-rpath,"$LIBICAL_LIBDIR"
 cargo build $OFFLINE --release -p occur-cli
 mkdir -p tools/libical-diff
 RES=$(python3 tools/libical-diff/compare.py "$TARGET_DIR/release/occur" "$TARGET_DIR/libical_expand" "$CASES" "$SEED" tools/libical-diff/last-run.json)
 mkdir -p docs/verification
 {
-  echo "libical differential, seed $SEED, $CASES random floating rules, first 12 instances each"
+  echo "libical differential (libical $(pkg-config --modversion libical)), seed $SEED, $CASES random floating rules, first 12 instances each"
   echo "Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt."
   echo "$RES"
 } > docs/verification/libical-diff.txt

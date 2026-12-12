@@ -13,7 +13,7 @@ Verification spans stable Rust, MSRV 1.88, nightly fuzzing, Kani, mdBook, wasm-b
 
 ## Decision
 
-No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt). Pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, cbindgen 0.29.2, mdBook 0.5.4, lychee 0.24.2, actionlint 1.7.12, cargo-fuzz 0.13.2 (nightly-2026-12-07 in fuzz-smoke), and libical 3.0.20; the MSRV check uses toolchain 1.88. Missing optional tools report not run rather than inventing results. `docs/verification/kani-run.txt` and `docs/verification/msrv-run.txt` record the Kani and MSRV runs against the current tree.
+No `rust-toolchain.toml` pins the Rust toolchain; CI installs current stable (with clippy and rustfmt). Pinned tools are Kani 0.68.0, wasm-bindgen-cli 0.2.130, cbindgen 0.29.2, mdBook 0.5.4, lychee 0.24.2, actionlint 1.7.12, cargo-fuzz 0.13.2 (nightly-2026-12-07 in fuzz-smoke), and libical 4.0.9; the MSRV check uses toolchain 1.88. Missing optional tools report not run rather than inventing results. `docs/verification/kani-run.txt` and `docs/verification/msrv-run.txt` record the Kani and MSRV runs against the current tree.
 
 ## Consequences
 

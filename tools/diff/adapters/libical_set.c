@@ -18,7 +18,13 @@
 static time_t *starts = NULL;
 static size_t count = 0, cap = 0;
 
-static void collect(icalcomponent *c, struct icaltime_span *span, void *data) {
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+/* libical 4 made the recurrence span passed to the callback const. */
+#define ICAL_SPAN_ARG const struct icaltime_span *
+#else
+#define ICAL_SPAN_ARG struct icaltime_span *
+#endif
+static void collect(icalcomponent *c, ICAL_SPAN_ARG span, void *data) {
     (void)c; (void)data;
     if (count == cap) {
         cap = cap ? cap * 2 : 4096;
@@ -46,20 +52,33 @@ int main(int argc, char **argv) {
     struct icaltimetype start = icaltime_from_string(argv[2]);
     if (icaltime_is_null_time(start)) { fprintf(stderr, "bad DTSTART\n"); return 3; }
     start = icaltime_set_timezone(&start, zone);
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+    /* libical 4 returns a refcounted pointer where 3 returned a struct. */
+    struct icalrecurrencetype *rec = icalrecurrencetype_new_from_string(argv[3]);
+    if (!rec || rec->freq == ICAL_NO_RECURRENCE) {
+        if (rec) icalrecurrencetype_unref(rec);
+        fprintf(stderr, "bad RRULE\n");
+        return 3;
+    }
+#else
     struct icalrecurrencetype rec = icalrecurrencetype_from_string(argv[3]);
     if (rec.freq == ICAL_NO_RECURRENCE) { fprintf(stderr, "bad RRULE\n"); return 3; }
+#endif
     int n = atoi(argv[4]);
     icalcomponent *ev = icalcomponent_new_vevent();
     icalproperty *p = icalproperty_new_dtstart(start);
     if (zone && strcmp(tzid, "UTC") != 0) icalproperty_add_parameter(p, icalparameter_new_tzid(tzid));
     icalcomponent_add_property(ev, p);
     icalcomponent_add_property(ev, icalproperty_new_rrule(rec));
+#if defined(ICAL_MAJOR_VERSION) && ICAL_MAJOR_VERSION >= 4
+    icalrecurrencetype_unref(rec); /* icalproperty_new_rrule keeps its own copy */
+#endif
     for (int i = 5; i < argc; i++) {
         struct icaltimetype t = icaltime_from_string(argv[i] + 2);
         if (icaltime_is_null_time(t)) { fprintf(stderr, "bad value %s\n", argv[i]); return 3; }
         t = icaltime_set_timezone(&t, zone);
         /* A value in a named zone is converted to UTC by libical itself
-         * (icaltime_convert_to_zone): libical 3.0 reads an RDATE or EXDATE
+         * (icaltime_convert_to_zone): libical reads an RDATE or EXDATE
          * property built here as UTC regardless of its TZID parameter, so
          * the value is given in UTC instead. */
         int named = zone && strcmp(tzid, "UTC") != 0;

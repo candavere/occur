@@ -1,4 +1,4 @@
-libical differential, seed 7, 600 random floating rules, first 12 instances each
+libical differential (libical 4.0.9), seed 7, 600 random floating rules, first 12 instances each
 Every non-agreeing case is classified by ADR in docs/verification/libical-diff.txt.
 {"cases": 600, "agree": 147, "first_only": 358, "differ": 26, "occur_error": 19, "libical_error": 50}
   differ -> ADR-0023 (rule shape): 1

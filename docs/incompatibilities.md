@@ -6,10 +6,10 @@ Every item below has a command you can run and the output it gave when this
 page was written (December 2026). `occur` is the CLI built from this
 tree (`cargo build --release -p occur-cli`, binary `target/release/occur`).
 
-## libical 4.0.8
+## libical 4.0.9
 
 `tools/libical-diff/run.sh` expands 600 random floating rules (seed 7, first
-12 instances each) with Occur and with libical 4.0.8 (`tools/libical-diff/libical_expand.c`
+12 instances each) with Occur and with libical 4.0.9 (`tools/libical-diff/libical_expand.c`
 supports both libical 3.x and 4.x) and classifies every
 disagreement ([verification/libical-diff.txt](verification/libical-diff.txt)):
 
@@ -411,15 +411,18 @@ beyond the sections above:
   twice ([above](#the-rrule-crate-rust-rrule-0140)), and returns an RDATE
   that equals an RRULE instance twice. RFC 5545 section 3.8.5.2 says the
   set has no duplicates; Occur returns it once.
-- **libical 3.0.20**, beyond the floating differential above: it returns an
-  RDATE that equals an RRULE instance twice; it does not apply BYSETPOS with
-  FREQ=WEEKLY; it moves wall clocks forward by the zone's DST gap where RFC
-  5545 gives the plain time (a DTSTART in a gap carries the moved time to
-  every instance, and some other instances move as well, for example a
-  November instance of a rule whose DTSTART is near a March change; the
-  harness checks the size of the move, not its cause); it takes the second pass of a repeated hour; and an unbounded
-  HOURLY rule across Lord Howe's 30-minute fold repeats one instant without
-  end (the harness stops it after 30 s and counts a reject).
+- **libical 4.0.9**, beyond the floating differential above: in the seeded
+  zoned batch (seed 20261203, 200 cases) 198 cases agree, one differs in a
+  wall clock near a DST change (a heuristic, not an output check) and one
+  rule is rejected by libical. The seed-5 batch (300 cases) has 296
+  agreements, one checked DST gap shift, one other DST difference and one
+  unexplained difference. libical still moves some wall clocks forward by
+  the zone's DST gap where RFC 5545 gives the plain time; the harness checks
+  the size of the move, not its cause. The behaviours recorded for libical
+  3.0.20, an RDATE equal to an RRULE instance returned twice, BYSETPOS not
+  applied with FREQ=WEEKLY, the second pass of a repeated hour and an
+  unbounded HOURLY rule repeating one Lord Howe instant without end, did
+  not occur in these 4.0.9 batches.
 - **RFC 8984 round trip** (`--to-jscal`, then `--from-jscal`): every case
   of the batch gives the strict answer.
 

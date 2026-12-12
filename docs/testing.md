@@ -109,7 +109,7 @@ documents that report them are produced.
   and the independent oracle) and `cartesian_dos` share their checks with
   `tests/fuzz_regressions.rs`, which replays their seeds on stable.
 - **libical differential**: random rules expanded by Occur and libical
-  3.0.20, every difference traced to a decision record
+  4.0.9, every difference traced to a decision record
   ([tools/libical-diff/](../tools/libical-diff/run.sh)).
 - **Calendar cross-checks** against libraries that do not use ICU4X (sxtwl,
   pyluach, convertdate).
