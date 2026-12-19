@@ -363,6 +363,19 @@ pub(crate) fn parse_single(line: &str, name: &str, zones: &Zones) -> Result<Stam
     if cl.value.contains(',') {
         return Err(Error::value(format!("{name} takes a single value")));
     }
+    if name == "DTSTART"
+        && cl.param("VALUE").is_none()
+        && cl.param("TZID").is_none()
+        && cl.value.len() == 8
+        && parse_date(&cl.value).is_ok()
+    {
+        return Err(Error::value(format!(
+            "DTSTART date-only value '{}' requires VALUE=DATE; \
+             use 'DTSTART;VALUE=DATE:{}'",
+            cl.value, cl.value
+        ))
+        .with_rfc("RFC 5545 §3.2.20"));
+    }
     parse_stamp(&cl.value, &vt, cl.param("TZID"), zones)
 }
 

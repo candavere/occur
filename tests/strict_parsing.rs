@@ -8,6 +8,49 @@ use occur::civil::Weekday;
 use occur::sets::RecurrenceSet;
 use occur::spec::codec::RecurParts;
 
+/// Issue #7: a date-only DTSTART must declare VALUE=DATE, with an
+/// actionable diagnostic for the omitted parameter.
+#[test]
+fn date_only_dtstart_requires_value_date() {
+    let expected = "invalid value: DTSTART date-only value '20261207' requires VALUE=DATE; \
+                    use 'DTSTART;VALUE=DATE:20261207'";
+    let e = RecurrenceSet::parse("DTSTART:20261207\nRRULE:FREQ=WEEKLY;BYDAY=MO").unwrap_err();
+    assert_eq!(e.to_string(), expected);
+    assert_eq!(e.kind(), occur::ErrorKind::Value);
+    assert_eq!(e.details().property, Some("DTSTART"));
+    assert_eq!(e.details().rfc.as_deref(), Some("RFC 5545 §3.2.20"));
+
+    for start in ["20261207", "DTSTART:20261207", "dtstart:20261207"] {
+        let e = occur::sets::parse_dtstart(start).unwrap_err();
+        assert_eq!(e.to_string(), expected);
+    }
+    let e = occur::next("FREQ=WEEKLY;BYDAY=MO", "20261207", 3).unwrap_err();
+    assert_eq!(e.to_string(), expected);
+}
+
+/// The missing-VALUE hint applies only to valid dates without a TZID or
+/// explicit value type; other malformed starts keep their own errors.
+#[test]
+fn date_only_dtstart_hint_is_targeted() {
+    for start in [
+        "DTSTART:20260230",
+        "DTSTART:2026120",
+        "DTSTART:2026120x",
+        "DTSTART:20261207Z",
+        "DTSTART:20261207T",
+        "DTSTART;VALUE=DATE-TIME:20261207",
+        "DTSTART;VALUE=UNKNOWN:20261207",
+        "DTSTART;TZID=America/Chicago:20261207",
+        "DTSTART;VALUE=DATE;TZID=America/Chicago:20261207",
+    ] {
+        let e = occur::sets::parse_dtstart(start).unwrap_err();
+        assert!(
+            !e.to_string().contains("requires VALUE=DATE"),
+            "{start}: {e}"
+        );
+    }
+}
+
 /// `RRULE:` is a property name, and property names are case-insensitive
 /// (RFC 5545 §3.1). 0.1.1 stripped only the upper-case form, so
 /// `rrule:FREQ=DAILY` failed with "rule part 'rrule:FREQ' ...".

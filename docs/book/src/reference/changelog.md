@@ -6,6 +6,13 @@ Occur is pre-1.0: a 0.x minor version may break the API, and every break is
 listed here. Decisions are recorded here instead of in new ADRs, and existing
 ADRs are kept accurate in place.
 
+## Unreleased
+
+Date-only `DTSTART` values missing `VALUE=DATE` now report the required
+parameter and corrected syntax (#7). Parsing remains strict: RFC 5545
+defaults `DTSTART` to `DATE-TIME`. The guide includes an all-day weekly
+example, covered by regression tests.
+
 ## 0.2.1 (2026-12-09)
 
 This is a maintenance release for `occur`, `occur-icu` and `occur-cli`, which
