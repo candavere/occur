@@ -30,7 +30,11 @@ case "$(uname -s)" in
     ;;
 esac
 # Built as an extension module (no libpython link), as maturin builds it.
-PYO3_BUILD_EXTENSION_MODULE=1 PYO3_PYTHON="$PYTHON" cargo build $OFFLINE --release -p occur-py
+# Use the interpreter's absolute path so PyO3 invalidates cached linker
+# settings when setup-python selects a different patch release on CI.
+PYO3_PYTHON=$("$PYTHON" -c 'import sys; print(sys.executable)')
+export PYO3_PYTHON
+PYO3_BUILD_EXTENSION_MODULE=1 cargo build $OFFLINE --release -p occur-py
 OUT="$TARGET_DIR/py"
 rm -rf "$OUT/occur"
 mkdir -p "$OUT"

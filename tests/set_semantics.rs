@@ -177,6 +177,37 @@ fn date_dtstart() {
     assert!(RecurrenceSet::parse("DTSTART;VALUE=DATE:20250101\nRRULE:FREQ=HOURLY").is_err());
 }
 
+/// Issue #7 with the required VALUE=DATE: weekly Mondays stay dates,
+/// including after serialization. The issue's zoned example still works.
+#[test]
+fn issue_7_date_only_weekly_mondays() {
+    let text = "DTSTART;VALUE=DATE:20261207\nRRULE:FREQ=WEEKLY;BYDAY=MO";
+    let s = set(text);
+    let dates = common::agree_set(&s, 3);
+    assert!(
+        dates
+            .iter()
+            .all(|d| matches!(d, occur::Occurrence::Date(_)))
+    );
+    let want = strs(&["2026-12-07", "2026-12-14", "2026-12-21"]);
+    assert_eq!(
+        dates.iter().map(ToString::to_string).collect::<Vec<_>>(),
+        want
+    );
+    assert_eq!(agree(&s.to_ics_lines().unwrap().join("\n"), 3), want);
+    assert_eq!(
+        agree(
+            "DTSTART;TZID=America/Chicago:20261207T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO",
+            3,
+        ),
+        strs(&[
+            "2026-12-07T10:00:00-06:00",
+            "2026-12-14T10:00:00-06:00",
+            "2026-12-21T10:00:00-06:00",
+        ])
+    );
+}
+
 /// No RRULE: the set is DTSTART plus RDATEs minus EXDATEs.
 #[test]
 fn no_rrule() {

@@ -646,7 +646,7 @@
   },
   "php-rrule-invalid-053": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '20060624' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:20060624'",
    "outcome": "occur-rejects"
   },
   "php-rrule-invalid-057": {
@@ -666,27 +666,27 @@
   },
   "php-rrule-invalid-061": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '19970512'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '19970512' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:19970512'",
    "outcome": "occur-rejects"
   },
   "php-rrule-invalid-063": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '20060624' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:20060624'",
    "outcome": "occur-rejects"
   },
   "php-rrule-invalid-064": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '20060624' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:20060624'",
    "outcome": "occur-rejects"
   },
   "php-rrule-invalid-065": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '20060624' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:20060624'",
    "outcome": "occur-rejects"
   },
   "php-rrule-invalid-066": {
    "class": "datetime-syntax",
-   "detail": "InvalidValueError: invalid value: bad DATE-TIME '20060624'",
+   "detail": "InvalidValueError: invalid value: DTSTART date-only value '20060624' requires VALUE=DATE; use 'DTSTART;VALUE=DATE:20060624'",
    "outcome": "occur-rejects"
   },
   "rfc7529-examples-001": {
