@@ -52,11 +52,11 @@ takes:
 | `"DTSTART;TZID=Europe/Berlin:20260105T090000"` | the whole content line |
 | `occur::sets::Stamp`, `occur::civil::Date`, `occur::civil::DateTime` | typed values |
 
-A date-only start in iCalendar text must include `VALUE=DATE`. Without it, `DTSTART` defaults
-to `DATE-TIME`, so `DTSTART:20261207` is rejected (RFC 5545 §3.2.20 and
-§3.8.2.4). For an all-day recurrence every Monday, use:
+A date-only start in iCalendar text must include `VALUE=DATE`. Without it,
+`DTSTART` defaults to `DATE-TIME`, so `DTSTART:20261207` is rejected (RFC
+5545 §3.2.20 and §3.8.2.4). For an all-day recurrence every Monday, use:
 
-```ical
+```text
 DTSTART;VALUE=DATE:20261207
 RRULE:FREQ=WEEKLY;BYDAY=MO
 ```

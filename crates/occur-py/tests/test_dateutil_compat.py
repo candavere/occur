@@ -35,6 +35,7 @@ SEED = 20261203
 JSCAL_SAMPLE = 100
 MAX_INSTANCES = 50
 TIMEOUT = 5
+WORKER_START_TIMEOUT = 30
 
 NY = ZoneInfo("America/New_York")
 
@@ -205,9 +206,7 @@ class _Timeout(Exception):
     pass
 
 
-# The cap is a wall-clock deadline on a child process, not SIGALRM: Windows
-# has no SIGALRM. _last_timed_out records the last outcome for diagnostics.
-_last_timed_out = False
+# Spawn is portable to Windows; worker startup has its own bounded wait.
 _CTX = mp.get_context("spawn")
 _WORKERS = {}
 
@@ -218,6 +217,7 @@ def _dateutil_worker(conn, kind):
     answer, and it survives ordinary rejects for reuse on the next case."""
     rrulestr = du.rrulestr if kind == "dateutil" else od.rrulestr
     try:
+        conn.send(("ready", None))
         while True:
             try:
                 msg = conn.recv()
@@ -254,20 +254,19 @@ def _kill_worker(kind):
 
 
 def _run(kind, text, n):
-    """("ok", first n instances) or ("reject", reason). python-dateutil can
-    search for a long time for a rule with no further instance (until year
-    9999), so a run is stopped after TIMEOUT seconds and its answer is the
-    instances it gave until then: the outcome is then the same whether the
-    search ends just before or just after the timeout, on any machine. A
-    worker is spawned only once per implementation and restarted only after
-    a timeout killed it."""
-    global _last_timed_out
+    """Return a completed prefix, a rejection, or a timed-out partial prefix."""
     if kind not in _WORKERS:
         parent, child = _CTX.Pipe(duplex=True)
         worker = _CTX.Process(target=_dateutil_worker, args=(child, kind), daemon=True)
         worker.start()
         child.close()
         _WORKERS[kind] = (worker, parent)
+        try:
+            if not parent.poll(WORKER_START_TIMEOUT) or parent.recv() != ("ready", None):
+                raise RuntimeError(f"{kind} worker did not become ready")
+        except (EOFError, OSError, RuntimeError):
+            _kill_worker(kind)
+            raise
     worker, conn = _WORKERS[kind]
     got = []
     try:
@@ -283,13 +282,12 @@ def _run(kind, text, n):
             elif tag == "done":
                 return "ok", got
             elif tag == "reject":
-                return "reject", payload
+                return "reject", (payload, got)
             else:
                 raise RuntimeError(f"unexpected worker message: {tag}")
     except _Timeout:
-        _last_timed_out = True
         _kill_worker(kind)
-        return "ok", got
+        return "timeout", got
     except (EOFError, OSError) as e:
         _kill_worker(kind)
         raise RuntimeError(f"dateutil worker died: {e}") from e
@@ -335,38 +333,61 @@ def classify(cid, outcome, detail):
         return "unclassified"
     if "MUST" in detail or "requires FREQ" in detail:
         return "rfc5545-must-not"
-    if "DATE-TIME" in detail:
+    if "DATE-TIME" in detail or "requires VALUE=DATE" in detail:
         return "datetime-syntax"
     if any(w in detail for w in ("out of range", "bad BY", "positive integer", "more than once")):
         return "invalid-value"
     return "unclassified"
 
 
+def _compare(a, b):
+    """Compare completed answers or a difference already proved by a partial prefix."""
+    if a[0] == b[0] == "reject":
+        return None
+    if a[0] == "reject" or b[0] == "reject":
+        which, rejected, other = ("dateutil-rejects", a, b) if a[0] == "reject" else ("occur-rejects", b, a)
+        reason, prefix = rejected[1]
+        # The other side may eventually reject too. Only count a difference
+        # if it completed or already emitted a value the rejected run did not.
+        if other[0] == "ok" or other[1] != prefix[:len(other[1])]:
+            return which, reason
+    if a[0] == b[0] == "ok":
+        return None if a[1] == b[1] else ("differ", "")
+    if "reject" not in (a[0], b[0]):
+        if any(x != y for x, y in zip(a[1], b[1])):
+            return "differ", ""
+        if (a[0] == "ok" and len(a[1]) < len(b[1])) or (b[0] == "ok" and len(b[1]) < len(a[1])):
+            return "differ", ""
+    return "inconclusive", {"dateutil": a, "occur": b}
+
+
 def compare_corpus():
-    """(number of cases, {id: (outcome, detail)}) for every case where
-    python-dateutil and occur.dateutil differ."""
+    """Return case count, demonstrated differences and separately recorded resource limits."""
     cases = _cases()
-    diff = {}
+    diff, bounded = {}, {}
     for c in cases:
         exp = c["expect"]
         n = min(MAX_INSTANCES, max(1, len(exp.get("instances", [])) or MAX_INSTANCES))
         a = _run("dateutil", c["input"], n)
         b = _run("occur", c["input"], n)
-        if a[0] == "reject" and b[0] == "reject":
+        result = _compare(a, b)
+        if result is None:
             continue
-        if a == b:
-            continue
-        if a[0] == "reject":
-            diff[c["id"]] = ("dateutil-rejects", a[1])
-        elif b[0] == "reject":
-            diff[c["id"]] = ("occur-rejects", b[1])
+        if result[0] == "inconclusive":
+            evidence = {"requested": n, **result[1]}
+            if exp.get("or_error") != "limit":
+                raise AssertionError(f"{c['id']}: comparison timed out: {evidence}")
+            bounded[c["id"]] = evidence
         else:
-            diff[c["id"]] = ("differ", "")
-    return len(cases), diff
+            diff[c["id"]] = result
+    return len(cases), diff, bounded
 
 
-def test_conformance_cases_against_dateutil():
-    n, diff = compare_corpus()
+def test_conformance_cases_against_dateutil(record_property):
+    n, diff, bounded = compare_corpus()
+    record_property("resource_limited_comparisons", json.dumps(bounded, sort_keys=True))
+    if bounded:
+        print("Resource-limited comparisons (not verified equal):", bounded)
     known = json.loads(KNOWN.read_text(encoding="utf-8"))
     assert n == known["cases"]
     listed = known["differences"]
@@ -379,11 +400,64 @@ def test_conformance_cases_against_dateutil():
     assert set(known["classes"]) == set(CLASSES)
 
 
+@pytest.mark.parametrize("kind", ["dateutil", "occur"])
+def test_day_end_probe_completes_in_dateutil_mode(kind):
+    c = next(c for c in _cases() if c["id"] == "occur-c-003")
+    assert _run(kind, c["input"], 2) == ("ok", ["20260101T235959", "20270101T235959"])
+
+
+@pytest.mark.parametrize("case", ["slow startup", "no readiness", "slow rule"])
+def test_worker_budgets_are_separate(monkeypatch, case):
+    from unittest.mock import Mock
+
+    conn, child, worker = Mock(), Mock(), Mock()
+    now = [0.0]
+
+    def poll(seconds):
+        if not conn.send.called:
+            delay = TIMEOUT + 1
+            now[0] += delay
+            return case != "no readiness" and seconds >= delay
+        return seconds > 0 and not (case == "slow rule" and conn.recv.call_count == 2)
+
+    conn.poll.side_effect = poll
+    conn.recv.side_effect = [("ready", None), ("instance", "first"), ("done", None)]
+    monkeypatch.setattr(_CTX, "Pipe", lambda **kw: (conn, child))
+    monkeypatch.setattr(_CTX, "Process", lambda **kw: worker)
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    try:
+        if case == "no readiness":
+            with pytest.raises(RuntimeError, match="did not become ready"):
+                _run("probe", "rule", 1)
+            conn.send.assert_not_called()
+        elif case == "slow rule":
+            assert _run("probe", "rule", 2) == ("timeout", ["first"])
+        else:
+            assert _run("probe", "rule", 1) == ("ok", ["first"])
+    finally:
+        _kill_worker("probe")
+
+
+def test_partial_comparisons_do_not_claim_equality():
+    empty = ("ok", [])
+    incomplete = ("timeout", [])
+    for a, b in [(empty, incomplete), (incomplete, empty), (incomplete, incomplete)]:
+        assert _compare(a, b) == ("inconclusive", {"dateutil": a, "occur": b})
+    assert _compare(empty, empty) is None
+    assert _compare(("ok", ["a"]), ("ok", ["b"])) == ("differ", "")
+    assert _compare(("timeout", ["a"]), ("ok", ["b"])) == ("differ", "")
+    assert _compare(("timeout", ["a"]), ("reject", ("bad", []))) == ("occur-rejects", "bad")
+    partial, later_reject = ("timeout", ["a"]), ("reject", ("bad", ["a"]))
+    assert _compare(partial, later_reject) == ("inconclusive", {"dateutil": partial, "occur": later_reject})
+
+
 def write_known():
     """Rewrite dateutil_differences.json from a run (python3
     test_dateutil_compat.py --write, with occur and python-dateutil
     importable)."""
-    n, diff = compare_corpus()
+    n, diff, bounded = compare_corpus()
+    if bounded:
+        print("Resource-limited comparisons (not verified equal):", bounded)
     out = {
         "about": "Cases of conformance/v1 where python-dateutil and occur.dateutil differ; see test_dateutil_compat.py",
         "dateutil": __import__("dateutil").__version__,

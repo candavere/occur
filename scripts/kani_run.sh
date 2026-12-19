@@ -121,7 +121,7 @@ PY
 
 if [ "$#" -gt 0 ]; then
   for h in "$@"; do
-    printf '%s\n' "$EXPECTED" | grep -qx "$h" || { echo "kani_run.sh: unknown harness $h" >&2; exit 1; }
+    printf '%s\n' "$EXPECTED" | grep -Fx "$h" >/dev/null || { echo "kani_run.sh: unknown harness $h" >&2; exit 1; }
   done
   RUN="$*"
 else
@@ -141,7 +141,7 @@ timedout=0
 for h in $RUN; do
   total=$((total + 1))
   start=$(date +%s)
-  if printf '%s\n' "$STUBBED" | grep -qx "$h"; then
+  if printf '%s\n' "$STUBBED" | grep -Fx "$h" >/dev/null; then
     timeout "$LIMIT" cargo kani -p occur --harness "kernels::proofs::$h" --exact -Z stubbing >"$LOG" 2>&1
   else
     timeout "$LIMIT" cargo kani -p occur --harness "kernels::proofs::$h" --exact >"$LOG" 2>&1
